@@ -273,23 +273,26 @@ window.borrarSistema = () => {
 
 // ---------- Al medir: elegir sistema ----------
 window.elegirSistema = (tipo, cb) => {
-    const l = sistemasDeTipo(tipo), u = CONFIG_MEDIDAS[tipo].u;
-    document.getElementById('elegir-sis-lista').innerHTML = l.map(s => { const c = calcSistema(s); return `<button class="btn ${c.faltan ? 'btn-light' : 'btn-dark'}" data-sid="${s.id}" onclick="elegirSistemaOk(${s.id})">${esc(s.nombre)} · ${c.faltan ? '⚠ faltan precios' : fNum(c.precio) + ' €/' + u}</button>`; }).join('');
+    const l = sistemasDeTipo(tipo), u = CONFIG_MEDIDAS[tipo].u, p = partidaDeTipo(tipo);
+    const boton = (s) => {
+        const c = calcSistema(s);
+        const nota = c.faltan ? 'precio a mano' : fNum(c.precio) + ' €/' + u + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
+        return `<button class="btn ${c.faltan ? 'btn-light' : 'btn-dark'} btn-sis" onclick="elegirSistemaOk(${s.id})">${esc(s.nombre)}<small>${nota}</small></button>`;
+    };
+    // Los habituales que aún no tiene: se añaden solos al elegirlos
+    const habituales = p.map(x => `<button class="btn btn-light btn-sis" onclick="elegirPartida(${PARTIDA_SISTEMAS.indexOf(x)})">${esc(x.nombre)}<small>precio a mano</small></button>`).join('');
+    document.getElementById('elegir-sis-lista').innerHTML = l.map(boton).join('') +
+        (!p.length ? '' : l.length ? `<details class="mas-sis"><summary>Más sistemas habituales (${p.length})</summary><div style="display:grid;gap:8px">${habituales}</div></details>` : habituales) +
+        (!l.length && !p.length ? '<p class="small">Aún no tienes sistemas para este trabajo. Créalo en Sistemas, abajo en la pantalla de inicio.</p>' : '');
     window._elegirSisCb = cb;
     document.getElementById('hoja-elegir-sistema').classList.remove('hidden');
 };
 window.elegirSistemaOk = (id) => {
-    const sel = id === null ? null : db.sistemas.find(s => s.id === id) || null;
-    // Un sistema con materiales sin precio daría un precio falso: se avisa y no se sigue
-    if (sel && calcSistema(sel).faltan) {
-        const n = calcSistema(sel).faltan;
-        alert('A «' + sel.nombre + '» le ' + (n === 1 ? 'falta el precio de 1 material' : 'faltan los precios de ' + n + ' materiales') + '. Ponlos en «Mis materiales y precios» (icono de capas de la pantalla de inicio) y vuelve a medir.');
-        return;
-    }
     document.getElementById('hoja-elegir-sistema').classList.add('hidden');
     const cb = window._elegirSisCb; window._elegirSisCb = null;
     if (cb) cb(id === null ? null : db.sistemas.find(s => s.id === id) || null);
 };
+window.elegirPartida = (i) => { const s = anadirPartida(PARTIDA_SISTEMAS[i]); asegurarGuardado(); elegirSistemaOk(s.id); };
 window.elegirSistemaOtro = () => elegirSistemaOk(null);
 window.elegirSistemaCancelar = () => { document.getElementById('hoja-elegir-sistema').classList.add('hidden'); window._elegirSisCb = null; };
 
@@ -370,24 +373,28 @@ const PARTIDA_SISTEMAS = [
     { nombre: 'Techo suspendido maestra F-47 · 1 placa de 13', tipo: 'techos', horas: 0.52, lineas: [['placa13', 1.0], ['f47', 1.9], ['perfu30', 0.4], ['pm25', 12.0], ['cuelgue', 1.2], ['empalmef47', 0.6], ['varilla', 1.2], ['pasta', 0.4], ['cinta', 1.5], ['estanca48', 0.33], ['fij', 2.0]] },
 ];
 
-// Añade los materiales (sin precio) y sistemas habituales. No toca lo que ya tienes: si un material o un sistema
-// ya existe con el mismo nombre, se reutiliza o se salta.
-window.cargarSistemasPartida = () => {
-    asegurarSistemas();
-    const idDe = {};
-    Object.keys(PARTIDA_MATERIALES).forEach(k => {
+const tieneSistema = (nombre) => db.sistemas.some(s => s.nombre.toLowerCase() === nombre.toLowerCase());
+window.partidaDeTipo = (t) => PARTIDA_SISTEMAS.filter(p => p.tipo === t && !tieneSistema(p.nombre));
+
+// Añade un sistema habitual con sus materiales (sin precio). Si un material ya existe con el mismo nombre, se reutiliza.
+function anadirPartida(p) {
+    const idDe = (k) => {
         const [nombre, unidad] = PARTIDA_MATERIALES[k];
         let m = db.materiales.find(x => x.nombre.toLowerCase() === nombre.toLowerCase());
         if (!m) { m = { id: idN(), nombre, unidad, pvp: 0, dto: null }; db.materiales.push(m); }
-        idDe[k] = m.id;
-    });
+        return m.id;
+    };
     const margen = db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20;
-    let nuevos = 0;
-    PARTIDA_SISTEMAS.forEach(p => {
-        if (db.sistemas.some(s => s.nombre.toLowerCase() === p.nombre.toLowerCase())) return;
-        db.sistemas.push({ id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q]) => ({ matId: idDe[k], cantidad: q })) });
-        nuevos++;
-    });
+    const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q]) => ({ matId: idDe(k), cantidad: q })) };
+    db.sistemas.push(s);
+    return s;
+}
+
+// Añade todos los sistemas habituales que falten. No toca lo que ya tienes.
+window.cargarSistemasPartida = () => {
+    asegurarSistemas();
+    const faltan = PARTIDA_SISTEMAS.filter(p => !tieneSistema(p.nombre)), nuevos = faltan.length;
+    faltan.forEach(anadirPartida);
     asegurarGuardado(); renderSistemas();
     alert(nuevos ? 'Cargados ' + nuevos + ' sistemas. Ahora pon el precio de cada material en «Mis materiales y precios»: hasta entonces los sistemas no calculan precio.' : 'Ya tenías todos los sistemas de partida.');
 };
@@ -414,7 +421,8 @@ window.fotoSistema = (s) => ({
 window.sistemaDeLinea = (l) => {
     if (l.sistema) return l.sistema;
     const s = db.sistemas.find(x => x.tipo === l.tipo && x.nombre.trim().toUpperCase() === String(l.tarea || '').trim().toUpperCase());
-    return s ? fotoSistema(s) : null;
+    if (s) return fotoSistema(s);
+    return l.tipo === 'cantoneras' ? { nombre: 'Cantonera', mats: [{ id: 'guardavivos', n: 'Guardavivos (cantonera)', u: 'ml', c: 1 }] } : null;
 };
 
 // Cómo se compra cada material (largos de placa y perfil, contenido de cajas, rollos y sacos), según catálogo.
@@ -450,6 +458,7 @@ function formatoDe(n, u) {
     if (u === 'm2' && /^lana/i.test(n)) return { lana: true };
     if (u === 'm2' && /placa/i.test(n)) return pieza(LARGOS_PLACA, { prop: largosPropuestosPlaca(n), ancho: ANCHO_PLACA, dePie: true, uno: 'placa', varios: 'placas', defecto: 2.5 });
     if (u === 'ml') {
+        if (/^guardavivos/i.test(n)) return pieza([2.5, 3], { defecto: 3 });
         if ((m = n.match(/^montante\D*(48|70|90|100)\b/i))) return pieza(LARGOS_MONTANTE[m[1]], { dePie: true, defecto: 3 });
         if (/^canal\s*(r|c|u)?[\s-]*(48|70|90|100)\b/i.test(n)) return pieza([3]);
         if (/\b(t-?45|tc[\s-]?4[67]|f-?530|f-?47|cd\s?60)\b/i.test(n)) return pieza(/cd\s?60/i.test(n) ? [3, 4] : [3, 4, 5.3]);
@@ -496,7 +505,7 @@ function calcListaObra(lineas, extra) {
     // Siempre hacia arriba: más vale que sobre que volver al almacén
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
-        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q) }, f = formatoDe(x.n, x.u);
+        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100) }, f = formatoDe(x.n, x.u);
         if (!f) return r;
         if (f.lana) {
             r.lana = x.largo || lanaPorNombre(x.n);
@@ -516,8 +525,29 @@ function calcListaObra(lineas, extra) {
 }
 window.calcListaObra = calcListaObra;
 
-window.htmlBotonLista = () => obraEnCurso.lineas.some(l => tipoSistemaValido(l.tipo) && sistemaDeLinea(l))
-    ? '<button class="btn btn-light" style="margin-top:14px" onclick="abrirListaObra()">Lista de materiales</button>' : '';
+// Materiales de la obra a la vista mientras se mide, debajo del total
+const CLAVE_MAT_CERRADO = 'presupro_mat_cerrado';
+window.recordarMaterialesAbierto = (abierto) => { try { localStorage.setItem(CLAVE_MAT_CERRADO, abierto ? '0' : '1'); } catch (e) { } };
+window.htmlMaterialesObra = () => {
+    if (!obraEnCurso.lineas.some(l => tipoSistemaValido(l.tipo))) return '';
+    const r = calcListaObra(obraEnCurso.lineas, extraLista());
+    let cerrado = false; try { cerrado = localStorage.getItem(CLAVE_MAT_CERRADO) === '1'; } catch (e) { }
+    const formato = (m) => m.f ? (m.f.cant ? numES(m.f.cant) + ' ' + uTxt(m.u) : medidaPieza(m.f, m.largo)) : '';
+    // Coste con los precios del usuario: solo en pantalla, nunca en el PDF ni en la lista que se envía
+    let coste = 0, sinPrecio = 0;
+    r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += m.neto * netoMaterial(x); else sinPrecio++; });
+    const pie = !r.mats.length ? '' : (coste > 0 ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
+        '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra()">Ajustar y enviar la lista</button>';
+    const sin = r.sin.map(l => `<div class="kv lista-mat"><span>⚠ ${esc(l.tarea)}<small>${esc([(CONFIG_MEDIDAS[l.tipo] || {}).n, l.zona].filter(Boolean).join(' · '))} · sin materiales</small></span><button class="btn-elegir" onclick="asignarSistema(${l.id})">Elegir sistema</button></div>`).join('');
+    return `<details class="group mat-obra" ${cerrado ? '' : 'open'} ontoggle="window.recordarMaterialesAbierto && recordarMaterialesAbierto(this.open)"><summary>Materiales que hacen falta</summary>
+        ${r.mats.map(m => `<div class="kv lista-mat"><span>${esc(m.n)}${m.f ? `<small>de ${formato(m)}</small>` : ''}</span><span>${m.f ? piezasTxt(m) : numES(m.q) + ' ' + uTxt(m.u)}</span></div>`).join('')}${sin}${pie}</details>`;
+};
+
+// Pone sistema a una línea ya medida (o de un presupuesto antiguo) sin tocar su precio
+window.asignarSistema = (id) => {
+    const l = obraEnCurso.lineas.find(x => x.id === id); if (!l) return;
+    elegirSistema(l.tipo, (s) => { if (!s) return; l.sistema = fotoSistema(s); guardarBorrador(); renderMedidas(); });
+};
 
 const numES = (n) => n.toLocaleString('es-ES');
 const medidaPieza = (f, L) => fNum(L) + (f.ancho === 1 ? ' m' : ' × 1,20 m');
@@ -566,7 +596,7 @@ window.abrirListaObra = () => {
     renderListaObra();
     document.getElementById('hoja-lista-obra').classList.remove('hidden');
 };
-window.cerrarListaObra = () => document.getElementById('hoja-lista-obra').classList.add('hidden');
+window.cerrarListaObra = () => { document.getElementById('hoja-lista-obra').classList.add('hidden'); renderMedidas(); };
 window.cambiarExtraLista = (v) => {
     const n = numDec(v);
     db.ajustes.extraLista = n >= 0 && n <= 100 ? n : 0;

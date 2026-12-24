@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PresuPro</title>
-    <meta name="presupro-version" content="23">
+    <meta name="presupro-version" content="24">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b3a6e">
     <link rel="apple-touch-icon" href="icon-192.png">
@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="styles.css?v=23">
+    <link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body class="con-tabbar">
 
@@ -264,9 +264,9 @@
     <div id="hoja-elegir-sistema" class="hidden sheet-bg" role="dialog" aria-modal="true">
         <div class="sheet tall">
             <h3>¿Qué sistema?</h3>
-            <p>El precio sale de tus materiales. Podrás corregirlo al medir.</p>
+            <p>Con el sistema salen los materiales que hacen falta. El precio lo puedes cambiar al medir.</p>
             <div id="elegir-sis-lista" style="display:grid;gap:8px"></div>
-            <button class="btn btn-light" onclick="elegirSistemaOtro()">Otro: pongo el precio a mano</button>
+            <button class="btn btn-light" onclick="elegirSistemaOtro()">Sin sistema: no calcula materiales</button>
             <button class="btn-link" onclick="elegirSistemaCancelar()">Cancelar</button>
         </div>
     </div>
@@ -305,9 +305,9 @@
         <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
     </nav>
 
-    <script src="app.js?v=23"></script>
-    <script src="partes.js?v=23"></script>
-    <script src="sistemas.js?v=23"></script>
-    <script src="uso.js?v=23"></script>
+    <script src="app.js?v=24"></script>
+    <script src="partes.js?v=24"></script>
+    <script src="sistemas.js?v=24"></script>
+    <script src="uso.js?v=24"></script>
 </body>
 </html>

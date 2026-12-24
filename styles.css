@@ -296,3 +296,10 @@ body.con-tabbar .screen { padding-bottom: calc(112px + env(safe-area-inset-botto
 .lista-mat > span:last-child { flex: none; text-align: right; white-space: nowrap; }
 .lista-mat small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .lista-mat select.input { margin-top: 4px; min-height: 0; padding: 8px 10px; font-size: 16px; }
+.mat-obra summary { font: 700 22px var(--display); color: var(--navy); cursor: pointer; }
+.mat-obra[open] summary { margin-bottom: 8px; }
+.mat-obra .btn-elegir { flex: none; padding: 9px 12px; border-radius: 10px; background: var(--navy); color: #fff; font-weight: 700; font-size: 14px; }
+.btn-sis { text-align: left; padding: 12px 14px; font-size: 16px; line-height: 1.25; }
+.btn-sis small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; opacity: .8; }
+.mas-sis summary { padding: 10px 2px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.calc-hint { word-break: normal; overflow-wrap: break-word; }
