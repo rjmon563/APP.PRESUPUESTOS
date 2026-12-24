@@ -86,16 +86,32 @@ const modoPara = (tipo) => {
         r.alcance = m.alcance;
         if (m.alcance === 'encintado') { if (m.acabado) r.acabado = m.acabado; if (tipo === 'tabiques' && m.caras) r.caras = m.caras; }
     }
+    if (m.crit && CONFIG_MEDIDAS[tipo].huecos) r.crit = m.crit;
     if (m.soloMO && (TIPOS_CON_ALCANCE.includes(tipo) || tipo === 'cantoneras')) r.soloMO = true;
     return r;
 };
-const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
+// Qué incluye cada acabado (sale en el PDF, debajo de la partida)
+const TXT_ACABADO = {
+    'Q1': 'Cinta y 1 capa de pasta en juntas y tornillos.',
+    'Q2': 'Cinta y 2 capas de pasta en juntas y tornillos, con desbarbado entre capas.',
+    'Q3-UNE': 'Cinta y 3 capas de pasta en juntas (la última de unos 30 cm, alisada en la zona de junta) y 2 en tornillos, con desbarbado.',
+    'Q3-EURO': 'Cinta y 3 capas de pasta en juntas y 2 en tornillos, con desbarbado, y alisado fino de toda la superficie.',
+    'Q4': 'Tratamiento de juntas y tornillos como en Q3 y alisado general de toda la superficie, con lijado para nivelar.'
+};
+const NO_INCLUYE_ENCINTADO = 'El encintado no incluye el lijado fino, la imprimación, los repasos a focos ni la pintura.';
+
+// Huecos: enteros, por tramos (hasta 4 m² no se descuentan, de 4 a 8 la mitad, más de 8 enteros) o sin descontar. Cada hueco se mira por separado.
+const descuentoHueco = (h, crit) => crit !== 'tramos' ? h : h <= 4 ? 0 : h <= 8 ? h / 2 : h;
+const sumaHuecos = (lista, crit) => redondear(lista.reduce((a, h) => a + descuentoHueco(h, crit), 0));
+
+const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO', 'crit'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
 // Cada modalidad recuerda su propio precio: el de solo encintado no se mezcla con el de montaje
-const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo', m.soloMO ? 'mo' : 'mat', m.caras || ''].join(',') : '';
+const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo', m.soloMO ? 'mo' : 'mat', m.caras || '', m.acabado || ''].join(',') : '';
 const tituloLinea = (l) => [l.tarea, l.acabado].filter(Boolean).join(' ');
 const notasLinea = (l) => [
     l.alcance === 'montaje' ? 'sin encintado' : '',
     l.alcance === 'encintado' && l.tipo === 'tabiques' ? (l.caras === 'dos' ? '2 caras sumadas' : l.caras === 'una' ? '1 cara' : 'm² de pared, 2 caras incluidas') : '',
+    l.crit === 'no' ? 'a cinta corrida, sin descontar huecos' : l.crit === 'tramos' && l.huecosLista ? `huecos de ${l.huecosLista.map(fNum).join(' + ')} m²: hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %` : '',
     l.soloMO ? 'solo mano de obra, material a cargo del cliente' : ''
 ].filter(Boolean).join(' · ');
 
@@ -111,8 +127,11 @@ function renderModo() {
         return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" onclick="cambiarModo('${campo}', '${v}')">${n}</button>`;
     }).join('')}</div>`;
     c.innerHTML = fila('Lo que vas a medir ahora', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
-        (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin indicar'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3', 'Q3'], ['Q4', 'Q4']]) +
+        (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
+            (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
             fila('Los tabiques se cobran', 'caras', [['', 'Por m² de pared'], ['dos', 'Sumando 2 caras'], ['una', 'Solo 1 cara']]) : '') +
+        fila('Puertas y ventanas', 'crit', [['', 'Descontar enteras'], ['tramos', 'Por tramos 4 y 8 m²'], ['no', 'No descontar']]) +
+        (m.crit === 'tramos' ? '<p class="modo-n">Hasta 4 m² no se descuentan, de 4 a 8 la mitad y más de 8 enteros. Al medir, separa cada hueco con la tecla +.</p>' : '') +
         fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
 }
 
@@ -289,6 +308,7 @@ window.teclear = (n) => {
             actualizarDisplay();
             return;
         }
+        const sumandos = calcEstado.historialSuma.concat(vF > 0 ? [vF] : []); // cada hueco por separado
         calcEstado.historialSuma = [];
         calcEstado.acumulado = 0;
         if (calcEstado.modo === 'medida') {
@@ -299,13 +319,15 @@ window.teclear = (n) => {
                 calcEstado.memoria = valorPrevio(calcEstado.paso === 2 ? calcEstado.previo.m2 : calcEstado.previo.alto);
                 calcEstado.fresco = calcEstado.memoria !== '';
                 abrirCalculadora();
-            } else if (conf.huecos && !enHuecos) {
+            } else if (conf.huecos && !enHuecos && (calcEstado.mod || {}).crit !== 'no') {
                 calcEstado.v2 = res; calcEstado.paso++;
-                calcEstado.memoria = valorPrevio(calcEstado.previo.huecos);
+                const ant = (calcEstado.previo.huecosLista || []).slice(), ult = ant.pop();
+                calcEstado.historialSuma = ant; calcEstado.acumulado = redondear(ant.reduce((a, h) => a + h, 0));
+                calcEstado.memoria = valorPrevio(ult || calcEstado.previo.huecos);
                 calcEstado.fresco = calcEstado.memoria !== '';
                 abrirCalculadora();
             } else {
-                if (enHuecos) { calcEstado.huecos = res; calcEstado.totalMetros = redondear(calcEstado.v1 * calcEstado.v2 - res); }
+                if (enHuecos) { calcEstado.huecosLista = sumandos; calcEstado.huecos = sumaHuecos(sumandos, (calcEstado.mod || {}).crit); calcEstado.totalMetros = redondear(calcEstado.v1 * calcEstado.v2 - calcEstado.huecos); }
                 else if (conf.pasos === 3) {
                     calcEstado.alto = res; calcEstado.v2 = desarrolloCajon(calcEstado.sistema.forma, calcEstado.fondo, res);
                     calcEstado.totalMetros = redondear(calcEstado.v1 * calcEstado.v2);
@@ -334,6 +356,7 @@ window.teclear = (n) => {
             Object.assign(l, calcEstado.mod);
             if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
+            if ((calcEstado.huecosLista || []).length) l.huecosLista = calcEstado.huecosLista;
             if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
             if (calcEstado.editandoId) {
                 const idx = obraEnCurso.lineas.findIndex(x => x.id === calcEstado.editandoId);
@@ -393,7 +416,7 @@ function actualizarDisplay() {
     let textoHistorial = calcEstado.acumulado > 0 ? `<span class="calc-acc">Acumulado ${fNum(calcEstado.acumulado)} +</span>` : '';
     const textoPista = (calcEstado.modo === 'precio' && !calcEstado.editandoId) ? (calcEstado.deSistema ? 'Precio de tu sistema. Pulsa OK para mantenerlo.' : 'Último precio que usaste. Pulsa OK para mantenerlo.') : 'Valor anterior. Pulsa OK para mantenerlo.';
     let pista = calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
-    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².</span>';
+    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + ((calcEstado.mod || {}).crit === 'tramos' ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
     let aviso = calcEstado.aviso ? `<span class="calc-hint" style="color:#ff8a7a;font-weight:700">${esc(calcEstado.aviso)}</span>` : '';
     document.getElementById('calc-display').innerHTML = textoHistorial + visual + pista + aviso;
 }
@@ -444,7 +467,7 @@ window.editarLinea = (id) => {
     calcEstado = {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
-        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, precio: l.precio }, fresco: true,
+        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, huecosLista: l.huecosLista || null, precio: l.precio }, fresco: true,
         sistema: conSis, mod: modoDeLinea(l)
     };
     abrirCalculadora();
@@ -736,7 +759,7 @@ function htmlPresupuesto(p, cli) {
         const sub = [l.zona, detalle, notasLinea(l)].filter(Boolean).join(' · ');
         const tipoTxt = l.tipo === 'extras' ? '' : ' · ' + esc((CONFIG_MEDIDAS[l.tipo] || {}).n || ''); // los extras ya van bajo su cabecera
         return `<tr>
-            <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;"><b>${esc(tituloLinea(l))}</b>${tipoTxt}${sub ? `<br><span style="color:#64748b;font-size:9px;">${esc(sub)}</span>` : ''}</td>
+            <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;"><b>${esc(tituloLinea(l))}</b>${tipoTxt}${sub ? `<br><span style="color:#64748b;font-size:9px;">${esc(sub)}</span>` : ''}${TXT_ACABADO[l.acabado] ? `<br><span style="color:#334155;font-size:9px;">${TXT_ACABADO[l.acabado]}</span>` : ''}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">${fNum(l.cantidad)} ${u}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">${fNum(l.precio)} €/${u}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;"><b>${fNum(l.subtotal)} €</b></td>
@@ -794,6 +817,7 @@ function htmlPresupuesto(p, cli) {
             ${fila('<b>TOTAL</b>', '<b>' + fNum(t.total) + ' €</b>', 'font-size:13px;border-top:2px solid #0f172a;padding-top:6px;')}
         </table>
 
+        ${lineasObra.some(l => l.alcance === 'encintado' && l.acabado) ? `<div style="margin-top:18px;font-size:9px;color:#334155;"><b>No incluido:</b> ${NO_INCLUYE_ENCINTADO}</div>` : ''}
         ${a.condiciones ? `<div style="margin-top:22px;padding-top:8px;border-top:1px solid #e2e8f0;color:#475569;font-size:8.5px;line-height:1.5;">
             <div style="font-weight:900;margin-bottom:3px;">CONDICIONES</div>${esc(a.condiciones).replace(/\n/g, '<br>')}</div>` : ''}
 

@@ -314,3 +314,4 @@ body.con-tabbar .screen { padding-bottom: calc(112px + env(safe-area-inset-botto
 #modo-trabajo .seg { margin-bottom: 12px; }
 #modo-trabajo .seg button { padding: 10px 4px; font-size: 14px; line-height: 1.15; }
 .mat-cli { margin: 18px 0 4px; font-size: 16px; color: var(--ink); }
+.modo-n { margin: -4px 2px 12px; font-size: 14px; line-height: 1.35; color: var(--ink-2); }

@@ -43,8 +43,12 @@ const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number
 
 // Medida por la que se multiplica el consumo de un material en una línea medida
 function baseMedida(por, l) {
-    // Encintado de tabique contado por caras: el consumo va por m² de pared con sus dos caras
-    if (!por) return (Number(l.cantidad) || 0) * (l.caras ? 0.5 : 1);
+    if (!por) {
+        // El consumo va por m² reales de pared con sus dos caras, aunque se cobre por caras o con los huecos a medias
+        const pared = (Number(l.cantidad) || 0) / (l.caras === 'dos' ? 2 : 1);
+        const reales = (l.huecosLista || []).reduce((a, h) => a + h, 0);
+        return Math.max(0, pared + (l.huecosLista ? (Number(l.huecos) || 0) - reales : 0)) * (l.caras === 'una' ? 0.5 : 1);
+    }
     const L = largoDe(l);
     if (por === 'ml') return L;
     // Cajón medido antes sin fondo ni alto: se reparte su desarrollo a partes iguales
