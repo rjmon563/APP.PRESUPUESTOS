@@ -44,6 +44,7 @@ const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number
 // Medida por la que se multiplica el consumo de un material en una línea medida
 function baseMedida(por, l) {
     if (!por) {
+        if (l.porMl && l.m2) return l.m1 * l.m2; // tabica cobrada por ml: la cinta y la pasta van por sus m² reales
         // El consumo va por m² reales de pared con sus dos caras, aunque se cobre por caras o con los huecos a medias
         const pared = (Number(l.cantidad) || 0) / (l.caras === 'dos' ? 2 : 1);
         const reales = (l.huecosLista || []).reduce((a, h) => a + h, 0);
@@ -551,7 +552,7 @@ const extraLista = () => Number(db.ajustes.extraLista) || 0;
 // Materiales que entran según lo que se hace en la línea
 const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
 // Cajón por ml: solo cuentan los consumos por metro. Si las cantoneras se miden aparte, el guardavivos no se cuenta dos veces.
-const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
+const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
 
 function calcListaObra(lineas, extra) {
     const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');

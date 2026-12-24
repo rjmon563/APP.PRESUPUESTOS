@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '29';
+const VERSION = '30';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -75,12 +75,15 @@ const CONFIG_MEDIDAS = {
 // Un cajón con sistema en L o en U se mide con largo, fondo y alto; el resto, como dice CONFIG_MEDIDAS
 const confCalc = () => {
     const c = CONFIG_MEDIDAS[calcEstado.tipo];
+    if (calcEstado.tipo === 'tabicas' && calcEstado.mod && calcEstado.mod.porMl) return Object.assign({}, c, { u: 'ml' });
     if (calcEstado.mod && calcEstado.mod.porMl) return Object.assign({}, c, { pasos: 1, m1: 'Largo (suma de tramos)', u: 'ml' });
     return calcEstado.sistema && calcEstado.sistema.forma ? Object.assign({}, c, { pasos: 3, m1: 'Largo (suma de tramos)', m2: 'Ancho o fondo', m3: 'Alto o bajada' }) : c;
 };
 // ---------- Qué se hace (montaje, encintado o los dos) y quién pone el material ----------
 // Se elige en la pantalla de la obra y se guarda en cada línea que se mide a partir de ahí
 const TIPOS_CON_ALCANCE = ['techos', 'tabiques', 'trasdosados', 'cajones', 'camaras', 'tabicas'];
+// Tabica encintada: hasta 0,60 m de alto se cobra por ml; más alta, por m². El alto es la medida menor.
+const ALTO_TABICA_ML = 0.6;
 const modoPara = (tipo) => {
     const m = obraEnCurso.modo || {}, r = {};
     if (TIPOS_CON_ALCANCE.includes(tipo) && m.alcance) {
@@ -139,7 +142,7 @@ function renderModo() {
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
             fila('Tabiques', 'caras', [['', 'Las 2 caras'], ['una', 'Solo 1 cara'], ['pared', 'Por m² de pared']]) +
-            '<p class="modo-n">Los cajones se miden por metro lineal; trasdosados y techos, por m² de una cara.</p>' : '') +
+            '<p class="modo-n">Cajones: por metro lineal. Tabicas: hasta 0,60 m de alto, por metro lineal; más altas, por m². Trasdosados y techos: por m² de una cara.</p>' : '') +
         fila('Puertas y ventanas', 'crit', [['', 'Quitar enteras'], ['une', 'UNE 5 y 8 m²'], ['tramos', 'Tramos 4 y 8 m²'], ['no', 'No quitar']]) +
         (TXT_HUECOS[m.crit] ? `<p class="modo-n">Huecos: ${TXT_HUECOS[m.crit]}. Al medir, separa cada hueco con la tecla +.</p>` : '') +
         fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
@@ -344,6 +347,12 @@ window.teclear = (n) => {
                 }
                 else if (conf.pasos === 1) { calcEstado.v1 = res; calcEstado.v2 = null; calcEstado.totalMetros = res; }
                 else { calcEstado.v2 = res; calcEstado.totalMetros = redondear(calcEstado.v1 * res); }
+                if (calcEstado.tipo === 'tabicas' && calcEstado.mod && calcEstado.mod.alcance === 'encintado') {
+                    const antes = !!calcEstado.mod.porMl, ml = Math.min(calcEstado.v1, calcEstado.v2) <= ALTO_TABICA_ML;
+                    if (ml) { calcEstado.mod.porMl = true; calcEstado.totalMetros = Math.max(calcEstado.v1, calcEstado.v2); } else delete calcEstado.mod.porMl;
+                    // Si cambia la unidad, el precio que se propone es el último de esa unidad, no el de la otra
+                    if (ml !== antes) calcEstado.previo.precio = precioRecordado('tabicas', calcEstado.tarea, claveModo(calcEstado.mod));
+                }
                 if (calcEstado.mod && calcEstado.mod.caras === 'dos') calcEstado.totalMetros = redondear(calcEstado.totalMetros * 2);
                 calcEstado.modo = 'precio';
                 // Sistemas cuyo consumo depende de las medidas (cajones, tabicas): el precio por m² se calcula ahora
