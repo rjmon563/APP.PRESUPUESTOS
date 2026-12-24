@@ -100,8 +100,16 @@ const TXT_ACABADO = {
 };
 const NO_INCLUYE_ENCINTADO = 'El encintado no incluye el lijado fino, la imprimación, los repasos a focos ni la pintura.';
 
-// Huecos: enteros, por tramos (hasta 4 m² no se descuentan, de 4 a 8 la mitad, más de 8 enteros) o sin descontar. Cada hueco se mira por separado.
-const descuentoHueco = (h, crit) => crit !== 'tramos' ? h : h <= 4 ? 0 : h <= 8 ? h / 2 : h;
+// Huecos: enteros, por tramos o sin descontar. Cada hueco se mira por separado.
+// une = UNE 92305 (menos de 5 m² nada, de 5 a 8 la mitad, más de 8 enteros) · tramos = el de algunas constructoras (hasta 4 nada)
+const TXT_HUECOS = {
+    une: 'menos de 5 m² no se descuentan, de 5 a 8 m² al 50 %, más de 8 m² al 100 %',
+    tramos: 'hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %'
+};
+const descuentoHueco = (h, crit) => {
+    if (!TXT_HUECOS[crit] || h > 8) return h;
+    return (crit === 'une' ? h < 5 : h <= 4) ? 0 : h / 2;
+};
 const sumaHuecos = (lista, crit) => redondear(lista.reduce((a, h) => a + descuentoHueco(h, crit), 0));
 
 const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO', 'crit'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
@@ -111,7 +119,7 @@ const tituloLinea = (l) => [l.tarea, l.acabado].filter(Boolean).join(' ');
 const notasLinea = (l) => [
     l.alcance === 'montaje' ? 'sin encintado' : '',
     l.alcance === 'encintado' && l.tipo === 'tabiques' ? (l.caras === 'dos' ? '2 caras sumadas' : l.caras === 'una' ? '1 cara' : 'm² de pared, 2 caras incluidas') : '',
-    l.crit === 'no' ? 'a cinta corrida, sin descontar huecos' : l.crit === 'tramos' && l.huecosLista ? `huecos de ${l.huecosLista.map(fNum).join(' + ')} m²: hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %` : '',
+    l.crit === 'no' ? 'a cinta corrida, sin descontar huecos' : TXT_HUECOS[l.crit] && l.huecosLista ? `huecos de ${l.huecosLista.map(fNum).join(' + ')} m²: ${TXT_HUECOS[l.crit]}` : '',
     l.soloMO ? 'solo mano de obra, material a cargo del cliente' : ''
 ].filter(Boolean).join(' · ');
 
@@ -130,8 +138,8 @@ function renderModo() {
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
             fila('Los tabiques se cobran', 'caras', [['', 'Por m² de pared'], ['dos', 'Sumando 2 caras'], ['una', 'Solo 1 cara']]) : '') +
-        fila('Puertas y ventanas', 'crit', [['', 'Descontar enteras'], ['tramos', 'Por tramos 4 y 8 m²'], ['no', 'No descontar']]) +
-        (m.crit === 'tramos' ? '<p class="modo-n">Hasta 4 m² no se descuentan, de 4 a 8 la mitad y más de 8 enteros. Al medir, separa cada hueco con la tecla +.</p>' : '') +
+        fila('Puertas y ventanas', 'crit', [['', 'Quitar enteras'], ['une', 'UNE 5 y 8 m²'], ['tramos', 'Tramos 4 y 8 m²'], ['no', 'No quitar']]) +
+        (TXT_HUECOS[m.crit] ? `<p class="modo-n">Huecos: ${TXT_HUECOS[m.crit]}. Al medir, separa cada hueco con la tecla +.</p>` : '') +
         fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
 }
 
@@ -416,7 +424,7 @@ function actualizarDisplay() {
     let textoHistorial = calcEstado.acumulado > 0 ? `<span class="calc-acc">Acumulado ${fNum(calcEstado.acumulado)} +</span>` : '';
     const textoPista = (calcEstado.modo === 'precio' && !calcEstado.editandoId) ? (calcEstado.deSistema ? 'Precio de tu sistema. Pulsa OK para mantenerlo.' : 'Último precio que usaste. Pulsa OK para mantenerlo.') : 'Valor anterior. Pulsa OK para mantenerlo.';
     let pista = calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
-    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + ((calcEstado.mod || {}).crit === 'tramos' ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
+    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + (TXT_HUECOS[(calcEstado.mod || {}).crit] ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
     let aviso = calcEstado.aviso ? `<span class="calc-hint" style="color:#ff8a7a;font-weight:700">${esc(calcEstado.aviso)}</span>` : '';
     document.getElementById('calc-display').innerHTML = textoHistorial + visual + pista + aviso;
 }
