@@ -700,7 +700,7 @@ function htmlPresupuesto(p, cli) {
     const fila = (txt, val, estilo = '') => `<tr><td style="padding:4px;${estilo}">${txt}</td><td style="padding:4px;text-align:right;white-space:nowrap;${estilo}">${val}</td></tr>`;
     const lineaDatos = (...v) => v.filter(Boolean).map(esc).join(' · ');
 
-    const logo = logoEmpresa(), tamLogo = logo ? medidasLogo(logo, 60, 20) : null;
+    const logo = logoEmpresa(), tamLogo = logo ? medidasLogo(logo) : null;
     return `<div style="font-family:Helvetica,Arial,sans-serif;color:#0f172a;background:#fff;font-size:10px;padding:4mm;width:182mm;">
         <div style="height:6px;background:#ffc20e;margin-bottom:14px;"></div>
         <table style="width:100%;border-collapse:collapse;margin-bottom:18px;"><tr>
@@ -954,8 +954,8 @@ const logoEmpresa = () => {
     const l = db.ajustes.logo;
     return l && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(l.url || '') && l.w > 0 && l.h > 0 ? l : null;
 };
-// Tamaño en mm que cabe en la cabecera, sin deformar
-const medidasLogo = (l, maxW, maxH) => { const k = Math.min(maxW / l.w, maxH / l.h); return { w: l.w * k, h: l.h * k }; };
+// Tamaño en mm en la cabecera, sin deformar: los logos cuadrados o verticales pueden ser más altos
+const medidasLogo = (l) => { const k = Math.min(60 / l.w, (l.h > l.w * .8 ? 32 : 20) / l.h); return { w: l.w * k, h: l.h * k }; };
 
 function renderLogo() {
     const l = logoEmpresa(), v = document.getElementById('logo-vista'); if (!v) return;

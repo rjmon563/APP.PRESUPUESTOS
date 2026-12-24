@@ -298,7 +298,7 @@ function buildParteBlob(p, cli, fotos, firmaUrl) {
     y = M + 3;
     const logo = logoEmpresa(); let bajar = 0;
     if (logo) {
-        const t = medidasLogo(logo, 60, 20);
+        const t = medidasLogo(logo);
         doc.addImage(logo.url, logo.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', M, y, t.w, t.h);
         bajar = t.h + 1;
     }
