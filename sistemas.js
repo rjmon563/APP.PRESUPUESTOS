@@ -214,7 +214,7 @@ function renderEditorSistema() {
         <label class="field"><span>Nombre del sistema</span><input id="sis-nombre" type="text" value="${esc(sisEd.nombre)}" placeholder="p. ej. Tabique 74/48 doble placa" oninput="sisEd_set('nombre', this.value)"></label>
         <label class="field"><span>Se ofrece al medir en</span><select id="sis-tipo" class="input" onchange="sisEd_set('tipo', this.value); renderEditorSistema()">
             ${TIPOS_SISTEMA().map(t => `<option value="${t}" ${t === sisEd.tipo ? 'selected' : ''}>${CONFIG_MEDIDAS[t].n} (€/${CONFIG_MEDIDAS[t].u})</option>`).join('')}</select></label>
-        <div class="group"><h3>Materiales por ${u}</h3>
+        <div class="group"><h3>${dependeDeMedidas(sisEd) ? 'Materiales' : 'Materiales por ' + u}</h3>${dependeDeMedidas(sisEd) ? '<p class="small" style="margin:0 0 6px">Por m², salvo donde se indica.</p>' : ''}
             ${lineas || '<p class="small">Añade los materiales y cuánto entra de cada uno por ' + u + '.</p>'}
             <button class="btn btn-light" style="margin-top:10px" onclick="sisElegirMaterial()">+ Añadir material</button></div>
         <div class="group"><h3>Mano de obra y extras</h3>
