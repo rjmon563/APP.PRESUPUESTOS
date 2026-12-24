@@ -537,16 +537,17 @@ const extraLista = () => Number(db.ajustes.extraLista) || 0;
 
 // Materiales que entran según lo que se hace en la línea
 const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
-const entraMaterial = (l, m) => !l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado');
+// Cajón por ml: solo cuentan los consumos por metro. Si las cantoneras se miden aparte, el guardavivos no se cuenta dos veces.
+const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
 
 function calcListaObra(lineas, extra) {
-    const mapa = new Map(), sin = [];
+    const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');
     (lineas || []).forEach(l => {
         if (!tipoSistemaValido(l.tipo)) return; // horas y extras no llevan materiales
         const s = sistemaDeLinea(l);
         if (!s || !s.mats.length) { sin.push(l); return; }
         s.mats.forEach(m => {
-            if (!entraMaterial(l, m)) return;
+            if (!entraMaterial(l, m, hayCantoneras)) return;
             const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
             const q = m.c * baseMedida(m.por, l);
             x.q += q; x.usos.push({ q, h: alturaDe(l) });

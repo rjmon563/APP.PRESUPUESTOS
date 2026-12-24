@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PresuPro</title>
-    <meta name="presupro-version" content="28">
+    <meta name="presupro-version" content="29">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b3a6e">
     <link rel="icon" type="image/png" href="icon-192.png">
@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="styles.css?v=28">
+    <link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body class="con-tabbar">
 
@@ -93,6 +93,12 @@
         <button class="back" onclick="irAPantalla('sistemas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Sistemas</button>
         <h2 id="sistema-titulo" class="h-screen">Sistema</h2>
         <div id="sistema-form"></div>
+    </div>
+
+    <!-- Obra con precios del cliente -->
+    <div id="pantalla-contrata" class="hidden screen screen-pad">
+        <button class="back" onclick="volverDeContrata()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Cliente</button>
+        <div id="contrata-cont"></div>
     </div>
 
     <!-- Mis datos -->
@@ -258,6 +264,30 @@
         </div>
     </div>
 
+    <!-- Partida de una obra con precios del cliente -->
+    <div id="hoja-partida" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="partida-titulo">
+        <div class="sheet tall">
+            <h3 id="partida-titulo">Nueva partida</h3>
+            <label class="field"><span>Concepto</span><textarea id="partida-t" rows="2" placeholder="Trasdosado 48 a 600, 2 placas, Q2"></textarea></label>
+            <div class="row2">
+                <label class="field"><span>Unidad</span><select id="partida-u" class="input"><option>m²</option><option>ml</option><option>ud</option><option>h</option><option value="PA">PA</option></select></label>
+                <label class="field"><span>Medición contratada</span><input id="partida-med" type="text" inputmode="decimal"></label>
+            </div>
+            <div class="row-pr">
+                <label class="field"><span>Precio montaje (€)</span><input id="partida-pm" type="text" inputmode="decimal"></label>
+                <label class="field"><span>Precio cinta (€)</span><input id="partida-pc" type="text" inputmode="decimal"></label>
+            </div>
+            <div class="row-pr">
+                <label class="marca"><input id="partida-m" type="checkbox">Hago el montaje</label>
+                <label class="marca"><input id="partida-c" type="checkbox">Hago la cinta</label>
+            </div>
+            <p id="partida-aviso" class="aviso-exc" role="alert"></p>
+            <button id="partida-otra" class="btn btn-primary" onclick="guardarPartida(true)">Guardar y añadir otra</button>
+            <button class="btn btn-dark" onclick="guardarPartida(false)">Guardar</button>
+            <button class="btn btn-light" onclick="cerrarPartida()">Cerrar</button>
+        </div>
+    </div>
+
     <!-- Lista de materiales de la obra -->
     <div id="hoja-lista-obra" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="lista-obra-titulo">
         <div class="sheet tall">
@@ -315,9 +345,10 @@
         <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
     </nav>
 
-    <script src="app.js?v=28"></script>
-    <script src="partes.js?v=28"></script>
-    <script src="sistemas.js?v=28"></script>
-    <script src="uso.js?v=28"></script>
+    <script src="app.js?v=29"></script>
+    <script src="partes.js?v=29"></script>
+    <script src="sistemas.js?v=29"></script>
+    <script src="uso.js?v=29"></script>
+    <script src="obras.js?v=29"></script>
 </body>
 </html>

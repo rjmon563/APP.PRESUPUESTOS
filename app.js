@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '28';
+const VERSION = '29';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -75,6 +75,7 @@ const CONFIG_MEDIDAS = {
 // Un cajón con sistema en L o en U se mide con largo, fondo y alto; el resto, como dice CONFIG_MEDIDAS
 const confCalc = () => {
     const c = CONFIG_MEDIDAS[calcEstado.tipo];
+    if (calcEstado.mod && calcEstado.mod.porMl) return Object.assign({}, c, { pasos: 1, m1: 'Largo (suma de tramos)', u: 'ml' });
     return calcEstado.sistema && calcEstado.sistema.forma ? Object.assign({}, c, { pasos: 3, m1: 'Largo (suma de tramos)', m2: 'Ancho o fondo', m3: 'Alto o bajada' }) : c;
 };
 // ---------- Qué se hace (montaje, encintado o los dos) y quién pone el material ----------
@@ -84,7 +85,7 @@ const modoPara = (tipo) => {
     const m = obraEnCurso.modo || {}, r = {};
     if (TIPOS_CON_ALCANCE.includes(tipo) && m.alcance) {
         r.alcance = m.alcance;
-        if (m.alcance === 'encintado') { if (m.acabado) r.acabado = m.acabado; if (tipo === 'tabiques' && m.caras) r.caras = m.caras; }
+        if (m.alcance === 'encintado') { if (m.acabado) r.acabado = m.acabado; if (tipo === 'tabiques' && m.caras !== 'pared') r.caras = m.caras || 'dos'; if (tipo === 'cajones') r.porMl = true; }
     }
     if (m.crit && CONFIG_MEDIDAS[tipo].huecos) r.crit = m.crit;
     if (m.soloMO && (TIPOS_CON_ALCANCE.includes(tipo) || tipo === 'cantoneras')) r.soloMO = true;
@@ -112,9 +113,9 @@ const descuentoHueco = (h, crit) => {
 };
 const sumaHuecos = (lista, crit) => redondear(lista.reduce((a, h) => a + descuentoHueco(h, crit), 0));
 
-const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO', 'crit'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
+const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO', 'crit', 'porMl'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
 // Cada modalidad recuerda su propio precio: el de solo encintado no se mezcla con el de montaje
-const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo', m.soloMO ? 'mo' : 'mat', m.caras || '', m.acabado || ''].join(',') : '';
+const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo', m.soloMO ? 'mo' : 'mat', m.caras || '', m.acabado || '', m.porMl ? 'ml' : ''].join(',') : '';
 const tituloLinea = (l) => [l.tarea, l.acabado].filter(Boolean).join(' ');
 const notasLinea = (l) => [
     l.alcance === 'montaje' ? 'sin encintado' : '',
@@ -137,7 +138,8 @@ function renderModo() {
     c.innerHTML = fila('Lo que vas a medir ahora', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
-            fila('Los tabiques se cobran', 'caras', [['', 'Por m² de pared'], ['dos', 'Sumando 2 caras'], ['una', 'Solo 1 cara']]) : '') +
+            fila('Tabiques', 'caras', [['', 'Las 2 caras'], ['una', 'Solo 1 cara'], ['pared', 'Por m² de pared']]) +
+            '<p class="modo-n">Los cajones se miden por metro lineal; trasdosados y techos, por m² de una cara.</p>' : '') +
         fila('Puertas y ventanas', 'crit', [['', 'Quitar enteras'], ['une', 'UNE 5 y 8 m²'], ['tramos', 'Tramos 4 y 8 m²'], ['no', 'No quitar']]) +
         (TXT_HUECOS[m.crit] ? `<p class="modo-n">Huecos: ${TXT_HUECOS[m.crit]}. Al medir, separa cada hueco con la tecla +.</p>` : '') +
         fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
@@ -354,7 +356,7 @@ window.teclear = (n) => {
                 abrirCalculadora();
             }
         } else {
-            const conf = CONFIG_MEDIDAS[calcEstado.tipo];
+            const conf = confCalc();
             const l = {
                 id: calcEstado.editandoId || Date.now(), tipo: calcEstado.tipo, tarea: calcEstado.tarea, zona: calcEstado.zona,
                 nombre: `${conf.i} ${calcEstado.tarea}${calcEstado.zona ? ' - ' + calcEstado.zona : ''}`,
@@ -450,7 +452,7 @@ window.prepararMedida = (t, sis) => {
     const sinZona = !!CONFIG_MEDIDAS[t].sinZona;
     const zona = sinZona ? '' : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
     const mod = modoPara(t), clave = claveModo(mod);
-    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE JUNTAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
+    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE JUNTAS' : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
         : t === 'extras' ? prompt("¿QUÉ EXTRA? (p. ej. DESESCOMBRO, ANDAMIO)", "")
         : prompt("¿TRABAJO?", "MONTAJE");
     if (!tarea || !tarea.trim()) return;
@@ -609,6 +611,7 @@ window.abrirExpediente = (id) => {
                 <button onclick="alternarAceptado(${p.id})" aria-label="${p.aceptado ? 'Quitar aceptado' : 'Marcar como aceptado'}" class="sq ${p.aceptado ? 'on' : ''}">${ICON.check}</button>
                 <button onclick="borrarPresupuestoIndividual(${p.id})" aria-label="Eliminar presupuesto" class="sq del">${ICON.trash}</button>
             </div>`).join('') || '<div class="empty" style="padding:18px 0">Todavía no hay presupuestos para este cliente.</div>'}
+        ${typeof htmlContratas === 'function' ? htmlContratas(clienteActual) : ''}
         ${typeof htmlPartesCliente === 'function' ? htmlPartesCliente(clienteActual) : ''}
         <button onclick="borrarCliente(${clienteActual.id})" class="btn-link-danger">Eliminar cliente y todos sus presupuestos</button>`;
     irAPantalla('expediente');
@@ -662,7 +665,7 @@ window.renderMedidas = () => {
     const t = calcularTotales(obraEnCurso.lineas, obraEnCurso.iva, obraEnCurso.totalManual);
     cont.innerHTML = obraEnCurso.lineas.slice().reverse().map(l => {
         const conf = CONFIG_MEDIDAS[l.tipo] || {};
-        const u = unidadDe(l.tipo);
+        const u = l.unidad || unidadDe(l.tipo);
         return `<div class="line">
             <b>${conf.i || ''} ${esc(tituloLinea(l))}</b>
             <span class="amount">${fNum(l.subtotal)} €</span>
@@ -758,6 +761,16 @@ async function guardarObraYPDF() {
 // ==========================================
 // 7. PDF DEL PRESUPUESTO (plantilla propia, no captura de pantalla)
 // ==========================================
+function htmlCabeceraEmpresa() {
+    const a = db.ajustes, logo = logoEmpresa(), tamLogo = logo ? medidasLogo(logo) : null;
+    const lineaDatos = (...v) => v.filter(Boolean).map(esc).join(' · ');
+    return `${logo ? `<img src="${logo.url}" style="display:block;width:${tamLogo.w.toFixed(1)}mm;height:${tamLogo.h.toFixed(1)}mm;margin-bottom:8px;">` : ''}
+                <div style="font-size:${logo ? 12 : 17}px;font-weight:900;color:#0b3a6e;">${esc(a.nombre || 'TU EMPRESA')}</div>
+                <div style="margin-top:4px;line-height:1.5;color:#334155;">
+                    ${a.cif ? 'CIF/NIF: ' + esc(a.cif) + '<br>' : ''}${lineaDatos(a.dir)}<br>${lineaDatos(a.cp, a.ciudad)}<br>${lineaDatos(a.tel ? 'Tel. ' + a.tel : '', a.email)}
+                </div>`;
+}
+
 function htmlPresupuesto(p, cli) {
     const a = db.ajustes;
     const t = totalesDePresupuesto(p);
@@ -781,16 +794,11 @@ function htmlPresupuesto(p, cli) {
     const fila = (txt, val, estilo = '') => `<tr><td style="padding:4px;${estilo}">${txt}</td><td style="padding:4px;text-align:right;white-space:nowrap;${estilo}">${val}</td></tr>`;
     const lineaDatos = (...v) => v.filter(Boolean).map(esc).join(' · ');
 
-    const logo = logoEmpresa(), tamLogo = logo ? medidasLogo(logo) : null;
     return `<div style="font-family:Helvetica,Arial,sans-serif;color:#0f172a;background:#fff;font-size:10px;padding:4mm;width:182mm;">
         <div style="height:6px;background:#ffc20e;margin-bottom:14px;"></div>
         <table style="width:100%;border-collapse:collapse;margin-bottom:18px;"><tr>
             <td style="vertical-align:top;">
-                ${logo ? `<img src="${logo.url}" style="display:block;width:${tamLogo.w.toFixed(1)}mm;height:${tamLogo.h.toFixed(1)}mm;margin-bottom:8px;">` : ''}
-                <div style="font-size:${logo ? 12 : 17}px;font-weight:900;color:#0b3a6e;">${esc(a.nombre || 'TU EMPRESA')}</div>
-                <div style="margin-top:4px;line-height:1.5;color:#334155;">
-                    ${a.cif ? 'CIF/NIF: ' + esc(a.cif) + '<br>' : ''}${lineaDatos(a.dir)}<br>${lineaDatos(a.cp, a.ciudad)}<br>${lineaDatos(a.tel ? 'Tel. ' + a.tel : '', a.email)}
-                </div>
+                ${htmlCabeceraEmpresa()}
             </td>
             <td style="vertical-align:top;text-align:right;">
                 <div style="font-size:20px;font-weight:900;letter-spacing:1px;">PRESUPUESTO</div>
@@ -849,20 +857,24 @@ function cargarScript(src) {
 }
 
 async function generarPDF(presu, cli) {
-    try { await cargarScript('libs/html2pdf.bundle.min.js'); }
-    catch (e) { alert('El presupuesto se ha guardado, pero no se pudo preparar el PDF. Abre la app una vez con cobertura y vuelve a pulsar PDF.'); return; }
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
+    await pdfDeHtml(htmlPresupuesto(presu, cli), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
+}
+
+async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {
+    try { await cargarScript('libs/html2pdf.bundle.min.js'); }
+    catch (e) { alert('Los datos se han guardado, pero no se pudo preparar el PDF. Abre la app una vez con cobertura y vuelve a pulsar PDF.'); return; }
     const opt = { margin: 10, filename: nombreArchivo, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } };
     // La plantilla se monta en un contenedor real (tapado por la pantalla) para que html2canvas la dibuje bien
     const contenedor = document.createElement('div');
     contenedor.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;background:#fff;';
-    contenedor.innerHTML = htmlPresupuesto(presu, cli);
+    contenedor.innerHTML = plantilla;
     document.body.appendChild(contenedor);
     const html = contenedor.firstElementChild; // se pasa la hoja, no el contenedor posicionado
     window.scrollTo(0, 0);
     try {
         const pdfBlob = await html2pdf().set(opt).from(html).output('blob');
-        await compartirPDF(pdfBlob, nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
+        await compartirPDF(pdfBlob, nombreArchivo, titulo, texto);
     } catch (e) {
         try { await html2pdf().set(opt).from(html).save(); } catch (e2) { alert('No se pudo generar el PDF'); }
     } finally { contenedor.remove(); }

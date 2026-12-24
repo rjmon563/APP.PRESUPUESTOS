@@ -315,3 +315,21 @@ body.con-tabbar .screen { padding-bottom: calc(112px + env(safe-area-inset-botto
 #modo-trabajo .seg button { padding: 10px 4px; font-size: 14px; line-height: 1.15; }
 .mat-cli { margin: 18px 0 4px; font-size: 16px; color: var(--ink); }
 .modo-n { margin: -4px 2px 12px; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+/* Obras con precios del cliente */
+#contrata-cont .modo-t { margin-top: 12px; }
+#contrata-cont .btn { margin-top: 10px; }
+.enlace { padding: 4px 0; color: var(--navy); font-weight: 700; text-decoration: underline; }
+.partida .hecho { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0 6px; font-weight: 700; font-size: 15px; }
+.partida .hecho input { width: 120px; padding: 11px 12px; text-align: right; background: #fff; border: 1.5px solid var(--field-line); border-radius: 10px; font-size: 18px; font-weight: 700; }
+.partida.no-hago { opacity: .72; border-left-color: var(--line); }
+.aviso-exc { display: block; margin-top: 4px; color: var(--danger); font-weight: 700; }
+.cont-l { margin: 14px 0 0; font-size: 14px; color: #b8c5d2; }
+.cont-t { margin: 0; font: 700 44px/1.1 var(--display); color: var(--tape); }
+.row-pr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.marca { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 600; }
+.marca input { width: 22px; height: 22px; }
+.line.partida { display: block; position: relative; padding-right: 12px; }
+.partida > b, .partida > small { display: block; }
+.partida > b { margin-bottom: 4px; line-height: 1.25; }
+.partida > b, .partida > b + small { padding-right: 104px; }
+.partida .line-actions { position: absolute; top: 12px; right: 12px; }
