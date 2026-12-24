@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '24';
+const VERSION = '25';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -65,11 +65,23 @@ const CONFIG_MEDIDAS = {
     'trasdosados': { n: 'Trasdosado', i: '🏗️', pasos: 2, m1: 'Suma de tramos', m2: 'Altura',      u: 'm²', huecos: true },
     'cajones':    { n: 'Cajón',       i: '📦', pasos: 2, m1: 'Suma de tramos', m2: 'Altura/Fondo', u: 'm²' },
     'camaras':    { n: 'Cámara',      i: '🔲', pasos: 2, m1: 'Suma de tramos', m2: 'Altura/Fondo', u: 'm²', huecos: true },
-    'tabicas':    { n: 'Tabica',      i: '📐', pasos: 2, m1: 'Ancho',          m2: 'Largo',       u: 'm²' },
+    'tabicas':    { n: 'Tabica',      i: '📐', pasos: 2, m1: 'Suma de tramos', m2: 'Alto/Caída',  u: 'm²' },
     'cantoneras': { n: 'Cantonera',   i: '📏', pasos: 1, m1: 'Metros Totales',                    u: 'ml' },
     'horas':      { n: 'Horas Admin', i: '🕒', pasos: 1, m1: 'Número de Horas',                   u: 'h' },
     // Trabajos añadidos a petición del cliente (desescombro, andamio...): concepto libre, sin zona
     'extras':     { n: 'Extras',      i: '➕', pasos: 1, m1: 'Cantidad',                         u: 'ud', sinZona: true }
+};
+
+// Un cajón con sistema en L o en U se mide con largo, fondo y alto; el resto, como dice CONFIG_MEDIDAS
+const confCalc = () => {
+    const c = CONFIG_MEDIDAS[calcEstado.tipo];
+    return calcEstado.sistema && calcEstado.sistema.forma ? Object.assign({}, c, { pasos: 3, m1: 'Largo (suma de tramos)', m2: 'Ancho o fondo', m3: 'Alto o bajada' }) : c;
+};
+const desarrolloCajon = (forma, fondo, alto) => redondear(fondo + alto * (forma === 'U' ? 2 : 1));
+const detalleMedida = (l) => {
+    if (l.m2 === null || l.m2 === undefined) return '';
+    if (l.fondo && l.alto && l.sistema && l.sistema.forma) return `${fNum(l.m1)} × (${fNum(l.fondo)} + ${l.sistema.forma === 'U' ? '2 × ' : ''}${fNum(l.alto)})`;
+    return `${fNum(l.m1)} × ${fNum(l.m2)}${l.huecos ? ` − ${fNum(l.huecos)} m² de huecos` : ''}`;
 };
 
 const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -226,7 +238,7 @@ window.teclear = (n) => {
         let res = redondear(calcEstado.acumulado + vF);
         // Una medida o un precio de 0 daría una línea vacía: se pide un valor antes de seguir
         // Los huecos sí pueden ser 0: OK sin escribir nada = no se descuenta
-        const enHuecos = calcEstado.modo === 'medida' && calcEstado.paso > CONFIG_MEDIDAS[calcEstado.tipo].pasos;
+        const enHuecos = calcEstado.modo === 'medida' && calcEstado.paso > confCalc().pasos;
         if (enHuecos && res >= redondear(calcEstado.v1 * calcEstado.v2)) {
             calcEstado.aviso = 'Los huecos no pueden ocupar toda la pared.';
             actualizarDisplay();
@@ -240,10 +252,11 @@ window.teclear = (n) => {
         calcEstado.historialSuma = [];
         calcEstado.acumulado = 0;
         if (calcEstado.modo === 'medida') {
-            const conf = CONFIG_MEDIDAS[calcEstado.tipo];
+            const conf = confCalc();
             if (calcEstado.paso < conf.pasos) {
-                calcEstado.v1 = res; calcEstado.paso++;
-                calcEstado.memoria = valorPrevio(calcEstado.previo.m2);
+                if (calcEstado.paso === 1) calcEstado.v1 = res; else calcEstado.fondo = res;
+                calcEstado.paso++;
+                calcEstado.memoria = valorPrevio(calcEstado.paso === 2 ? calcEstado.previo.m2 : calcEstado.previo.alto);
                 calcEstado.fresco = calcEstado.memoria !== '';
                 abrirCalculadora();
             } else if (conf.huecos && !enHuecos) {
@@ -253,9 +266,18 @@ window.teclear = (n) => {
                 abrirCalculadora();
             } else {
                 if (enHuecos) { calcEstado.huecos = res; calcEstado.totalMetros = redondear(calcEstado.v1 * calcEstado.v2 - res); }
+                else if (conf.pasos === 3) {
+                    calcEstado.alto = res; calcEstado.v2 = desarrolloCajon(calcEstado.sistema.forma, calcEstado.fondo, res);
+                    calcEstado.totalMetros = redondear(calcEstado.v1 * calcEstado.v2);
+                }
                 else if (conf.pasos === 1) { calcEstado.v1 = res; calcEstado.v2 = null; calcEstado.totalMetros = res; }
                 else { calcEstado.v2 = res; calcEstado.totalMetros = redondear(calcEstado.v1 * res); }
                 calcEstado.modo = 'precio';
+                // Sistemas cuyo consumo depende de las medidas (cajones, tabicas): el precio por m² se calcula ahora
+                if (calcEstado.precioPorMedidas) {
+                    const s = db.sistemas.find(x => x.id === calcEstado.precioPorMedidas);
+                    if (s) calcEstado.previo.precio = calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros }).precio;
+                }
                 calcEstado.memoria = valorPrevio(calcEstado.previo.precio);
                 calcEstado.fresco = calcEstado.memoria !== '';
                 abrirCalculadora();
@@ -268,6 +290,7 @@ window.teclear = (n) => {
                 m1: calcEstado.v1, m2: calcEstado.v2, unidad: conf.u,
                 cantidad: calcEstado.totalMetros, precio: res, subtotal: redondear(calcEstado.totalMetros * res)
             };
+            if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
             if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
             if (calcEstado.editandoId) {
@@ -322,16 +345,17 @@ function actualizarDisplay() {
     let textoHistorial = calcEstado.acumulado > 0 ? `<span class="calc-acc">Acumulado ${fNum(calcEstado.acumulado)} +</span>` : '';
     const textoPista = (calcEstado.modo === 'precio' && !calcEstado.editandoId) ? (calcEstado.deSistema ? 'Precio de tu sistema. Pulsa OK para mantenerlo.' : 'Último precio que usaste. Pulsa OK para mantenerlo.') : 'Valor anterior. Pulsa OK para mantenerlo.';
     let pista = calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
-    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > CONFIG_MEDIDAS[calcEstado.tipo].pasos) pista = '<span class="calc-hint">Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².</span>';
+    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².</span>';
     let aviso = calcEstado.aviso ? `<span class="calc-hint" style="color:#ff8a7a;font-weight:700">${esc(calcEstado.aviso)}</span>` : '';
     document.getElementById('calc-display').innerHTML = textoHistorial + visual + pista + aviso;
 }
 
 function abrirCalculadora() {
-    const conf = CONFIG_MEDIDAS[calcEstado.tipo];
+    const conf = confCalc();
     let titulo;
     if (calcEstado.modo === 'precio') titulo = `PRECIO €/${conf.u} · ${fNum(calcEstado.totalMetros)} ${conf.u}`;
     else if (calcEstado.paso > conf.pasos) titulo = 'Puertas y ventanas a descontar (m²)';
+    else if (calcEstado.paso === 3) titulo = `${conf.m3} (${conf.m2}: ${fNum(calcEstado.fondo)})`;
     else titulo = calcEstado.paso === 1 ? conf.m1 : `${conf.m2} (${conf.m1}: ${fNum(calcEstado.v1)})`;
     const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [calcEstado.tarea, calcEstado.zona].filter(Boolean).join(' · ');
     document.getElementById('calc-titulo').innerText = titulo;
@@ -354,7 +378,7 @@ window.prepararMedida = (t, sis) => {
     // Sin todos los precios, el sistema sirve para los materiales y el precio se pone a mano
     const cSis = sis && typeof calcSistema === 'function' ? calcSistema(sis) : null;
     const precioSis = cSis && !cSis.faltan ? cSis.precio : null;
-    calcEstado = { tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay) }, deSistema: precioSis > 0, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
+    calcEstado = { tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
 };
 
@@ -365,13 +389,14 @@ window.editarLinea = (id) => {
     // Líneas antiguas no guardaban las medidas parciales: se usa el total y altura 1
     let m1 = l.m1, m2 = l.m2;
     if (m1 === undefined || m1 === null) { m1 = l.cantidad; m2 = conf.pasos === 2 ? 1 : null; }
+    const conSis = typeof sistemaDeLinea === 'function' ? sistemaDeLinea(l) : (l.sistema || null);
     const nuevaZona = conf.sinZona ? '' : prompt("¿ZONA?", l.zona); if (nuevaZona === null) return;
     const nuevaTarea = prompt(l.tipo === 'horas' ? "¿CONCEPTO?" : l.tipo === 'extras' ? "¿QUÉ EXTRA?" : "¿TRABAJO?", l.tarea); if (nuevaTarea === null) return;
     calcEstado = {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
-        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2, huecos: l.huecos || null, precio: l.precio }, fresco: true,
-        sistema: typeof sistemaDeLinea === 'function' ? sistemaDeLinea(l) : (l.sistema || null)
+        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, precio: l.precio }, fresco: true,
+        sistema: conSis
     };
     abrirCalculadora();
 };
@@ -657,7 +682,7 @@ function htmlPresupuesto(p, cli) {
     const t = totalesDePresupuesto(p);
     const filaDe = (l) => {
         const u = l.unidad || unidadDe(l.tipo);
-        const detalle = (l.m2 !== null && l.m2 !== undefined) ? `${fNum(l.m1)} × ${fNum(l.m2)}${l.huecos ? ` − ${fNum(l.huecos)} m² de huecos` : ''}` : '';
+        const detalle = detalleMedida(l);
         const sub = [l.zona, detalle].filter(Boolean).join(' · ');
         const tipoTxt = l.tipo === 'extras' ? '' : ' · ' + esc((CONFIG_MEDIDAS[l.tipo] || {}).n || ''); // los extras ya van bajo su cabecera
         return `<tr>

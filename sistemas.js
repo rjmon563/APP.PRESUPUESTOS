@@ -30,13 +30,36 @@ const materialPorId = (id) => db.materiales.find(m => m.id === id);
 const dtoDe = (m) => (m.dto === null || m.dto === undefined || m.dto === '') ? (Number(db.ajustes.dtoMateriales) || 0) : (Number(m.dto) || 0);
 const netoMaterial = (m) => (Number(m.pvp) || 0) * (1 - dtoDe(m) / 100);
 
+// Un material puede ir por m² (lo normal) o depender de las medidas de la pieza (campo «por»):
+// ml = por metro de largo · altoL = por metro de largo y de alto · altoU = por metro de largo y (2 altos + fondo)
+const POR_TXT = { ml: 'por ml de largo', altoL: 'por ml y metro de alto', altoU: 'por ml y metro de (2 altos + fondo)' };
+const dependeDeMedidas = (s) => (s.lineas || []).some(l => l.por);
+const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number(l.m2) || 0) : (Number(l.m1) || Number(l.cantidad) || 0);
+
+// Medida por la que se multiplica el consumo de un material en una línea medida
+function baseMedida(por, l) {
+    if (!por) return Number(l.cantidad) || 0;
+    const L = largoDe(l);
+    if (por === 'ml') return L;
+    // Cajón medido antes sin fondo ni alto: se reparte su desarrollo a partes iguales
+    const parte = (Number(l.m2) || 0) / (por === 'altoU' ? 3 : 2), H = Number(l.alto) || parte, A = Number(l.fondo) || parte;
+    return L * (por === 'altoU' ? 2 * H + A : H);
+}
+// Pieza de referencia para enseñar un precio antes de medir
+const REF_CAJON = 0.3, REF_TABICA = 0.5;
+const medidaRef = (s) => s.tipo === 'cajones'
+    ? { tipo: s.tipo, m1: 1, m2: REF_CAJON * (s.forma === 'U' ? 3 : 2), fondo: REF_CAJON, alto: REF_CAJON, cantidad: REF_CAJON * (s.forma === 'U' ? 3 : 2) }
+    : { tipo: '', m1: 1, m2: REF_TABICA, cantidad: REF_TABICA };
+const porM2 = (por, med) => por ? baseMedida(por, med) / (Number(med.cantidad) || 1) : 1;
+
 // Sin redondear por el camino (como una hoja de cálculo); solo el precio final se redondea
-function calcSistema(s) {
+function calcSistema(s, medidas) {
+    const med = medidas || medidaRef(s);
     let mat = 0, faltan = 0;
     (s.lineas || []).forEach(l => {
         const m = materialPorId(l.matId);
         if (!m || !(Number(m.pvp) > 0)) { faltan++; return; } // material borrado o sin precio: el coste sería falso
-        mat += (Number(l.cantidad) || 0) * netoMaterial(m);
+        mat += (Number(l.cantidad) || 0) * porM2(l.por, med) * netoMaterial(m);
     });
     const extras = (s.extras || []).reduce((a, e) => a + (Number(e.importe) || 0), 0);
     const mo = Number(s.manoObra) || 0;
@@ -179,9 +202,9 @@ function renderEditorSistema() {
     const lineas = sisEd.lineas.map((l, i) => {
         const m = materialPorId(l.matId);
         if (!m) return `<div class="sl"><div class="sl-name"><b>Material borrado</b></div><span></span><span></span><button class="mini del" aria-label="Quitar" onclick="sisQuitarLinea(${i})">${ICON.trash}</button></div>`;
-        return `<div class="sl"><div class="sl-name"><b>${esc(m.nombre)}</b><small>${uTxt(m.unidad)} · ${Number(m.pvp) > 0 ? 'neto ' + fNum3(netoMaterial(m)) + ' €' : '⚠ sin precio'}</small></div>
+        return `<div class="sl"><div class="sl-name"><b>${esc(m.nombre)}</b><small>${uTxt(m.unidad)}${l.por ? ' ' + POR_TXT[l.por] : ''} · ${Number(m.pvp) > 0 ? 'neto ' + fNum3(netoMaterial(m)) + ' €' : '⚠ sin precio'}</small></div>
             <input class="input" inputmode="decimal" aria-label="Cantidad de ${esc(m.nombre)} por ${u}" value="${aTexto(l.cantidad)}" oninput="sisLinea(${i}, this.value)">
-            <span class="sl-cost" id="slc-${i}">${fNum((Number(l.cantidad) || 0) * netoMaterial(m))} €</span>
+            <span class="sl-cost" id="slc-${i}">${fNum((Number(l.cantidad) || 0) * porM2(l.por, medidaRef(sisEd)) * netoMaterial(m))} €</span>
             <button class="mini del" aria-label="Quitar" onclick="sisQuitarLinea(${i})">${ICON.trash}</button></div>`;
     }).join('');
     const extras = sisEd.extras.map((e, i) => `<div class="sl ex"><input class="input" type="text" placeholder="Extra (p. ej. retirada de runa)" value="${esc(e.nombre)}" oninput="sisExtra(${i}, 'nombre', this.value)">
@@ -212,7 +235,7 @@ window.sisEd_set = (campo, v) => { sisEd[campo] = v; actualizarResumenSis(); };
 function actualizarResumenSis() {
     const el = document.getElementById('sis-resumen'); if (!el) return;
     const c = calcSistema(sisEd), u = unidadSis();
-    sisEd.lineas.forEach((l, i) => { const s = document.getElementById('slc-' + i), m = materialPorId(l.matId); if (s && m) s.textContent = fNum((Number(l.cantidad) || 0) * netoMaterial(m)) + ' €'; });
+    sisEd.lineas.forEach((l, i) => { const s = document.getElementById('slc-' + i), m = materialPorId(l.matId); if (s && m) s.textContent = fNum((Number(l.cantidad) || 0) * porM2(l.por, medidaRef(sisEd)) * netoMaterial(m)) + ' €'; });
     el.innerHTML = `<div class="ruler thin" aria-hidden="true"></div>
         ${c.faltan ? `<div class="kv adj"><span>⚠ Faltan ${c.faltan} ${c.faltan === 1 ? 'precio' : 'precios'} de materiales: este precio no es real</span></div>` : ''}
         <div class="kv"><span>Materiales</span><span>${fNum(c.mat)} €</span></div>
@@ -220,7 +243,7 @@ function actualizarResumenSis() {
         <div class="kv"><span>Extras</span><span>${fNum(c.extras)} €</span></div>
         <div class="kv"><span>Tu coste</span><span>${fNum(c.coste)} €</span></div>
         <div class="kv adj"><span>Margen ${aTexto(c.margen)} %</span><span>+ ${fNum(c.beneficio)} €</span></div>
-        <p class="total-label">Precio al cliente por ${u}</p>
+        <p class="total-label">Precio al cliente por ${u}${dependeDeMedidas(sisEd) ? (sisEd.tipo === 'cajones' ? ' en un cajón de 0,30 × 0,30. Al medir se calcula con tus medidas.' : ' en una pieza de 0,50 de alto. Al medir se calcula con tus medidas.') : ''}</p>
         <div class="total-row"><span class="total-input" style="border:0">${fNum(c.precio)}</span><span class="eur">€/${u}</span></div>`;
 }
 
@@ -276,13 +299,13 @@ window.elegirSistema = (tipo, cb) => {
     const l = sistemasDeTipo(tipo), u = CONFIG_MEDIDAS[tipo].u, p = partidaDeTipo(tipo);
     const boton = (s) => {
         const c = calcSistema(s);
-        const nota = c.faltan ? 'precio a mano' : fNum(c.precio) + ' €/' + u + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
+        const nota = c.faltan ? 'precio a mano' : (dependeDeMedidas(s) ? 'precio según medidas' : fNum(c.precio) + ' €/' + u) + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
         return `<button class="btn ${c.faltan ? 'btn-light' : 'btn-dark'} btn-sis" onclick="elegirSistemaOk(${s.id})">${esc(s.nombre)}<small>${nota}</small></button>`;
     };
     // Los habituales que aún no tiene: se añaden solos al elegirlos
     const habituales = p.map(x => `<button class="btn btn-light btn-sis" onclick="elegirPartida(${PARTIDA_SISTEMAS.indexOf(x)})">${esc(x.nombre)}<small>precio a mano</small></button>`).join('');
     document.getElementById('elegir-sis-lista').innerHTML = l.map(boton).join('') +
-        (!p.length ? '' : l.length ? `<details class="mas-sis"><summary>Más sistemas habituales (${p.length})</summary><div style="display:grid;gap:8px">${habituales}</div></details>` : habituales) +
+        (!p.length ? '' : l.length ? `<details class="mas-sis" ${p.length <= 3 ? 'open' : ''}><summary>Más sistemas habituales (${p.length})</summary><div style="display:grid;gap:8px">${habituales}</div></details>` : habituales) +
         (!l.length && !p.length ? '<p class="small">Aún no tienes sistemas para este trabajo. Créalo en Sistemas, abajo en la pantalla de inicio.</p>' : '');
     window._elegirSisCb = cb;
     document.getElementById('hoja-elegir-sistema').classList.remove('hidden');
@@ -351,6 +374,7 @@ const PARTIDA_MATERIALES = {
     conector: ['Conector de maestra CD', 'ud'],
     f47: ['Maestra F-47', 'ml'],
     empalmef47: ['Empalme de maestra F-47', 'ud'],
+    guardavivos: ['Guardavivos (cantonera)', 'ml'],
 };
 const PARTIDA_SISTEMAS = [
     { nombre: 'Tabique sencillo 48/35 a 400 · 1 placa de 15 por cara + lana', tipo: 'tabiques', horas: 0.5, lineas: [['placa15', 2.1], ['mont48', 3.5], ['canal48', 0.95], ['pasta', 0.81], ['pm25', 42.0], ['mm', 3.0], ['cinta', 3.15], ['estanca48', 1.72], ['lana', 1.05], ['fij', 1.6]] },
@@ -371,6 +395,15 @@ const PARTIDA_SISTEMAS = [
     { nombre: 'Trasdosado con maestra omega 80/16 a 400 · 1 placa de 15', tipo: 'trasdosados', horas: 0.4, lineas: [['placa15', 1.0], ['omega', 2.75], ['pasta', 0.3], ['agarre', 2.0], ['pm25', 18.0], ['cinta', 1.65], ['fij', 12.0]] },
     { nombre: 'Techo suspendido maestra CD 60/27 · 1 placa de 13', tipo: 'techos', horas: 0.52, lineas: [['placa13', 1.0], ['cd60', 3.2], ['perfu30', 0.4], ['pm25', 17.0], ['cuelgue', 1.2], ['varilla', 1.2], ['conector', 0.6], ['caballete', 2.3], ['pasta', 0.4], ['cinta', 1.5], ['estanca48', 0.33], ['fij', 2.0]] },
     { nombre: 'Techo suspendido maestra F-47 · 1 placa de 13', tipo: 'techos', horas: 0.52, lineas: [['placa13', 1.0], ['f47', 1.9], ['perfu30', 0.4], ['pm25', 12.0], ['cuelgue', 1.2], ['empalmef47', 0.6], ['varilla', 1.2], ['pasta', 0.4], ['cinta', 1.5], ['estanca48', 0.33], ['fij', 2.0]] },
+    // Cajones, cámaras y tabicas: rendimientos de obra, tomando el valor alto de cada intervalo; la merma de placa ya va incluida
+    { nombre: 'Cajón en L · 2 caras vistas (rincón) · placa de 13', tipo: 'cajones', forma: 'L', lineas: [['placa13', 1.15], ['canal48', 2, 'ml'], ['mont48', 1.7, 'altoL'], ['guardavivos', 1, 'ml'], ['cinta', 2, 'ml'], ['pasta', 0.65, 'ml'], ['pm25', 22, 'ml'], ['mm', 8, 'ml'], ['fij', 4, 'ml']] },
+    { nombre: 'Cajón en U · 3 caras vistas (centro del techo) · placa de 13', tipo: 'cajones', forma: 'U', lineas: [['placa13', 1.15], ['canal48', 4, 'ml'], ['mont48', 1.7, 'altoU'], ['guardavivos', 2, 'ml'], ['cinta', 3, 'ml'], ['pasta', 0.95, 'ml'], ['pm25', 32, 'ml'], ['mm', 12, 'ml'], ['fij', 5, 'ml']] },
+    { nombre: 'Cámara 48/35 a 600 · 1 placa de 15 + lana', tipo: 'camaras', lineas: [['placa15', 1.05], ['mont48', 1.85], ['canal48', 1], ['cinta', 1.6], ['pasta', 0.45], ['pm25', 16], ['mm', 4], ['fij', 1.5], ['lana', 1.05]] },
+    { nombre: 'Cámara 48/35 a 600 · 1 placa de 15 sin lana', tipo: 'camaras', lineas: [['placa15', 1.05], ['mont48', 1.85], ['canal48', 1], ['cinta', 1.6], ['pasta', 0.45], ['pm25', 16], ['mm', 4], ['fij', 1.5]] },
+    { nombre: 'Cámara 48/35 a 600 · 2 placas de 13 + lana', tipo: 'camaras', lineas: [['placa13', 2.1], ['mont48', 1.85], ['canal48', 1], ['cinta', 3.2], ['pasta', 0.9], ['pm25', 16], ['pm35', 16], ['mm', 4], ['fij', 1.5], ['lana', 1.05]] },
+    // En tabicas, canal y tacos van por metro de largo: por m² se quedarían cortos en piezas de poca altura
+    { nombre: 'Tabica 1 cara · placa de 13', tipo: 'tabicas', lineas: [['placa13', 1.1], ['canal48', 2, 'ml'], ['mont48', 1.85], ['guardavivos', 1, 'ml'], ['cinta', 1.8], ['pasta', 0.5], ['pm25', 18], ['mm', 6], ['fij', 2, 'ml']] },
+    { nombre: 'Tabica 2 caras · placa de 13', tipo: 'tabicas', lineas: [['placa13', 2.2], ['canal48', 2, 'ml'], ['mont48', 1.85], ['guardavivos', 2, 'ml'], ['cinta', 3.6], ['pasta', 1], ['pm25', 36], ['mm', 6], ['fij', 2, 'ml']] },
 ];
 
 const tieneSistema = (nombre) => db.sistemas.some(s => s.nombre.toLowerCase() === nombre.toLowerCase());
@@ -385,7 +418,8 @@ function anadirPartida(p) {
         return m.id;
     };
     const margen = db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20;
-    const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q]) => ({ matId: idDe(k), cantidad: q })) };
+    const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q, por]) => Object.assign({ matId: idDe(k), cantidad: q }, por ? { por } : {})) };
+    if (p.forma) s.forma = p.forma;
     db.sistemas.push(s);
     return s;
 }
@@ -413,8 +447,8 @@ window.cerrarAvisoSistemas = () => { marcarAvisoSistemasVisto(); renderAvisoSist
 // ---------- Lista de materiales de la obra (para pedir al almacén, sin precios) ----------
 // Al medir se guarda en la línea una foto de los consumos: si luego cambias o borras el sistema, la lista no cambia.
 window.fotoSistema = (s) => ({
-    nombre: s.nombre,
-    mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0 } : null; }).filter(Boolean)
+    nombre: s.nombre, forma: s.tipo === 'cajones' ? s.forma : undefined,
+    mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0, por: l.por } : null; }).filter(Boolean)
 });
 
 // Las líneas anteriores a la versión 20 no tienen foto: se busca el sistema por su nombre y tipo
@@ -422,7 +456,9 @@ window.sistemaDeLinea = (l) => {
     if (l.sistema) return l.sistema;
     const s = db.sistemas.find(x => x.tipo === l.tipo && x.nombre.trim().toUpperCase() === String(l.tarea || '').trim().toUpperCase());
     if (s) return fotoSistema(s);
-    return l.tipo === 'cantoneras' ? { nombre: 'Cantonera', mats: [{ id: 'guardavivos', n: 'Guardavivos (cantonera)', u: 'ml', c: 1 }] } : null;
+    if (l.tipo !== 'cantoneras') return null;
+    const gv = db.materiales.find(m => m.unidad === 'ml' && m.nombre === PARTIDA_MATERIALES.guardavivos[0]);
+    return { nombre: 'Cantonera', mats: [{ id: gv ? gv.id : 'guardavivos', n: PARTIDA_MATERIALES.guardavivos[0], u: 'ml', c: 1 }] };
 };
 
 // Cómo se compra cada material (largos de placa y perfil, contenido de cajas, rollos y sacos), según catálogo.
@@ -496,7 +532,7 @@ function calcListaObra(lineas, extra) {
         if (!s || !s.mats.length) { sin.push(l); return; }
         s.mats.forEach(m => {
             const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
-            const q = m.c * (Number(l.cantidad) || 0);
+            const q = m.c * baseMedida(m.por, l);
             x.q += q; x.usos.push({ q, h: alturaDe(l) });
             if (m.largo) x.largo = m.largo; // largo elegido a mano
             mapa.set(k, x);
