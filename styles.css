@@ -304,3 +304,8 @@ body.con-tabbar .screen { padding-bottom: calc(112px + env(safe-area-inset-botto
 .mas-sis summary { padding: 10px 2px; font-weight: 700; color: var(--navy); cursor: pointer; }
 .calc-hint { word-break: normal; overflow-wrap: break-word; }
 .sl .sl-name { overflow-wrap: anywhere; }
+.logo-emp { display: grid; gap: 10px; margin-bottom: 16px; }
+.logo-vista { display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-align: center; }
+.logo-vista img { display: block; max-width: 100%; max-height: 90px; }
+.logo-btns { display: flex; gap: 10px; }
+.logo-btns .btn { flex: 1; }

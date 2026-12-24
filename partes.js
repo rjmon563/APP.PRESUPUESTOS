@@ -296,13 +296,19 @@ function buildParteBlob(p, cli, fotos, firmaUrl) {
 
     doc.setFillColor(255, 194, 14); doc.rect(0, 0, W, 5, 'F');
     y = M + 3;
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.setTextColor(11, 58, 110);
-    doc.text(v(a.nombre) || 'Albarán', M, y + 5);
+    const logo = logoEmpresa(); let bajar = 0;
+    if (logo) {
+        const t = medidasLogo(logo, 60, 20);
+        doc.addImage(logo.url, logo.url.startsWith('data:image/png') ? 'PNG' : 'JPEG', M, y, t.w, t.h);
+        bajar = t.h + 1;
+    }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(logo ? 11 : 18); doc.setTextColor(11, 58, 110);
+    doc.text(v(a.nombre) || 'Albarán', M, y + 5 + bajar);
     doc.setFontSize(13); doc.setTextColor(20);
     doc.text('ALBARÁN Nº ' + v(p.numero), W - M, y + 5, { align: 'right' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
     const emp = [v(a.cif) && 'NIF ' + v(a.cif), v(a.dir), [v(a.cp), v(a.ciudad)].filter(Boolean).join(' '), [v(a.tel), v(a.email)].filter(Boolean).join(' · ')].filter(Boolean);
-    let ey = y + 11; emp.forEach(t => { doc.text(t, M, ey); ey += 4.2; });
+    let ey = y + (logo ? 10 : 11) + bajar; emp.forEach(t => { doc.text(t, M, ey); ey += 4.2; });
     doc.text('Fecha: ' + fechaES(p.fecha), W - M, y + 11, { align: 'right' });
     y = Math.max(ey, y + 15) + 2; doc.setDrawColor(30); doc.setLineWidth(.6); doc.line(M, y, W - M, y); y += 7;
 

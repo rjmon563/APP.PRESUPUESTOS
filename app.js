@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '26';
+const VERSION = '27';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -700,11 +700,13 @@ function htmlPresupuesto(p, cli) {
     const fila = (txt, val, estilo = '') => `<tr><td style="padding:4px;${estilo}">${txt}</td><td style="padding:4px;text-align:right;white-space:nowrap;${estilo}">${val}</td></tr>`;
     const lineaDatos = (...v) => v.filter(Boolean).map(esc).join(' · ');
 
+    const logo = logoEmpresa(), tamLogo = logo ? medidasLogo(logo, 60, 20) : null;
     return `<div style="font-family:Helvetica,Arial,sans-serif;color:#0f172a;background:#fff;font-size:10px;padding:4mm;width:182mm;">
         <div style="height:6px;background:#ffc20e;margin-bottom:14px;"></div>
         <table style="width:100%;border-collapse:collapse;margin-bottom:18px;"><tr>
             <td style="vertical-align:top;">
-                <div style="font-size:17px;font-weight:900;color:#0b3a6e;">${esc(a.nombre || 'TU EMPRESA')}</div>
+                ${logo ? `<img src="${logo.url}" style="display:block;width:${tamLogo.w.toFixed(1)}mm;height:${tamLogo.h.toFixed(1)}mm;margin-bottom:8px;">` : ''}
+                <div style="font-size:${logo ? 12 : 17}px;font-weight:900;color:#0b3a6e;">${esc(a.nombre || 'TU EMPRESA')}</div>
                 <div style="margin-top:4px;line-height:1.5;color:#334155;">
                     ${a.cif ? 'CIF/NIF: ' + esc(a.cif) + '<br>' : ''}${lineaDatos(a.dir)}<br>${lineaDatos(a.cp, a.ciudad)}<br>${lineaDatos(a.tel ? 'Tel. ' + a.tel : '', a.email)}
                 </div>
@@ -860,6 +862,7 @@ const CAMPOS_AJUSTES = ['nombre', 'cif', 'tel', 'email', 'dir', 'cp', 'ciudad', 
 
 function cargarAjustesEnFormulario() {
     CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) el.value = db.ajustes[c] || ''; });
+    renderLogo();
     document.getElementById('config-nPresu').value = db.ajustes.nPresu;
     const ver = document.getElementById('version'); if (ver) ver.innerText = 'Versión ' + VERSION;
     const info = document.getElementById('info-copia');
@@ -945,6 +948,47 @@ window.enviarOpinion = () => {
     const texto = `Hola Antonio, te escribo sobre PresuPro (versión ${VERSION}, ${movil}).\n\nMi opinión:\n`;
     window.open('https://wa.me/' + WHATSAPP_OPINIONES + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
 };
+
+// ---------- Logo de la empresa (sale en presupuestos y partes; va dentro de la copia de seguridad) ----------
+const logoEmpresa = () => {
+    const l = db.ajustes.logo;
+    return l && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(l.url || '') && l.w > 0 && l.h > 0 ? l : null;
+};
+// Tamaño en mm que cabe en la cabecera, sin deformar
+const medidasLogo = (l, maxW, maxH) => { const k = Math.min(maxW / l.w, maxH / l.h); return { w: l.w * k, h: l.h * k }; };
+
+function renderLogo() {
+    const l = logoEmpresa(), v = document.getElementById('logo-vista'); if (!v) return;
+    v.innerHTML = l ? `<img src="${l.url}" alt="Tu logo">` : '<span class="small">Sin logo. En el PDF sale solo tu nombre.</span>';
+    document.getElementById('btn-logo').textContent = l ? 'Cambiar logo' : 'Subir logo';
+    document.getElementById('btn-logo-quitar').classList.toggle('hidden', !l);
+}
+
+window.subirLogo = (event) => {
+    const f = event.target.files[0]; event.target.value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); alert('No se ha podido leer esa imagen. Prueba con un PNG o un JPG.'); };
+    img.onload = () => {
+        const w0 = img.naturalWidth || 600, h0 = img.naturalHeight || 600, k = Math.min(1, 900 / Math.max(w0, h0));
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        // Recorta el margen blanco para que el logo no salga pequeño en el PDF
+        const d = g.getImageData(0, 0, c.width, c.height).data; let x1 = c.width, y1 = c.height, x2 = -1, y2 = -1;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4;
+            if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) { if (x < x1) x1 = x; if (x > x2) x2 = x; if (y < y1) y1 = y; if (y > y2) y2 = y; }
+        }
+        if (x2 < 0) return alert('Esa imagen sale en blanco sobre el papel. Sube la versión del logo para fondo claro.');
+        const r = document.createElement('canvas'); r.width = x2 - x1 + 1; r.height = y2 - y1 + 1;
+        r.getContext('2d').drawImage(c, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
+        db.ajustes.logo = { url: r.toDataURL('image/jpeg', .92), w: r.width, h: r.height };
+        asegurarGuardado(); renderLogo();
+    };
+    img.src = url;
+};
+window.quitarLogo = () => { if (!confirm('¿Quitar el logo de tus PDF?')) return; delete db.ajustes.logo; asegurarGuardado(); renderLogo(); };
 
 window.exportarDatos = async () => {
     const nombre = `PRESUPRO_BACKUP_${hoyISO()}.json`;
