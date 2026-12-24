@@ -211,7 +211,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 /* Materiales y sistemas */
 .small-p { margin: -6px 2px 14px; font-size: 14px; color: var(--muted); }
 .sheet.tall { max-height: 88vh; overflow-y: auto; }
-.sl { display: grid; grid-template-columns: minmax(0, 1fr) 78px 64px 40px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.sl { display: grid; grid-template-columns: minmax(0, 1fr) 66px 58px 40px; gap: 6px; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--line); }
 .sl .sl-name b { display: block; font-size: 15px; line-height: 1.2; }
 .sl .sl-name small { color: var(--muted); font-size: 12.5px; }
 .sl .input { padding: 10px 8px; font-size: 16px; text-align: right; }
