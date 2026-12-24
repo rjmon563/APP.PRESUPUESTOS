@@ -372,6 +372,7 @@ window.teclear = (n) => {
                 m1: calcEstado.v1, m2: calcEstado.v2, unidad: conf.u,
                 cantidad: calcEstado.totalMetros, precio: res, subtotal: redondear(calcEstado.totalMetros * res)
             };
+            while (!calcEstado.editandoId && obraEnCurso.lineas.some(x => x.id === l.id)) l.id++; // varias líneas en el mismo instante
             Object.assign(l, calcEstado.mod);
             if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
@@ -387,6 +388,7 @@ window.teclear = (n) => {
             document.getElementById('modal-calc').classList.add('hidden');
             renderMedidas();
             guardarBorrador();
+            if (window.trasGuardarLinea) trasGuardarLinea(l);
         }
     } else if (n === 'DEL') {
         if (calcEstado.memoria !== '') { calcEstado.memoria = ''; }
@@ -453,17 +455,18 @@ function abrirCalculadora() {
     document.getElementById('modal-calc').classList.remove('hidden');
 }
 
-window.prepararMedida = (t, sis) => {
+// pre: medidas que vienen del medidor (zona ya sabida; el trabajo se pregunta solo la primera vez)
+window.prepararMedida = (t, sis, pre) => {
     // Solo encintado: no hay sistema que elegir, se va directo a los metros
     if (sis === undefined && (obraEnCurso.modo || {}).alcance === 'encintado' && typeof sistemaEncintado === 'function' && (TIPOS_CON_ALCANCE.includes(t) || t === 'cantoneras')) sis = sistemaEncintado(t);
     // Si hay sistemas para este trabajo, se ofrece elegir uno: el precio sale de sus materiales
     if (sis === undefined && typeof sistemasDeTipo === 'function' && typeof elegirSistema === 'function' && (sistemasDeTipo(t).length || partidaDeTipo(t).length)) {
-        return elegirSistema(t, (s) => prepararMedida(t, s || null));
+        return elegirSistema(t, (s) => prepararMedida(t, s || null, pre));
     }
     const sinZona = !!CONFIG_MEDIDAS[t].sinZona;
-    const zona = sinZona ? '' : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
+    const zona = sinZona ? '' : pre ? pre.zona : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
     const mod = modoPara(t), clave = claveModo(mod);
-    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE ' + CONFIG_MEDIDAS[t].n : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
+    const tarea = pre && pre.tarea ? pre.tarea : mod.alcance === 'encintado' ? 'ENCINTADO DE ' + CONFIG_MEDIDAS[t].n : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
         : t === 'extras' ? prompt("¿QUÉ EXTRA? (p. ej. DESESCOMBRO, ANDAMIO)", "")
         : prompt("¿TRABAJO?", "MONTAJE");
     if (!tarea || !tarea.trim()) return;
@@ -473,6 +476,7 @@ window.prepararMedida = (t, sis) => {
     const precioSis = cSis && !cSis.faltan && !clave ? /* el del sistema es con material, montaje y encintado */ cSis.precio : null;
     calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) || (mod.alcance === 'encintado' ? precioRecordado(t, 'ENCINTADO DE JUNTAS', clave) : null) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && sis.mats ? sis : sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
+    if (pre) { pre.sis = sis || null; pre.tarea = tareaMay; pre.alAbrir(); }
 };
 
 window.editarLinea = (id) => {
@@ -494,7 +498,7 @@ window.editarLinea = (id) => {
     abrirCalculadora();
 };
 
-window.cerrarCalc = () => document.getElementById('modal-calc').classList.add('hidden');
+window.cerrarCalc = () => { document.getElementById('modal-calc').classList.add('hidden'); if (window.cancelarColaMedidor) cancelarColaMedidor(); };
 
 // ==========================================
 // 4. CLIENTES, EXPEDIENTE Y NOTAS
@@ -622,7 +626,6 @@ window.abrirExpediente = (id) => {
                 <button onclick="alternarAceptado(${p.id})" aria-label="${p.aceptado ? 'Quitar aceptado' : 'Marcar como aceptado'}" class="sq ${p.aceptado ? 'on' : ''}">${ICON.check}</button>
                 <button onclick="borrarPresupuestoIndividual(${p.id})" aria-label="Eliminar presupuesto" class="sq del">${ICON.trash}</button>
             </div>`).join('') || '<div class="empty" style="padding:18px 0">Todavía no hay presupuestos para este cliente.</div>'}
-        ${typeof htmlContratas === 'function' ? htmlContratas(clienteActual) : ''}
         ${typeof htmlPartesCliente === 'function' ? htmlPartesCliente(clienteActual) : ''}
         <button onclick="borrarCliente(${clienteActual.id})" class="btn-link-danger">Eliminar cliente y todos sus presupuestos</button>`;
     irAPantalla('expediente');

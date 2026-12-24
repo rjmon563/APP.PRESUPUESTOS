@@ -3,7 +3,7 @@
 const CACHE_NAME = "presupro-v30";
 const ESPERA_RED = 3500;
 const FILES = ["./", "./index.html", "./app.js",
-  "./styles.css", "./partes.js", "./sistemas.js", "./uso.js", "./obras.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
+  "./styles.css", "./partes.js", "./sistemas.js", "./uso.js", "./medidor.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 // Librerías de PDF: pesadas, se guardan aparte para que, si fallan, no impidan guardar lo demás
 const LIBS = ["./libs/html2pdf.bundle.min.js", "./libs/jspdf.umd.min.js"];
 

@@ -24,6 +24,7 @@
             <h1 class="brand">Presu<span>Pro</span></h1>
         </header>
         <div class="ruler" aria-hidden="true"></div>
+        <button class="btn btn-light btn-medir" onclick="abrirMedidor('clientes')">📐 Medir con metro o láser</button>
         <div id="aviso-borrador"></div>
         <div id="aviso-sistemas"></div>
         <div id="aviso-copia"></div>
@@ -95,10 +96,24 @@
         <div id="sistema-form"></div>
     </div>
 
-    <!-- Obra con precios del cliente -->
-    <div id="pantalla-contrata" class="hidden screen screen-pad">
-        <button class="back" onclick="volverDeContrata()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Cliente</button>
-        <div id="contrata-cont"></div>
+    <!-- Medidor a pie de obra -->
+    <div id="pantalla-medidor" class="hidden screen screen-pad" style="padding-bottom:60px">
+        <button class="back" onclick="volverDeMedidor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
+        <h2 class="h-screen">Medir</h2>
+        <div id="med-opciones"></div>
+        <form onsubmit="event.preventDefault(); anadirMedida(false)" autocomplete="off">
+            <label class="field"><span>Estancia (opcional)</span><input id="med-est" type="text" placeholder="Salón"></label>
+            <div class="med-campos">
+                <label class="field"><span id="med-lab-a">Largo</span><input id="med-a" type="text" inputmode="decimal" enterkeyhint="next" onfocus="this.select()"></label>
+                <label id="med-caja-b" class="field"><span id="med-lab-b">Alto o ancho</span><input id="med-b" type="text" inputmode="decimal" enterkeyhint="done" onfocus="this.select()"></label>
+            </div>
+            <p id="med-aviso" class="med-aviso" role="alert"></p>
+            <button type="submit" class="btn btn-primary">Añadir medida</button>
+            <button id="med-hueco" type="button" class="btn btn-light hidden" onclick="anadirMedida(true)">Restar como hueco de la última pared</button>
+        </form>
+        <div id="med-lista"></div>
+        <div id="med-total"></div>
+        <div id="med-acciones"></div>
     </div>
 
     <!-- Mis datos -->
@@ -222,6 +237,7 @@
         </div>
         <div id="lista-medidas-obra"></div>
         <div id="modo-trabajo"></div>
+        <button class="btn btn-dark btn-medir" onclick="abrirMedidor('trabajo')">📐 Medir con metro o láser</button>
         <div id="botones-trabajo" class="tiles"></div>
     </div>
 
@@ -261,30 +277,6 @@
             <div id="pick-mat-lista" style="display:grid;gap:8px"></div>
             <button class="btn btn-dark" onclick="sisNuevoMaterial()">+ Crear material nuevo</button>
             <button class="btn btn-light" onclick="cerrarPickMaterial()">Cancelar</button>
-        </div>
-    </div>
-
-    <!-- Partida de una obra con precios del cliente -->
-    <div id="hoja-partida" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="partida-titulo">
-        <div class="sheet tall">
-            <h3 id="partida-titulo">Nueva partida</h3>
-            <label class="field"><span>Concepto</span><textarea id="partida-t" rows="2" placeholder="Trasdosado 48 a 600, 2 placas, Q2"></textarea></label>
-            <div class="row2">
-                <label class="field"><span>Unidad</span><select id="partida-u" class="input"><option>m²</option><option>ml</option><option>ud</option><option>h</option><option value="PA">PA</option></select></label>
-                <label class="field"><span>Medición contratada</span><input id="partida-med" type="text" inputmode="decimal"></label>
-            </div>
-            <div class="row-pr">
-                <label class="field"><span>Precio montaje (€)</span><input id="partida-pm" type="text" inputmode="decimal"></label>
-                <label class="field"><span>Precio cinta (€)</span><input id="partida-pc" type="text" inputmode="decimal"></label>
-            </div>
-            <div class="row-pr">
-                <label class="marca"><input id="partida-m" type="checkbox">Hago el montaje</label>
-                <label class="marca"><input id="partida-c" type="checkbox">Hago la cinta</label>
-            </div>
-            <p id="partida-aviso" class="aviso-exc" role="alert"></p>
-            <button id="partida-otra" class="btn btn-primary" onclick="guardarPartida(true)">Guardar y añadir otra</button>
-            <button class="btn btn-dark" onclick="guardarPartida(false)">Guardar</button>
-            <button class="btn btn-light" onclick="cerrarPartida()">Cerrar</button>
         </div>
     </div>
 
@@ -349,6 +341,6 @@
     <script src="partes.js?v=30"></script>
     <script src="sistemas.js?v=30"></script>
     <script src="uso.js?v=30"></script>
-    <script src="obras.js?v=30"></script>
+    <script src="medidor.js?v=30"></script>
 </body>
 </html>
