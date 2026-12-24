@@ -462,6 +462,19 @@ window.fotoSistema = (s) => ({
     mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0, por: l.por } : null; }).filter(Boolean)
 });
 
+// Solo encintado: cinta y pasta por m² (cajones, por ml) de los sistemas habituales de 1 placa, sin preguntar cuál es.
+// Los guardavivos no entran: las cantoneras se miden aparte.
+const CONSUMO_ENCINTADO = { tabiques: [3.15, 0.81], trasdosados: [1.3, 0.36], techos: [1.89, 0.423], camaras: [1.6, 0.45], tabicas: [1.8, 0.5], cajones: [2, 0.65, 'ml'] };
+window.sistemaEncintado = (tipo) => {
+    const c = CONSUMO_ENCINTADO[tipo]; if (!c) return null;
+    const mat = (k, q) => {
+        const [n, u] = PARTIDA_MATERIALES[k], igual = (x) => x.nombre.trim().toLowerCase();
+        const m = db.materiales.find(x => x.unidad === u && igual(x) === n.toLowerCase()) || db.materiales.find(x => x.unidad === u && igual(x).startsWith(n.toLowerCase()));
+        return { id: m ? m.id : k, n: m ? m.nombre : n, u, c: q, por: c[2] };
+    };
+    return { nombre: 'Encintado', mats: [mat('cinta', c[0]), mat('pasta', c[1])] };
+};
+
 // Las líneas anteriores a la versión 20 no tienen foto: se busca el sistema por su nombre y tipo
 window.sistemaDeLinea = (l) => {
     if (l.sistema) return l.sistema;

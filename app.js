@@ -445,6 +445,8 @@ function abrirCalculadora() {
 }
 
 window.prepararMedida = (t, sis) => {
+    // Solo encintado: no hay sistema que elegir, se va directo a los metros
+    if (sis === undefined && (obraEnCurso.modo || {}).alcance === 'encintado' && typeof sistemaEncintado === 'function' && (TIPOS_CON_ALCANCE.includes(t) || t === 'cantoneras')) sis = sistemaEncintado(t);
     // Si hay sistemas para este trabajo, se ofrece elegir uno: el precio sale de sus materiales
     if (sis === undefined && typeof sistemasDeTipo === 'function' && typeof elegirSistema === 'function' && (sistemasDeTipo(t).length || partidaDeTipo(t).length)) {
         return elegirSistema(t, (s) => prepararMedida(t, s || null));
@@ -452,15 +454,15 @@ window.prepararMedida = (t, sis) => {
     const sinZona = !!CONFIG_MEDIDAS[t].sinZona;
     const zona = sinZona ? '' : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
     const mod = modoPara(t), clave = claveModo(mod);
-    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE JUNTAS' : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
+    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE ' + CONFIG_MEDIDAS[t].n : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
         : t === 'extras' ? prompt("¿QUÉ EXTRA? (p. ej. DESESCOMBRO, ANDAMIO)", "")
         : prompt("¿TRABAJO?", "MONTAJE");
     if (!tarea || !tarea.trim()) return;
     const tareaMay = tarea.trim().toUpperCase();
     // Sin todos los precios, el sistema sirve para los materiales y el precio se pone a mano
-    const cSis = sis && typeof calcSistema === 'function' ? calcSistema(sis) : null;
+    const cSis = sis && sis.lineas && typeof calcSistema === 'function' ? calcSistema(sis) : null;
     const precioSis = cSis && !cSis.faltan && !clave ? /* el del sistema es con material, montaje y encintado */ cSis.precio : null;
-    calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
+    calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) || (mod.alcance === 'encintado' ? precioRecordado(t, 'ENCINTADO DE JUNTAS', clave) : null) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && sis.mats ? sis : sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
 };
 
@@ -778,7 +780,7 @@ function htmlPresupuesto(p, cli) {
         const u = l.unidad || unidadDe(l.tipo);
         const detalle = detalleMedida(l);
         const sub = [l.zona, detalle, notasLinea(l)].filter(Boolean).join(' · ');
-        const tipoTxt = l.tipo === 'extras' ? '' : ' · ' + esc((CONFIG_MEDIDAS[l.tipo] || {}).n || ''); // los extras ya van bajo su cabecera
+        const tipoTxt = l.tipo === 'extras' || /^(ENCINTADO DE (?!JUNTAS)|COLOCACIÓN DE CANTONERAS)/.test(l.tarea) ? '' : ' · ' + esc((CONFIG_MEDIDAS[l.tipo] || {}).n || ''); // los extras ya van bajo su cabecera
         return `<tr>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;"><b>${esc(tituloLinea(l))}</b>${tipoTxt}${sub ? `<br><span style="color:#64748b;font-size:9px;">${esc(sub)}</span>` : ''}${TXT_ACABADO[l.acabado] ? `<br><span style="color:#334155;font-size:9px;">${TXT_ACABADO[l.acabado]}</span>` : ''}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">${fNum(l.cantidad)} ${u}</td>
