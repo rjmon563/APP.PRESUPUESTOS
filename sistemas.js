@@ -23,6 +23,11 @@ const aTexto = (n) => (n === null || n === undefined || n === '') ? '' : String(
 function asegurarSistemas() {
     if (!Array.isArray(db.materiales)) db.materiales = [];
     if (!Array.isArray(db.sistemas)) db.sistemas = [];
+    // La versión 25 no contaba las costillas del fondo en el cajón en L: se corrige en quien ya lo tenga cargado
+    db.sistemas.forEach(s => {
+        if (s.nombre !== 'Cajón en L · 2 caras vistas (rincón) · placa de 13') return;
+        (s.lineas || []).forEach(l => { if (l.por === 'altoL') l.por = 'altoFondo'; });
+    });
 }
 asegurarSistemas();
 
@@ -31,8 +36,8 @@ const dtoDe = (m) => (m.dto === null || m.dto === undefined || m.dto === '') ? (
 const netoMaterial = (m) => (Number(m.pvp) || 0) * (1 - dtoDe(m) / 100);
 
 // Un material puede ir por m² (lo normal) o depender de las medidas de la pieza (campo «por»):
-// ml = por metro de largo · altoL = por metro de largo y de alto · altoU = por metro de largo y (2 altos + fondo)
-const POR_TXT = { ml: 'por ml de largo', altoL: 'por ml y metro de alto', altoU: 'por ml y metro de (2 altos + fondo)' };
+// ml = por metro de largo · altoL = por metro de largo y de alto · altoFondo = por metro de largo y (alto + fondo) · altoU = por metro de largo y (2 altos + fondo)
+const POR_TXT = { ml: 'por ml de largo', altoL: 'por ml y metro de alto', altoFondo: 'por ml y metro de (alto + fondo)', altoU: 'por ml y metro de (2 altos + fondo)' };
 const dependeDeMedidas = (s) => (s.lineas || []).some(l => l.por);
 const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number(l.m2) || 0) : (Number(l.m1) || Number(l.cantidad) || 0);
 
@@ -43,7 +48,7 @@ function baseMedida(por, l) {
     if (por === 'ml') return L;
     // Cajón medido antes sin fondo ni alto: se reparte su desarrollo a partes iguales
     const parte = (Number(l.m2) || 0) / (por === 'altoU' ? 3 : 2), H = Number(l.alto) || parte, A = Number(l.fondo) || parte;
-    return L * (por === 'altoU' ? 2 * H + A : H);
+    return L * (por === 'altoU' ? 2 * H + A : por === 'altoFondo' ? H + A : H);
 }
 // Pieza de referencia para enseñar un precio antes de medir
 const REF_CAJON = 0.3, REF_TABICA = 0.5;
@@ -396,7 +401,8 @@ const PARTIDA_SISTEMAS = [
     { nombre: 'Techo suspendido maestra CD 60/27 · 1 placa de 13', tipo: 'techos', horas: 0.52, lineas: [['placa13', 1.0], ['cd60', 3.2], ['perfu30', 0.4], ['pm25', 17.0], ['cuelgue', 1.2], ['varilla', 1.2], ['conector', 0.6], ['caballete', 2.3], ['pasta', 0.4], ['cinta', 1.5], ['estanca48', 0.33], ['fij', 2.0]] },
     { nombre: 'Techo suspendido maestra F-47 · 1 placa de 13', tipo: 'techos', horas: 0.52, lineas: [['placa13', 1.0], ['f47', 1.9], ['perfu30', 0.4], ['pm25', 12.0], ['cuelgue', 1.2], ['empalmef47', 0.6], ['varilla', 1.2], ['pasta', 0.4], ['cinta', 1.5], ['estanca48', 0.33], ['fij', 2.0]] },
     // Cajones, cámaras y tabicas: rendimientos de obra, tomando el valor alto de cada intervalo; la merma de placa ya va incluida
-    { nombre: 'Cajón en L · 2 caras vistas (rincón) · placa de 13', tipo: 'cajones', forma: 'L', lineas: [['placa13', 1.15], ['canal48', 2, 'ml'], ['mont48', 1.7, 'altoL'], ['guardavivos', 1, 'ml'], ['cinta', 2, 'ml'], ['pasta', 0.65, 'ml'], ['pm25', 22, 'ml'], ['mm', 8, 'ml'], ['fij', 4, 'ml']] },
+    { nombre: 'Cajón en L · 2 caras vistas (rincón) · placa de 13', tipo: 'cajones', forma: 'L', lineas: [['placa13', 1.15], ['canal48', 2, 'ml'], ['mont48', 1.7, 'altoFondo'], ['guardavivos', 1, 'ml'], ['cinta', 2, 'ml'], ['pasta', 0.65, 'ml'], ['pm25', 22, 'ml'], ['mm', 8, 'ml'], ['fij', 4, 'ml']] },
+    { nombre: 'Cajón en L sin costillas en el fondo (atornillado a foseado o viga) · placa de 13', tipo: 'cajones', forma: 'L', lineas: [['placa13', 1.15], ['canal48', 2, 'ml'], ['mont48', 1.7, 'altoL'], ['guardavivos', 1, 'ml'], ['cinta', 2, 'ml'], ['pasta', 0.65, 'ml'], ['pm25', 22, 'ml'], ['mm', 8, 'ml'], ['fij', 4, 'ml']] },
     { nombre: 'Cajón en U · 3 caras vistas (centro del techo) · placa de 13', tipo: 'cajones', forma: 'U', lineas: [['placa13', 1.15], ['canal48', 4, 'ml'], ['mont48', 1.7, 'altoU'], ['guardavivos', 2, 'ml'], ['cinta', 3, 'ml'], ['pasta', 0.95, 'ml'], ['pm25', 32, 'ml'], ['mm', 12, 'ml'], ['fij', 5, 'ml']] },
     { nombre: 'Cámara 48/35 a 600 · 1 placa de 15 + lana', tipo: 'camaras', lineas: [['placa15', 1.05], ['mont48', 1.85], ['canal48', 1], ['cinta', 1.6], ['pasta', 0.45], ['pm25', 16], ['mm', 4], ['fij', 1.5], ['lana', 1.05]] },
     { nombre: 'Cámara 48/35 a 600 · 1 placa de 15 sin lana', tipo: 'camaras', lineas: [['placa15', 1.05], ['mont48', 1.85], ['canal48', 1], ['cinta', 1.6], ['pasta', 0.45], ['pm25', 16], ['mm', 4], ['fij', 1.5]] },
