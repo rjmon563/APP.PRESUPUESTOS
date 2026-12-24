@@ -291,3 +291,8 @@ body.con-tabbar .screen { padding-bottom: calc(112px + env(safe-area-inset-botto
 .row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-txt b { font-size: 17px; } .row-txt small { font-size: 14px; color: var(--muted); }
 .chev { width: 20px; height: 20px; flex: none; color: var(--muted); }
+/* Lista de materiales de la obra */
+.lista-mat { align-items: center; padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line); }
+.lista-mat > span:last-child { flex: none; text-align: right; white-space: nowrap; }
+.lista-mat small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.lista-mat select.input { margin-top: 4px; min-height: 0; padding: 8px 10px; font-size: 16px; }

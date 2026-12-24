@@ -402,3 +402,179 @@ window.renderAvisoSistemas = () => {
         <span style="display:flex;gap:8px"><button onclick="irAPantalla('sistemas')">Verlo</button><button aria-label="Cerrar aviso" onclick="cerrarAvisoSistemas()" style="background:#fff;color:var(--ink);border:1px solid #c9b25a">✕</button></span></div>`;
 };
 window.cerrarAvisoSistemas = () => { marcarAvisoSistemasVisto(); renderAvisoSistemas(); };
+
+// ---------- Lista de materiales de la obra (para pedir al almacén, sin precios) ----------
+// Al medir se guarda en la línea una foto de los consumos: si luego cambias o borras el sistema, la lista no cambia.
+window.fotoSistema = (s) => ({
+    nombre: s.nombre,
+    mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0 } : null; }).filter(Boolean)
+});
+
+// Las líneas anteriores a la versión 20 no tienen foto: se busca el sistema por su nombre y tipo
+window.sistemaDeLinea = (l) => {
+    if (l.sistema) return l.sistema;
+    const s = db.sistemas.find(x => x.tipo === l.tipo && x.nombre.trim().toUpperCase() === String(l.tarea || '').trim().toUpperCase());
+    return s ? fotoSistema(s) : null;
+};
+
+// Cómo se compra cada material (largos de placa y perfil, contenido de cajas, rollos y sacos), según catálogo.
+// Se reconoce por el nombre y la unidad del material; lo que no se reconoce sale en su unidad (m², ml, kg…).
+const LARGOS_PLACA = [2, 2.5, 2.6, 2.7, 2.8, 3], ANCHO_PLACA = 1.2;
+const TIPOS_DE_PIE = ['tabiques', 'trasdosados', 'camaras']; // placa y montante van de pie: cuenta la altura
+const LARGOS_MONTANTE = { 48: [2.4, 2.5, 2.6, 2.8, 3, 3.5, 4], 70: [2.6, 3, 3.5, 4], 90: [3, 3.5, 4, 4.2], 100: [3, 4] };
+// Lanas: [nombre, m² por envase, envase]. Si el nombre del material no dice tipo y grosor, se elige en la lista.
+const LANAS = [
+    ['Vidrio 45 mm', 9, 'rollo'], ['Vidrio 50 mm', 9, 'rollo'], ['Vidrio 70 mm', 6, 'rollo'], ['Vidrio 80 mm', 9, 'rollo'],
+    ['Roca 40 mm', 9.72, 'paquete'], ['Roca 50 mm', 8.1, 'paquete'], ['Roca 70 mm', 4.86, 'paquete'], ['Roca 100 mm', 3.24, 'paquete']
+];
+const lanaPorNombre = (n) => {
+    const tipo = /vidrio/i.test(n) ? 'Vidrio' : /roca/i.test(n) ? 'Roca' : '', mm = (n.match(/(\d+)\s?mm/i) || [])[1];
+    return LANAS.findIndex(x => x[0] === tipo + ' ' + mm + ' mm') + 1; // 0 = no se sabe
+};
+const alturaDe = (l) => TIPOS_DE_PIE.includes(l.tipo) ? (Number(l.m2) || 0) : 0;
+
+// Largos que hay en catálogo para cada placa: el que se propone sale de aquí (a mano se puede elegir cualquiera)
+function largosPropuestosPlaca(n) {
+    const de15 = /\b15\b/.test(n);
+    if (/omnia|habito|diamant|multiuso/i.test(n)) return [2.5, 2.6];
+    if (/dureza|phoni|fon\b|ac[uú]stic/i.test(n)) return de15 ? [2.6] : [2.6, 3];
+    if (/h1|hidr[oó]f|impregn|verde/i.test(n)) return de15 ? [2.6, 3] : [2, 2.5, 2.6, 3];
+    if (/fuego|ign[ií]f|ppf|rosa|\bdf\b/i.test(n)) return de15 ? [2.6, 3] : [2.5, 2.6, 3];
+    return de15 ? [2.5, 2.6, 3] : LARGOS_PLACA;
+}
+
+function formatoDe(n, u) {
+    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'barra', varios: 'barras' }, extra);
+    const envase = (cant, uno, varios) => ({ cant, uno, varios });
+    let m;
+    if (u === 'm2' && /^lana/i.test(n)) return { lana: true };
+    if (u === 'm2' && /placa/i.test(n)) return pieza(LARGOS_PLACA, { prop: largosPropuestosPlaca(n), ancho: ANCHO_PLACA, dePie: true, uno: 'placa', varios: 'placas', defecto: 2.5 });
+    if (u === 'ml') {
+        if ((m = n.match(/^montante\D*(48|70|90|100)\b/i))) return pieza(LARGOS_MONTANTE[m[1]], { dePie: true, defecto: 3 });
+        if (/^canal\s*(r|c|u)?[\s-]*(48|70|90|100)\b/i.test(n)) return pieza([3]);
+        if (/\b(t-?45|tc[\s-]?4[67]|f-?530|f-?47|cd\s?60)\b/i.test(n)) return pieza(/cd\s?60/i.test(n) ? [3, 4] : [3, 4, 5.3]);
+        if (/\bph-?45\b/i.test(n)) return pieza([3, 4]);
+        if (/^(angular|perfil)\s+l\b/i.test(n) || /^perfil u\s?30\b/i.test(n) || /\bud\s?28\b/i.test(n) || /omega|82\s?x\s?16/i.test(n) || /^canal.*(clip|perimetral)/i.test(n)) return pieza([3]);
+        if (/^cinta de (juntas|papel)/i.test(n)) return envase(150, 'rollo', 'rollos');
+        if (/^banda (estanca|ac[uú]stica)/i.test(n)) return envase(30, 'rollo', 'rollos');
+    }
+    if (u === 'kg' && /^pasta/i.test(n)) {
+        if (/hidr[oó]f|r[aá]pid|\b1\s?h\b/i.test(n)) return envase(5, 'saco', 'sacos');
+        return /list[ao]|acabado|cubo/i.test(n) ? envase(20, 'cubo', 'cubos') : envase(20, 'saco', 'sacos');
+    }
+    if (u === 'ud') {
+        if (/^tornillo/i.test(n)) return envase(/x\s?(45|55)\b/i.test(n) ? 500 : 1000, 'caja', 'cajas');
+        if (/^(fijaciones|taco clavo)/i.test(n)) return envase(200, 'caja', 'cajas');
+        if (/^(horquilla|cuelgue|caballete|conector|(pieza de )?empalme)/i.test(n)) return envase(100, 'caja', 'cajas');
+    }
+    return null;
+}
+window.formatoDe = formatoDe;
+
+// Piezas (con decimales) para cubrir unos metros: de pie, el recorte que sobra por arriba no se aprovecha
+function piezasPara(metros, altura, largo) {
+    if (!(altura > 0) || altura > largo) return metros / largo;
+    return metros / (altura * Math.floor(largo / altura + 1e-6));
+}
+
+const extraLista = () => Number(db.ajustes.extraLista) || 0;
+
+function calcListaObra(lineas, extra) {
+    const mapa = new Map(), sin = [];
+    (lineas || []).forEach(l => {
+        if (!tipoSistemaValido(l.tipo)) return; // horas y extras no llevan materiales
+        const s = sistemaDeLinea(l);
+        if (!s || !s.mats.length) { sin.push(l); return; }
+        s.mats.forEach(m => {
+            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
+            const q = m.c * (Number(l.cantidad) || 0);
+            x.q += q; x.usos.push({ q, h: alturaDe(l) });
+            if (m.largo) x.largo = m.largo; // largo elegido a mano
+            mapa.set(k, x);
+        });
+    });
+    // Siempre hacia arriba: más vale que sobre que volver al almacén
+    const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
+    const mats = [...mapa.values()].map(x => {
+        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q) }, f = formatoDe(x.n, x.u);
+        if (!f) return r;
+        if (f.lana) {
+            r.lana = x.largo || lanaPorNombre(x.n);
+            const e = LANAS[r.lana - 1];
+            if (e) { r.f = { cant: e[1], uno: e[2], varios: e[2] + 's', lana: e[0] }; r.piezas = arriba(x.q / e[1]); }
+            return r;
+        }
+        r.f = f;
+        if (f.cant) { r.piezas = arriba(x.q / f.cant); return r; }
+        const alt = f.dePie ? Math.max(...x.usos.map(o => o.h)) : 0;
+        r.largo = f.largos.includes(x.largo) ? x.largo
+            : alt > 0 ? f.prop.find(L => L >= alt) || f.prop[f.prop.length - 1] : f.defecto || f.prop[0];
+        r.piezas = arriba(x.usos.reduce((a, o) => a + piezasPara(o.q / f.ancho, f.dePie ? o.h : 0, r.largo), 0));
+        return r;
+    }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    return { mats, sin };
+}
+window.calcListaObra = calcListaObra;
+
+window.htmlBotonLista = () => obraEnCurso.lineas.some(l => tipoSistemaValido(l.tipo) && sistemaDeLinea(l))
+    ? '<button class="btn btn-light" style="margin-top:14px" onclick="abrirListaObra()">Lista de materiales</button>' : '';
+
+const numES = (n) => n.toLocaleString('es-ES');
+const medidaPieza = (f, L) => fNum(L) + (f.ancho === 1 ? ' m' : ' × 1,20 m');
+const formatoTxt = (m) => (m.f.lana ? m.f.lana.toLowerCase() + ', ' : '') + (m.f.cant ? numES(m.f.cant) + ' ' + uTxt(m.u) : medidaPieza(m.f, m.largo));
+const piezasTxt = (m) => numES(m.piezas) + ' ' + (m.piezas === 1 ? m.f.uno : m.f.varios);
+
+// El largo elegido se guarda en las líneas de esta obra
+window.cambiarLargo = (k, v) => {
+    const L = Number(v);
+    obraEnCurso.lineas.forEach(l => {
+        const s = tipoSistemaValido(l.tipo) ? sistemaDeLinea(l) : null;
+        if (!s || !s.mats.some(m => m.id + '|' + m.u === k)) return;
+        l.sistema = JSON.parse(JSON.stringify(s));
+        l.sistema.mats.forEach(m => { if (m.id + '|' + m.u === k) m.largo = L; });
+    });
+    guardarBorrador(); renderListaObra();
+};
+
+function filaListaObra(m) {
+    const total = numES(m.q) + ' ' + uTxt(m.u);
+    if (m.lana !== undefined) return `<div class="kv lista-mat"><span>${esc(m.n)}<select class="input" aria-label="Formato de ${esc(m.n)}" onchange="cambiarLargo('${m.k}', this.value)">${m.lana ? '' : '<option value="0" selected>Elige tipo y grosor</option>'}${LANAS.map((x, i) => `<option value="${i + 1}" ${i + 1 === m.lana ? 'selected' : ''}>${x[0]}</option>`).join('')}</select></span><span>${m.f ? piezasTxt(m) + '<small>' + total + '</small>' : total}</span></div>`;
+    if (!m.f) return `<div class="kv lista-mat"><span>${esc(m.n)}</span><span>${total}</span></div>`;
+    const formato = !m.f.cant && m.f.largos.length > 1
+        ? `<select class="input" aria-label="Largo de ${esc(m.n)}" onchange="cambiarLargo('${m.k}', this.value)">${m.f.largos.map(L => `<option value="${L}" ${L === m.largo ? 'selected' : ''}>${medidaPieza(m.f, L)}</option>`).join('')}</select>`
+        : `<small>de ${formatoTxt(m)}</small>`;
+    return `<div class="kv lista-mat"><span>${esc(m.n)}${formato}</span><span>${piezasTxt(m)}<small>${total}</small></span></div>`;
+}
+
+function renderListaObra() {
+    const r = calcListaObra(obraEnCurso.lineas, extraLista());
+    document.getElementById('lista-obra-cont').innerHTML = r.mats.map(filaListaObra).join('') +
+        (r.sin.length ? `<p class="small" style="margin-top:12px">⚠ No incluye, porque se midieron sin sistema: ${r.sin.map(l => esc(l.tarea) + (l.zona ? ' (' + esc(l.zona) + ')' : '')).join(', ')}.</p>` : '');
+}
+
+function textoListaObra() {
+    const r = calcListaObra(obraEnCurso.lineas, extraLista()), a = db.ajustes;
+    return ['*Lista de materiales*', 'Obra: ' + obraEnCurso.nombre, '']
+        .concat(r.mats.map(m => `- ${m.n}: ` + (m.f ? `${piezasTxt(m)} de ${formatoTxt(m)}` + (m.f.cant ? ` (${numES(m.q)} ${uTxt(m.u)})` : '') : `${numES(m.q)} ${uTxt(m.u)}`)))
+        .concat(a.nombre ? ['', a.nombre + (a.tel ? ' · ' + a.tel : '')] : []).join('\n');
+}
+window.textoListaObra = textoListaObra;
+
+window.abrirListaObra = () => {
+    document.getElementById('lista-obra-extra').value = extraLista() ? aTexto(extraLista()) : '';
+    document.getElementById('lista-obra-copiar').textContent = 'Copiar texto';
+    renderListaObra();
+    document.getElementById('hoja-lista-obra').classList.remove('hidden');
+};
+window.cerrarListaObra = () => document.getElementById('hoja-lista-obra').classList.add('hidden');
+window.cambiarExtraLista = (v) => {
+    const n = numDec(v);
+    db.ajustes.extraLista = n >= 0 && n <= 100 ? n : 0;
+    asegurarGuardado(); renderListaObra();
+};
+window.enviarListaObra = () => window.open('https://wa.me/?text=' + encodeURIComponent(textoListaObra()), '_blank', 'noopener');
+window.copiarListaObra = async () => {
+    const b = document.getElementById('lista-obra-copiar');
+    try { await navigator.clipboard.writeText(textoListaObra()); b.textContent = '✓ Copiado'; }
+    catch (e) { b.textContent = 'No se pudo copiar'; }
+};

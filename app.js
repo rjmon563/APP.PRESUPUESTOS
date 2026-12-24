@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '19';
+const VERSION = '23';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -255,6 +255,7 @@ window.teclear = (n) => {
                 m1: calcEstado.v1, m2: calcEstado.v2, unidad: conf.u,
                 cantidad: calcEstado.totalMetros, precio: res, subtotal: redondear(calcEstado.totalMetros * res)
             };
+            if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
             if (calcEstado.editandoId) {
                 const idx = obraEnCurso.lineas.findIndex(x => x.id === calcEstado.editandoId);
                 if (idx >= 0) obraEnCurso.lineas[idx] = l; else obraEnCurso.lineas.push(l);
@@ -335,7 +336,7 @@ window.prepararMedida = (t, sis) => {
     if (!tarea || !tarea.trim()) return;
     const tareaMay = tarea.trim().toUpperCase();
     const precioSis = sis && typeof calcSistema === 'function' ? calcSistema(sis).precio : null;
-    calcEstado = { tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay) }, deSistema: precioSis > 0, fresco: false };
+    calcEstado = { tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay) }, deSistema: precioSis > 0, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
 };
 
@@ -351,7 +352,8 @@ window.editarLinea = (id) => {
     calcEstado = {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
-        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2, precio: l.precio }, fresco: true
+        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2, precio: l.precio }, fresco: true,
+        sistema: typeof sistemaDeLinea === 'function' ? sistemaDeLinea(l) : (l.sistema || null)
     };
     abrirCalculadora();
 };
@@ -555,7 +557,8 @@ window.renderMedidas = () => {
             <div class="kv"><span>IVA ${obraEnCurso.iva}%</span><span id="valor-iva">${fNum(t.cuotaIva)} €</span></div>
             <p class="total-label">Total. Puedes corregirlo y se ajusta la base.</p>
             <div class="total-row"><input type="text" inputmode="decimal" id="total-editable" oninput="corregirTotal(this.value)" class="total-input" value="${fNum(t.total)}"><span class="eur">€</span></div>
-        </div>` : '');
+        </div>` : '') +
+        (typeof htmlBotonLista === 'function' ? htmlBotonLista() : '');
 };
 
 // Al corregir el total se recalculan base, ajuste e IVA para que todo cuadre
