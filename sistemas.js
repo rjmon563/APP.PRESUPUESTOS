@@ -43,7 +43,8 @@ const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number
 
 // Medida por la que se multiplica el consumo de un material en una línea medida
 function baseMedida(por, l) {
-    if (!por) return Number(l.cantidad) || 0;
+    // Encintado de tabique contado por caras: el consumo va por m² de pared con sus dos caras
+    if (!por) return (Number(l.cantidad) || 0) * (l.caras ? 0.5 : 1);
     const L = largoDe(l);
     if (por === 'ml') return L;
     // Cajón medido antes sin fondo ni alto: se reparte su desarrollo a partes iguales
@@ -304,7 +305,7 @@ window.elegirSistema = (tipo, cb) => {
     const l = sistemasDeTipo(tipo), u = CONFIG_MEDIDAS[tipo].u, p = partidaDeTipo(tipo);
     const boton = (s) => {
         const c = calcSistema(s);
-        const nota = c.faltan ? 'precio a mano' : (dependeDeMedidas(s) ? 'precio según medidas' : fNum(c.precio) + ' €/' + u) + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
+        const nota = claveModo(modoPara(tipo)) ? 'tu precio, a mano' : c.faltan ? 'precio a mano' : (dependeDeMedidas(s) ? 'precio según medidas' : fNum(c.precio) + ' €/' + u) + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
         return `<button class="btn ${c.faltan ? 'btn-light' : 'btn-dark'} btn-sis" onclick="elegirSistemaOk(${s.id})">${esc(s.nombre)}<small>${nota}</small></button>`;
     };
     // Los habituales que aún no tiene: se añaden solos al elegirlos
@@ -530,6 +531,10 @@ function piezasPara(metros, altura, largo) {
 
 const extraLista = () => Number(db.ajustes.extraLista) || 0;
 
+// Materiales que entran según lo que se hace en la línea
+const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
+const entraMaterial = (l, m) => !l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado');
+
 function calcListaObra(lineas, extra) {
     const mapa = new Map(), sin = [];
     (lineas || []).forEach(l => {
@@ -537,6 +542,7 @@ function calcListaObra(lineas, extra) {
         const s = sistemaDeLinea(l);
         if (!s || !s.mats.length) { sin.push(l); return; }
         s.mats.forEach(m => {
+            if (!entraMaterial(l, m)) return;
             const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
             const q = m.c * baseMedida(m.por, l);
             x.q += q; x.usos.push({ q, h: alturaDe(l) });
@@ -572,17 +578,25 @@ const CLAVE_MAT_CERRADO = 'presupro_mat_cerrado';
 window.recordarMaterialesAbierto = (abierto) => { try { localStorage.setItem(CLAVE_MAT_CERRADO, abierto ? '0' : '1'); } catch (e) { } };
 window.htmlMaterialesObra = () => {
     if (!obraEnCurso.lineas.some(l => tipoSistemaValido(l.tipo))) return '';
-    const r = calcListaObra(obraEnCurso.lineas, extraLista());
+    const propias = obraEnCurso.lineas.filter(l => !l.soloMO), ajenas = obraEnCurso.lineas.filter(l => l.soloMO);
     let cerrado = false; try { cerrado = localStorage.getItem(CLAVE_MAT_CERRADO) === '1'; } catch (e) { }
     const formato = (m) => m.f ? (m.f.cant ? numES(m.f.cant) + ' ' + uTxt(m.u) : medidaPieza(m.f, m.largo)) : '';
     // Coste con los precios del usuario: solo en pantalla, nunca en el PDF ni en la lista que se envía
+    const bloque = (lineas, cliente) => {
+    const r = calcListaObra(lineas, extraLista());
+    if (!r.mats.length && !r.sin.length) return '';
     let coste = 0, sinPrecio = 0;
     r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += m.neto * netoMaterial(x); else sinPrecio++; });
-    const pie = !r.mats.length ? '' : (coste > 0 ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
-        '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra()">Ajustar y enviar la lista</button>';
+    const pie = !r.mats.length ? '' : (coste > 0 && !cliente ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
+        '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra(' + !!cliente + ')">' + (cliente ? 'Enviar esta lista al cliente' : 'Ajustar y enviar la lista') + '</button>';
     const sin = r.sin.map(l => `<div class="kv lista-mat"><span>⚠ ${esc(l.tarea)}<small>${esc([(CONFIG_MEDIDAS[l.tipo] || {}).n, l.zona].filter(Boolean).join(' · '))} · sin materiales</small></span><button class="btn-elegir" onclick="asignarSistema(${l.id})">Elegir sistema</button></div>`).join('');
+    return (cliente ? '<h4 class="mat-cli">Los pone el cliente</h4>' : '') + r.mats.map(m => `<div class="kv lista-mat"><span>${esc(m.n)}${m.f ? `<small>de ${formato(m)}</small>` : ''}</span><span>${m.f ? piezasTxt(m) : numES(m.q) + ' ' + uTxt(m.u)}</span></div>`).join('') + sin + pie;
+    };
+    const cuerpo = bloque(propias, false) + bloque(ajenas, true);
+    if (!cuerpo) return '';
+    const avisoQ = obraEnCurso.lineas.some(l => l.acabado) ? '<p class="small">El consumo de pasta es orientativo: no cambia según el acabado Q1 a Q4.</p>' : '';
     return `<details class="group mat-obra" ${cerrado ? '' : 'open'} ontoggle="window.recordarMaterialesAbierto && recordarMaterialesAbierto(this.open)"><summary>Materiales que hacen falta</summary>
-        ${r.mats.map(m => `<div class="kv lista-mat"><span>${esc(m.n)}${m.f ? `<small>de ${formato(m)}</small>` : ''}</span><span>${m.f ? piezasTxt(m) : numES(m.q) + ' ' + uTxt(m.u)}</span></div>`).join('')}${sin}${pie}</details>`;
+        ${cuerpo}${avisoQ}</details>`;
 };
 
 // Pone sistema a una línea ya medida (o de un presupuesto antiguo) sin tocar su precio
@@ -618,21 +632,27 @@ function filaListaObra(m) {
     return `<div class="kv lista-mat"><span>${esc(m.n)}${formato}</span><span>${piezasTxt(m)}<small>${total}</small></span></div>`;
 }
 
+// La lista abierta puede ser la propia o la del material que pone el cliente
+let listaCliente = false;
+const lineasLista = () => obraEnCurso.lineas.filter(l => !!l.soloMO === listaCliente);
+
 function renderListaObra() {
-    const r = calcListaObra(obraEnCurso.lineas, extraLista());
+    const r = calcListaObra(lineasLista(), extraLista());
     document.getElementById('lista-obra-cont').innerHTML = r.mats.map(filaListaObra).join('') +
         (r.sin.length ? `<p class="small" style="margin-top:12px">⚠ No incluye, porque se midieron sin sistema: ${r.sin.map(l => esc(l.tarea) + (l.zona ? ' (' + esc(l.zona) + ')' : '')).join(', ')}.</p>` : '');
 }
 
 function textoListaObra() {
-    const r = calcListaObra(obraEnCurso.lineas, extraLista()), a = db.ajustes;
-    return ['*Lista de materiales*', 'Obra: ' + obraEnCurso.nombre, '']
+    const r = calcListaObra(lineasLista(), extraLista()), a = db.ajustes;
+    return [listaCliente ? '*Materiales a cargo del cliente*' : '*Lista de materiales*', 'Obra: ' + obraEnCurso.nombre, '']
         .concat(r.mats.map(m => `- ${m.n}: ` + (m.f ? `${piezasTxt(m)} de ${formatoTxt(m)}` + (m.f.cant ? ` (${numES(m.q)} ${uTxt(m.u)})` : '') : `${numES(m.q)} ${uTxt(m.u)}`)))
         .concat(a.nombre ? ['', a.nombre + (a.tel ? ' · ' + a.tel : '')] : []).join('\n');
 }
 window.textoListaObra = textoListaObra;
 
-window.abrirListaObra = () => {
+window.abrirListaObra = (cliente) => {
+    listaCliente = !!cliente;
+    document.getElementById('lista-obra-titulo').textContent = listaCliente ? 'Materiales que pone el cliente' : 'Lista de materiales';
     document.getElementById('lista-obra-extra').value = extraLista() ? aTexto(extraLista()) : '';
     document.getElementById('lista-obra-copiar').textContent = 'Copiar texto';
     renderListaObra();

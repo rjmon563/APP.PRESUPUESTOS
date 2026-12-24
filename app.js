@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '27';
+const VERSION = '28';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -77,11 +77,51 @@ const confCalc = () => {
     const c = CONFIG_MEDIDAS[calcEstado.tipo];
     return calcEstado.sistema && calcEstado.sistema.forma ? Object.assign({}, c, { pasos: 3, m1: 'Largo (suma de tramos)', m2: 'Ancho o fondo', m3: 'Alto o bajada' }) : c;
 };
+// ---------- Qué se hace (montaje, encintado o los dos) y quién pone el material ----------
+// Se elige en la pantalla de la obra y se guarda en cada línea que se mide a partir de ahí
+const TIPOS_CON_ALCANCE = ['techos', 'tabiques', 'trasdosados', 'cajones', 'camaras', 'tabicas'];
+const modoPara = (tipo) => {
+    const m = obraEnCurso.modo || {}, r = {};
+    if (TIPOS_CON_ALCANCE.includes(tipo) && m.alcance) {
+        r.alcance = m.alcance;
+        if (m.alcance === 'encintado') { if (m.acabado) r.acabado = m.acabado; if (tipo === 'tabiques' && m.caras) r.caras = m.caras; }
+    }
+    if (m.soloMO && (TIPOS_CON_ALCANCE.includes(tipo) || tipo === 'cantoneras')) r.soloMO = true;
+    return r;
+};
+const modoDeLinea = (l) => { const r = {}; ['alcance', 'acabado', 'caras', 'soloMO'].forEach(k => { if (l[k]) r[k] = l[k]; }); return r; };
+// Cada modalidad recuerda su propio precio: el de solo encintado no se mezcla con el de montaje
+const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo', m.soloMO ? 'mo' : 'mat', m.caras || ''].join(',') : '';
+const tituloLinea = (l) => [l.tarea, l.acabado].filter(Boolean).join(' ');
+const notasLinea = (l) => [
+    l.alcance === 'montaje' ? 'sin encintado' : '',
+    l.alcance === 'encintado' && l.tipo === 'tabiques' ? (l.caras === 'dos' ? '2 caras sumadas' : l.caras === 'una' ? '1 cara' : 'm² de pared, 2 caras incluidas') : '',
+    l.soloMO ? 'solo mano de obra, material a cargo del cliente' : ''
+].filter(Boolean).join(' · ');
+
+window.cambiarModo = (campo, valor) => {
+    obraEnCurso.modo = Object.assign({}, obraEnCurso.modo, { [campo]: valor });
+    guardarBorrador(); renderModo();
+};
+function renderModo() {
+    const c = document.getElementById('modo-trabajo'); if (!c) return;
+    const m = obraEnCurso.modo || {};
+    const fila = (t, campo, ops) => `<p class="modo-t">${t}</p><div class="seg" role="group" aria-label="${t}">${ops.map(([v, n]) => {
+        const on = (m[campo] || '') === v;
+        return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" onclick="cambiarModo('${campo}', '${v}')">${n}</button>`;
+    }).join('')}</div>`;
+    c.innerHTML = fila('Lo que vas a medir ahora', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
+        (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin indicar'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3', 'Q3'], ['Q4', 'Q4']]) +
+            fila('Los tabiques se cobran', 'caras', [['', 'Por m² de pared'], ['dos', 'Sumando 2 caras'], ['una', 'Solo 1 cara']]) : '') +
+        fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
+}
+
 const desarrolloCajon = (forma, fondo, alto) => redondear(fondo + alto * (forma === 'U' ? 2 : 1));
 const detalleMedida = (l) => {
     if (l.m2 === null || l.m2 === undefined) return '';
     if (l.fondo && l.alto && l.sistema && l.sistema.forma) return `${fNum(l.m1)} × (${fNum(l.fondo)} + ${l.sistema.forma === 'U' ? '2 × ' : ''}${fNum(l.alto)})`;
-    return `${fNum(l.m1)} × ${fNum(l.m2)}${l.huecos ? ` − ${fNum(l.huecos)} m² de huecos` : ''}`;
+    const med = `${fNum(l.m1)} × ${fNum(l.m2)}${l.huecos ? ` − ${fNum(l.huecos)} m² de huecos` : ''}`;
+    return l.caras === 'dos' ? (l.huecos ? `(${med})` : med) + ' × 2' : med;
 };
 
 const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -272,6 +312,7 @@ window.teclear = (n) => {
                 }
                 else if (conf.pasos === 1) { calcEstado.v1 = res; calcEstado.v2 = null; calcEstado.totalMetros = res; }
                 else { calcEstado.v2 = res; calcEstado.totalMetros = redondear(calcEstado.v1 * res); }
+                if (calcEstado.mod && calcEstado.mod.caras === 'dos') calcEstado.totalMetros = redondear(calcEstado.totalMetros * 2);
                 calcEstado.modo = 'precio';
                 // Sistemas cuyo consumo depende de las medidas (cajones, tabicas): el precio por m² se calcula ahora
                 if (calcEstado.precioPorMedidas) {
@@ -290,6 +331,7 @@ window.teclear = (n) => {
                 m1: calcEstado.v1, m2: calcEstado.v2, unidad: conf.u,
                 cantidad: calcEstado.totalMetros, precio: res, subtotal: redondear(calcEstado.totalMetros * res)
             };
+            Object.assign(l, calcEstado.mod);
             if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
             if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
@@ -298,7 +340,7 @@ window.teclear = (n) => {
                 if (idx >= 0) obraEnCurso.lineas[idx] = l; else obraEnCurso.lineas.push(l);
             } else { obraEnCurso.lineas.push(l); }
             if (calcEstado.deSistema && !calcEstado.editandoId) uso('linea_sistema');
-            recordarPrecio(l.tipo, l.tarea, l.precio);
+            recordarPrecio(l.tipo, l.tarea, l.precio, claveModo(l));
             obraEnCurso.totalManual = null; // las líneas cambiaron: el total vuelve a ser el calculado
             document.getElementById('modal-calc').classList.add('hidden');
             renderMedidas();
@@ -325,16 +367,22 @@ window.teclear = (n) => {
 const valorPrevio = (v) => (v === null || v === undefined) ? '' : String(v).replace('.', ',');
 
 // Último precio usado por trabajo (p. ej. TABIQUE + MONTAJE) y, si no hay, por tipo de medida
-function precioRecordado(tipo, tarea) {
+function precioRecordado(tipo, tarea, clave) {
     const p = db.ajustes.ultimosPrecios || {};
+    if (clave) { const w = p[tipo + '|' + tarea + '|' + clave]; return w > 0 ? w : p[tipo + '||' + clave] || null; }
     // Cada extra tiene su propio precio: no se ofrece el de otro extra distinto
     const v = p[tipo + '|' + tarea] != null ? p[tipo + '|' + tarea] : (tipo === 'extras' ? null : p[tipo]);
     return v != null && v > 0 ? v : null;
 }
 
-function recordarPrecio(tipo, tarea, precio) {
+function recordarPrecio(tipo, tarea, precio, clave) {
     if (!(precio > 0)) return;
     if (!db.ajustes.ultimosPrecios) db.ajustes.ultimosPrecios = {};
+    if (clave) {
+        db.ajustes.ultimosPrecios[tipo + '|' + tarea + '|' + clave] = precio;
+        db.ajustes.ultimosPrecios[tipo + '||' + clave] = precio;
+        asegurarGuardado(); return;
+    }
     db.ajustes.ultimosPrecios[tipo + '|' + tarea] = precio;
     if (tipo !== 'extras') db.ajustes.ultimosPrecios[tipo] = precio;
     asegurarGuardado();
@@ -357,7 +405,7 @@ function abrirCalculadora() {
     else if (calcEstado.paso > conf.pasos) titulo = 'Puertas y ventanas a descontar (m²)';
     else if (calcEstado.paso === 3) titulo = `${conf.m3} (${conf.m2}: ${fNum(calcEstado.fondo)})`;
     else titulo = calcEstado.paso === 1 ? conf.m1 : `${conf.m2} (${conf.m1}: ${fNum(calcEstado.v1)})`;
-    const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [calcEstado.tarea, calcEstado.zona].filter(Boolean).join(' · ');
+    const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [tituloLinea({ tarea: calcEstado.tarea, acabado: (calcEstado.mod || {}).acabado }), calcEstado.zona, (calcEstado.mod || {}).soloMO ? 'solo mano de obra' : ''].filter(Boolean).join(' · ');
     document.getElementById('calc-titulo').innerText = titulo;
     actualizarDisplay();
     document.getElementById('modal-calc').classList.remove('hidden');
@@ -370,15 +418,16 @@ window.prepararMedida = (t, sis) => {
     }
     const sinZona = !!CONFIG_MEDIDAS[t].sinZona;
     const zona = sinZona ? '' : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
-    const tarea = sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
+    const mod = modoPara(t), clave = claveModo(mod);
+    const tarea = mod.alcance === 'encintado' ? 'ENCINTADO DE JUNTAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
         : t === 'extras' ? prompt("¿QUÉ EXTRA? (p. ej. DESESCOMBRO, ANDAMIO)", "")
         : prompt("¿TRABAJO?", "MONTAJE");
     if (!tarea || !tarea.trim()) return;
     const tareaMay = tarea.trim().toUpperCase();
     // Sin todos los precios, el sistema sirve para los materiales y el precio se pone a mano
     const cSis = sis && typeof calcSistema === 'function' ? calcSistema(sis) : null;
-    const precioSis = cSis && !cSis.faltan ? cSis.precio : null;
-    calcEstado = { tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
+    const precioSis = cSis && !cSis.faltan && !clave ? /* el del sistema es con material, montaje y encintado */ cSis.precio : null;
+    calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
 };
 
@@ -396,7 +445,7 @@ window.editarLinea = (id) => {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
         modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, precio: l.precio }, fresco: true,
-        sistema: conSis
+        sistema: conSis, mod: modoDeLinea(l)
     };
     abrirCalculadora();
 };
@@ -577,15 +626,16 @@ function abrirPantallaTrabajo() {
 // 6. RENDER TRABAJO Y GUARDADO
 // ==========================================
 window.renderMedidas = () => {
+    renderModo();
     const cont = document.getElementById('lista-medidas-obra');
     const t = calcularTotales(obraEnCurso.lineas, obraEnCurso.iva, obraEnCurso.totalManual);
     cont.innerHTML = obraEnCurso.lineas.slice().reverse().map(l => {
         const conf = CONFIG_MEDIDAS[l.tipo] || {};
         const u = unidadDe(l.tipo);
         return `<div class="line">
-            <b>${conf.i || ''} ${esc(l.tarea)}</b>
+            <b>${conf.i || ''} ${esc(tituloLinea(l))}</b>
             <span class="amount">${fNum(l.subtotal)} €</span>
-            <small>${l.zona ? esc(l.zona) + ' · ' : ''}${fNum(l.cantidad)}&nbsp;${u} × ${fNum(l.precio)}&nbsp;€/${u}${l.huecos ? ` · descontados ${fNum(l.huecos)}&nbsp;m² de huecos` : ''}</small>
+            <small>${l.zona ? esc(l.zona) + ' · ' : ''}${fNum(l.cantidad)}&nbsp;${u} × ${fNum(l.precio)}&nbsp;€/${u}${l.huecos ? ` · descontados ${fNum(l.huecos)}&nbsp;m² de huecos` : ''}${notasLinea(l) ? `<br>${esc(notasLinea(l))}` : ''}</small>
             <div class="line-actions">
                 <button onclick="editarLinea(${l.id})" class="mini" aria-label="Editar línea">${ICON.edit}</button>
                 <button onclick="borrarLinea(${l.id})" class="mini del" aria-label="Eliminar línea">${ICON.close}</button>
@@ -683,10 +733,10 @@ function htmlPresupuesto(p, cli) {
     const filaDe = (l) => {
         const u = l.unidad || unidadDe(l.tipo);
         const detalle = detalleMedida(l);
-        const sub = [l.zona, detalle].filter(Boolean).join(' · ');
+        const sub = [l.zona, detalle, notasLinea(l)].filter(Boolean).join(' · ');
         const tipoTxt = l.tipo === 'extras' ? '' : ' · ' + esc((CONFIG_MEDIDAS[l.tipo] || {}).n || ''); // los extras ya van bajo su cabecera
         return `<tr>
-            <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;"><b>${esc(l.tarea)}</b>${tipoTxt}${sub ? `<br><span style="color:#64748b;font-size:9px;">${esc(sub)}</span>` : ''}</td>
+            <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;"><b>${esc(tituloLinea(l))}</b>${tipoTxt}${sub ? `<br><span style="color:#64748b;font-size:9px;">${esc(sub)}</span>` : ''}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">${fNum(l.cantidad)} ${u}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;">${fNum(l.precio)} €/${u}</td>
             <td style="padding:6px 4px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;"><b>${fNum(l.subtotal)} €</b></td>
