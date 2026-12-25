@@ -394,7 +394,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           </details>
           <fieldset><legend>Qué haces</legend>
             <div class="seg" id="caja-alcance"><button type="button" data-alcance="">Montaje y encintado</button><button type="button" data-alcance="montaje">Solo montaje</button><button type="button" data-alcance="encintado">Solo encintado</button></div>
-            <div class="toggle-row"><span>Solo pongo la mano de obra</span><button class="toggle" id="mo" type="button" aria-pressed="false" aria-label="Solo pongo la mano de obra"></button></div>
+            <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:.7rem" role="group" aria-label="Material"><button type="button" data-mo="">Con suministro de material</button><button type="button" data-mo="si">Solo mano de obra</button></div>
             <div class="toggle-row" id="caja-ali"><span>Va alicatado</span><button class="toggle" id="ali" type="button" aria-pressed="false" aria-label="Va alicatado"></button></div>
           </fieldset>
           <div class="field" id="caja-sistema"><label for="sistema">Sistema</label><select id="sistema"></select><div class="fields" id="caja-placas" style="margin-top:.8rem"><div class="field"><label for="placa-a" id="lab-placa">Placa</label><select id="placa-a"></select></div><div class="field" id="caja-placa-b"><label for="placa-b">Placa, cara 2</label><select id="placa-b"></select></div></div><div class="field" id="caja-lana" style="margin-top:.8rem"><label for="lana">Lana</label><select id="lana"></select></div></div>
@@ -569,7 +569,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
       <details><summary>¿De dónde salen los consumos?</summary><p>De tablas medias de obra y de las hojas de Knauf y Pladur. Cuando sale de una hoja, lo pone en el sistema. Son una ayuda para pedir material, no sustituyen la hoja técnica del fabricante.</p></details>
       <details><summary>¿Hasta qué altura puedo subir un tabique?</summary><p>Depende del montante, la separación y las placas. Según la hoja W11.es de Knauf (01/2021), con montante de 48 y una placa por cara: 2,60 m a 600 y 2,80 m a 400. Un trasdosado autoportante sin anclar al muro llega a menos. Si te pasas, la calculadora avisa y te dice qué sistema llega.</p></details>
       <details><summary>¿Y si va alicatado?</summary><p>Con una placa por cara, Knauf pide montantes a 400 como máximo, azulejo de hasta 30 × 30 cm y menos de 30 kg/m². Marca «Va alicatado» y te avisa.</p></details>
-      <details><summary>¿Y si solo encinto?</summary><p>Elige «Solo encintado»: salen la cinta, la pasta y los metros a cobrar. Si no pones material, marca «Solo pongo la mano de obra» y tienes la lista para tu cliente.</p></details>
+      <details><summary>¿Y si solo encinto?</summary><p>Elige «Solo encintado»: salen la cinta, la pasta y los metros a cobrar. Si no pones material, marca «Solo mano de obra» y tienes la lista para tu cliente.</p></details>
     </div>
   </div>
 </section>
@@ -593,6 +593,12 @@ const tipoSistemaValido = () => true; const sistemaDeLinea = (l) => l.sistema;
 const TXT_HUECOS = {
     une: 'menos de 5 m² no se descuentan, de 5 a 8 m² al 50 %, más de 8 m² al 100 %',
     tramos: 'hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %'
+};
+const textoIncluye = (l) => {
+    if (l.tipo === 'cantoneras') return l.soloMO ? '' : 'suministro y colocación';
+    if (l.alcance === 'encintado') return l.soloMO ? '' : 'suministro de cinta y pasta, y encintado';
+    if (l.alcance === 'montaje') return l.soloMO ? 'solo montaje, sin encintado' : 'suministro y montaje, sin encintado';
+    return l.soloMO ? 'montaje y encintado' : 'suministro, montaje y encintado';
 };
 const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }); // 5.050,00
 const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -892,7 +898,7 @@ function pintarForm(){
   var t=TIPOS[E.tipo], enc=E.alcance==="encintado", cant=E.tipo==="cantoneras";
   document.querySelectorAll("[data-tipo]").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.tipo===E.tipo); });
   document.querySelectorAll("[data-alcance]").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.alcance===E.alcance); });
-  $("mo").setAttribute("aria-pressed",E.mo);
+  document.querySelectorAll("[data-mo]").forEach(function(b){ b.setAttribute("aria-pressed",!!b.dataset.mo===E.mo); });
   $("calcTitle").textContent="Calculadora de "+t.n.toLowerCase();
   var conM2=E.tipo==="tabiques"||E.tipo==="trasdosados"||E.tipo==="camaras"||E.tipo==="techos";
   if(!conM2) E.m2=false; $("m2").hidden=!conM2; $("m2").setAttribute("aria-pressed",E.m2); $("m2").textContent=E.m2?"Poner el largo":"Ya tengo los m²";
@@ -977,7 +983,7 @@ function pintarRes(L,H,hs,enc,cant,paso){
   $("merma").textContent=!pc?"":Math.abs(pc/1.05-Math.round(pc/1.05))<1e-6?"La placa ya lleva un 5 % de más. Con muchos cortes, pon 5 y llegas al 10 %.":"La placa ya lleva los cortes contados.";
   $("acab-txt").textContent=enc?(DATOS.acabados[$("acabado").value]||""):""; $("q4-txt").textContent=E.tipo==="cajones"?"En cajones por ml no se cuenta: faltan sus medidas.":"Va sumado a la pasta de juntas. 1,7 kg por m² y mm, según Knauf.";
   $("mini").innerHTML=R.av?escH(R.av):"<b>"+$("res-cant").textContent+"</b> · "+R.mats.length+(R.mats.length===1?" material":" materiales");
-  $("budgetTitle").textContent=(enc?"Encintado de "+nom.toLowerCase()+" "+$("acabado").value.replace("-"," "):nom+(E.alcance==="montaje"?" · solo montaje":""))+(E.mo?" · solo mano de obra":"");
+  $("budgetTitle").textContent=(enc?"Encintado de "+nom.toLowerCase()+" "+$("acabado").value.replace("-"," "):nom)+" · "+incluye();
   $("budgetMeta").textContent=R.av?"":R.como; $("budgetTotal").textContent=!R.av&&precio?fNum(redondear(l.cantidad*precio))+" €":"Pon tu precio";
   dibujar(L,H,hs,enc,cant,paso);
 }
@@ -998,6 +1004,8 @@ function dibujar(L,H,hs,enc,cant,paso){
   o+='<text x="'+(x0+w/2)+'" y="'+(y1+30)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#354655">'+fNum(L)+' m</text><text x="'+(x0-16)+'" y="'+(y0+h/2)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#354655" transform="rotate(-90 '+(x0-16)+' '+(y0+h/2)+')">'+fNum(H)+' m</text>';
   s.setAttribute("viewBox","0 0 760 "+Math.round(h+76)); s.innerHTML=o;
 }
+// Qué se da, con material o sin él: el mismo texto que pone la aplicación en el presupuesto
+function incluye(){ return [textoIncluye({tipo:E.tipo,alcance:E.alcance,soloMO:E.mo}),E.mo?"solo mano de obra":""].filter(Boolean).join(", "); }
 function textoLista(){
   var R=E.res, enc=E.alcance==="encintado";
   return ["*"+(E.mo?"Materiales a cargo del cliente":"Lista de materiales")+"*",(enc?"Encintado de "+TIPOS[E.tipo].n.toLowerCase():E.tipo==="cantoneras"?"Cantoneras":R.l.sistema.nombre),"Medición: "+R.como,""]
@@ -1026,7 +1034,7 @@ document.addEventListener("click",function(e){
   else if(b.id==="ali"){ E.ali=!E.ali; pintarForm(); calcular(); }
   else if(b.id==="ver-sale"){ var on=$("res-tabla").classList.toggle("con-sale"); b.setAttribute("aria-expanded",on); b.textContent=on?"Ocultar la cuenta":"Ver cómo sale cada cantidad"; }
   else if(d.cambia){ elegido[E.tipo]=d.cambia; pintarForm(); calcular(); }
-  else if(b.id==="mo"){ E.mo=!E.mo; pintarForm(); calcular(); }
+  else if(d.mo!==undefined){ E.mo=!!d.mo; pintarForm(); calcular(); }
   else if(b.id==="mas"){ var i=$("largo"); if(i.value.trim()&&!/\+\s*$/.test(i.value)) i.value=i.value.trim()+" + "; i.focus(); i.setSelectionRange(i.value.length,i.value.length); }
   else if(d.sis){ tSis=d.sis; pintarSistemas(); }
   else if(d.cat){ tCat=Number(d.cat); todoCat=false; pintarCatalogo(); }
