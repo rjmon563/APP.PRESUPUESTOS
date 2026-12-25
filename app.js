@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '36';
+const VERSION = '37';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -136,17 +136,15 @@ const claveModo = (m) => m && (m.alcance || m.soloMO) ? [m.alcance || 'completo'
 const tituloLinea = (l) => [l.tarea, l.acabado].filter(Boolean).join(' ');
 // Qué se da en cada partida, con material o sin él. Las líneas anteriores a la versión 35 no llevan «incluye» y se quedan como estaban
 const textoIncluye = (l) => {
-    if (l.tipo === 'cantoneras') return l.soloMO ? '' : 'suministro y colocación';
-    if (l.alcance === 'encintado') return l.soloMO ? '' : 'suministro de cinta y pasta, y encintado';
-    if (l.alcance === 'montaje') return l.soloMO ? 'solo montaje, sin encintado' : 'suministro y montaje, sin encintado';
-    return l.soloMO ? 'montaje y encintado' : 'suministro, montaje y encintado';
+    const que = l.tipo === 'cantoneras' ? 'colocación' : l.alcance === 'encintado' ? 'solo encintado' : l.alcance === 'montaje' ? 'solo montaje, sin encintado' : 'montaje y encintado';
+    return que + (l.soloMO ? ', sin material: lo pone el cliente' : l.alcance === 'encintado' && l.tipo !== 'cantoneras' ? ', cinta y pasta incluidas' : ', material incluido');
 };
 const notasLinea = (l) => [
     l.incluye ? textoIncluye(l) : l.alcance === 'montaje' ? 'sin encintado' : '',
     l.alcance === 'encintado' && l.tipo === 'tabiques' ? (l.caras === 'dos' ? '2 caras sumadas' : l.caras === 'una' ? '1 cara' : 'm² de pared, 2 caras incluidas') : '',
     l.crit === 'no' ? 'a cinta corrida, sin descontar huecos' : TXT_HUECOS[l.crit] && l.huecosLista ? `huecos de ${l.huecosLista.map(fNum).join(' + ')} m²: ${TXT_HUECOS[l.crit]}` : '',
     typeof textoPlacas === 'function' ? textoPlacas(l) : '',
-    l.soloMO ? 'solo mano de obra, material a cargo del cliente' : ''
+    l.soloMO && !l.incluye ? 'solo mano de obra, material a cargo del cliente' : ''
 ].filter(Boolean).join(' · ');
 
 window.cambiarModo = (campo, valor) => {
@@ -162,9 +160,9 @@ function renderModo() {
         return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" onclick="cambiarModo('${campo}', '${v}')">${n}</button>`;
     }).join('')}</div>`;
     const resumen = [m.alcance === 'encintado' ? 'Solo encintado' : m.alcance === 'montaje' ? 'Solo montaje' : 'Montaje y encintado', m.alcance === 'encintado' ? (m.acabado || '').replace('-', ' ') : '',
-        m.soloMO ? 'solo mano de obra' : 'con suministro', { une: 'huecos UNE', tramos: 'huecos 4 y 8 m²', no: 'sin quitar huecos' }[m.crit] || 'huecos enteros'].filter(Boolean).join(' · ');
+        m.soloMO ? 'sin material' : 'con material', { une: 'huecos UNE', tramos: 'huecos 4 y 8 m²', no: 'sin quitar huecos' }[m.crit] || 'huecos enteros'].filter(Boolean).join(' · ');
     c.innerHTML = `<details class="modo" ${modoAbierto ? 'open' : ''} ontoggle="modoAbierto = this.open"><summary><span><small>Vas a medir</small>${resumen}</span><b class="mo-c">Cambiar</b><b class="mo-l">Listo</b></summary>` + fila('Qué hacéis', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
-        fila('Material', 'soloMO', [['', 'Con suministro de material'], ['si', 'Solo mano de obra']]) +
+        fila('Material', 'soloMO', [['', 'Con material'], ['si', 'Sin material']]) +
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
             (m.acabado === 'Q4' ? fila('Grosor del enlucido', 'q4', [['', '0,5 mm'], ['1', '1 mm'], ['2', '2 mm']]) + '<p class="modo-n">Un cubo de 20 kg da, por cara, unos 23, 12 o 6 m².</p>' : '') +
@@ -478,7 +476,7 @@ function abrirCalculadora() {
     else if (calcEstado.paso > conf.pasos) titulo = 'Puertas y ventanas a descontar (m²)';
     else if (calcEstado.paso === 3) titulo = `${conf.m3} (${conf.m2}: ${fNum(calcEstado.fondo)})`;
     else titulo = calcEstado.paso === 1 ? conf.m1 : `${conf.m2} (${conf.m1}: ${fNum(calcEstado.v1)})`;
-    const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [tituloLinea({ tarea: calcEstado.tarea, acabado: (calcEstado.mod || {}).acabado }), calcEstado.zona, (calcEstado.mod || {}).soloMO ? 'solo mano de obra' : ''].filter(Boolean).join(' · ');
+    const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [tituloLinea({ tarea: calcEstado.tarea, acabado: (calcEstado.mod || {}).acabado }), calcEstado.zona, (calcEstado.mod || {}).soloMO ? 'sin material' : ''].filter(Boolean).join(' · ');
     document.getElementById('calc-titulo').innerText = titulo;
     actualizarDisplay();
     document.getElementById('modal-calc').classList.remove('hidden');

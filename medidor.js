@@ -84,7 +84,7 @@ function renderListaMedidor() {
 function htmlPasar() {
     const m = obraEnCurso.modo || {}, hayHuecos = huecosDe(paredes().map(f => f.id)).length > 0, enc = m.alcance === 'encintado';
     const tipos = esTecho() ? ['techos'] : esM2() ? ['tabiques', 'trasdosados', 'camaras', 'tabicas'].filter(t => !hayHuecos || CONFIG_MEDIDAS[t].huecos) : ['tabiques', 'trasdosados', 'cajones', 'cantoneras', 'camaras', 'tabicas'];
-    const modo = [enc ? 'solo encintado' : m.alcance === 'montaje' ? 'solo montaje' : 'montaje y encintado', enc ? m.acabado : '', m.soloMO ? 'solo mano de obra' : 'con suministro'].filter(Boolean).join(' · ');
+    const modo = [enc ? 'solo encintado' : m.alcance === 'montaje' ? 'solo montaje' : 'montaje y encintado', enc ? m.acabado : '', m.soloMO ? 'sin material' : 'con material'].filter(Boolean).join(' · ');
     return `<p class="sub">Pasar al presupuesto como</p><div class="tiles">${tipos.map(t => `<button class="tile" onclick="pasarMedicion('${t}')"><span class="ico">${dibujo(t)}</span>${CONFIG_MEDIDAS[t].n}</button>`).join('')}</div>
         <p class="small">Va como: ${esc(modo)}. Se cambia en la pantalla de la obra.${hayHuecos ? ' Tabica no sale porque no descuenta huecos.' : ''}</p>`;
 }

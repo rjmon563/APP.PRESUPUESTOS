@@ -394,7 +394,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           </details>
           <fieldset><legend>Qué haces</legend>
             <div class="seg" id="caja-alcance"><button type="button" data-alcance="">Montaje y encintado</button><button type="button" data-alcance="montaje">Solo montaje</button><button type="button" data-alcance="encintado">Solo encintado</button></div>
-            <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:.7rem" role="group" aria-label="Material"><button type="button" data-mo="">Con suministro de material</button><button type="button" data-mo="si">Solo mano de obra</button></div>
+            <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:.7rem" role="group" aria-label="Material"><button type="button" data-mo="">Con material</button><button type="button" data-mo="si">Sin material</button></div>
             <div class="toggle-row" id="caja-ali"><span>Va alicatado</span><button class="toggle" id="ali" type="button" aria-pressed="false" aria-label="Va alicatado"></button></div>
           </fieldset>
           <div class="field" id="caja-sistema"><label for="sistema">Sistema</label><select id="sistema"></select><div class="fields" id="caja-placas" style="margin-top:.8rem"><div class="field"><label for="placa-a" id="lab-placa">Placa</label><select id="placa-a"></select></div><div class="field" id="caja-placa-b"><label for="placa-b">Placa, cara 2</label><select id="placa-b"></select></div></div><div class="field" id="caja-lana" style="margin-top:.8rem"><label for="lana">Lana</label><select id="lana"></select></div></div>
@@ -424,7 +424,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 </div></section>
 
 <section class="section alt" id="catalogo"><div class="wrap">
-  <div class="section-head"><h2>Medidas y formatos de compra</h2><p>Largos de perfiles y placas, qué trae cada caja, saco o rollo, y qué nombre tiene en cada marca.</p></div>
+  <div class="section-head"><h2>Medidas de placas y perfiles, y su nombre en cada marca</h2><p>Para consultar: largos, qué trae cada caja, saco o rollo, y cómo se llama en Pladur, Knauf y Placo. Aquí no se vende nada.</p></div>
   <div class="tabs" id="cat-tabs"></div>
   <div class="field" style="max-width:420px;margin-bottom:1rem"><label for="cat-q">Buscar</label><input id="cat-q" type="search" placeholder="hidrófuga, 70, varilla…"></div>
   <div id="cat-tabla"></div>
@@ -569,7 +569,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
       <details><summary>¿De dónde salen los consumos?</summary><p>De tablas medias de obra y de las hojas de Knauf y Pladur. Cuando sale de una hoja, lo pone en el sistema. Son una ayuda para pedir material, no sustituyen la hoja técnica del fabricante.</p></details>
       <details><summary>¿Hasta qué altura puedo subir un tabique?</summary><p>Depende del montante, la separación y las placas. Según la hoja W11.es de Knauf (01/2021), con montante de 48 y una placa por cara: 2,60 m a 600 y 2,80 m a 400. Un trasdosado autoportante sin anclar al muro llega a menos. Si te pasas, la calculadora avisa y te dice qué sistema llega.</p></details>
       <details><summary>¿Y si va alicatado?</summary><p>Con una placa por cara, Knauf pide montantes a 400 como máximo, azulejo de hasta 30 × 30 cm y menos de 30 kg/m². Marca «Va alicatado» y te avisa.</p></details>
-      <details><summary>¿Y si solo encinto?</summary><p>Elige «Solo encintado»: salen la cinta, la pasta y los metros a cobrar. Si no pones material, marca «Solo mano de obra» y tienes la lista para tu cliente.</p></details>
+      <details><summary>¿Y si solo encinto?</summary><p>Elige «Solo encintado»: salen la cinta, la pasta y los metros a cobrar. Si no pones material, marca «Sin material» y tienes la lista para tu cliente.</p></details>
     </div>
   </div>
 </section>
@@ -595,10 +595,8 @@ const TXT_HUECOS = {
     tramos: 'hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %'
 };
 const textoIncluye = (l) => {
-    if (l.tipo === 'cantoneras') return l.soloMO ? '' : 'suministro y colocación';
-    if (l.alcance === 'encintado') return l.soloMO ? '' : 'suministro de cinta y pasta, y encintado';
-    if (l.alcance === 'montaje') return l.soloMO ? 'solo montaje, sin encintado' : 'suministro y montaje, sin encintado';
-    return l.soloMO ? 'montaje y encintado' : 'suministro, montaje y encintado';
+    const que = l.tipo === 'cantoneras' ? 'colocación' : l.alcance === 'encintado' ? 'solo encintado' : l.alcance === 'montaje' ? 'solo montaje, sin encintado' : 'montaje y encintado';
+    return que + (l.soloMO ? ', sin material: lo pone el cliente' : l.alcance === 'encintado' && l.tipo !== 'cantoneras' ? ', cinta y pasta incluidas' : ', material incluido');
 };
 const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }); // 5.050,00
 const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -1024,7 +1022,7 @@ function dibujar(L,H,hs,enc,cant,paso){
   s.setAttribute("viewBox","0 0 760 "+Math.round(h+76)); s.innerHTML=o;
 }
 // Qué se da, con material o sin él: el mismo texto que pone la aplicación en el presupuesto
-function incluye(){ return [textoIncluye({tipo:E.tipo,alcance:E.alcance,soloMO:E.mo}),E.mo?"solo mano de obra":""].filter(Boolean).join(", "); }
+function incluye(){ return textoIncluye({tipo:E.tipo,alcance:E.alcance,soloMO:E.mo}); }
 function textoLista(){
   var R=E.res, enc=E.alcance==="encintado";
   return ["*"+(E.mo?"Materiales a cargo del cliente":"Lista de materiales")+"*",(enc?"Encintado de "+TIPOS[E.tipo].n.toLowerCase():E.tipo==="cantoneras"?"Cantoneras":R.l.sistema.nombre),"Medición: "+R.como,""]
