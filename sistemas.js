@@ -313,18 +313,27 @@ window.elegirSistema = (tipo, cb) => {
         const nota = claveModo(modoPara(tipo)) ? 'tu precio, a mano' : c.faltan ? 'precio a mano' : (dependeDeMedidas(s) ? 'precio según medidas' : fNum(c.precio) + ' €/' + u) + (c.mo > 0 ? '' : ' · ⚠ sin mano de obra');
         return `<button class="btn ${c.faltan ? 'btn-light' : 'btn-dark'} btn-sis" onclick="elegirSistemaOk(${s.id})">${esc(s.nombre)}<small>${nota}</small></button>`;
     };
-    // Los habituales que aún no tiene: se añaden solos al elegirlos
-    const habituales = p.map(x => `<button class="btn btn-light btn-sis" onclick="elegirPartida(${PARTIDA_SISTEMAS.indexOf(x)})">${esc(x.nombre)}<small>precio a mano</small></button>`).join('');
-    document.getElementById('elegir-sis-lista').innerHTML = l.map(boton).join('') +
-        (!p.length ? '' : l.length ? `<details class="mas-sis" ${p.length <= 3 ? 'open' : ''}><summary>Más sistemas habituales (${p.length})</summary><div style="display:grid;gap:8px">${habituales}</div></details>` : habituales) +
-        (!l.length && !p.length ? '<p class="small">Aún no tienes sistemas para este trabajo. Créalo en Sistemas, abajo en la pantalla de inicio.</p>' : '');
+    // Primero los últimos que has usado en este trabajo; el resto, plegado. Los habituales que aún no tiene se añaden solos al elegirlos
+    const usados = (db.ajustes.sistemasUsados || {})[tipo] || [], puesto = (n) => { const i = usados.indexOf(n); return i < 0 ? 99 : i; };
+    const todos = l.map(s => ({ n: s.nombre, h: boton(s) })).concat(p.map(x => ({ n: x.nombre, h: `<button class="btn btn-light btn-sis" onclick="elegirPartida(${PARTIDA_SISTEMAS.indexOf(x)})">${esc(x.nombre)}<small>precio a mano</small></button>` })))
+        .map((x, i) => Object.assign(x, { i })).sort((a, b) => puesto(a.n) - puesto(b.n) || a.i - b.i);
+    const A_LA_VISTA = 3, corte = todos.length > A_LA_VISTA + 1 ? A_LA_VISTA : todos.length;
+    window._elegirSisTipo = tipo;
+    document.getElementById('elegir-sis-lista').innerHTML = todos.slice(0, corte).map(x => x.h).join('') +
+        (todos.length > corte ? `<details class="mas-sis"><summary>Ver ${todos.length - corte} más</summary><div style="display:grid;gap:8px">${todos.slice(corte).map(x => x.h).join('')}</div></details>` : '') +
+        (!todos.length ? '<p class="small">Aún no tienes sistemas para este trabajo. Créalo en Sistemas, abajo en la pantalla de inicio.</p>' : '');
     window._elegirSisCb = cb;
     document.getElementById('hoja-elegir-sistema').classList.remove('hidden');
 };
 window.elegirSistemaOk = (id) => {
     document.getElementById('hoja-elegir-sistema').classList.add('hidden');
     const cb = window._elegirSisCb; window._elegirSisCb = null;
-    if (cb) cb(id === null ? null : db.sistemas.find(s => s.id === id) || null);
+    const s = id === null ? null : db.sistemas.find(s => s.id === id) || null;
+    if (s) { // se recuerda para ofrecerlo el primero la próxima vez
+        const u = db.ajustes.sistemasUsados || (db.ajustes.sistemasUsados = {}), t = window._elegirSisTipo;
+        u[t] = [s.nombre].concat((u[t] || []).filter(n => n !== s.nombre)).slice(0, 5); asegurarGuardado();
+    }
+    if (cb) cb(s);
 };
 window.elegirPartida = (i) => { const s = anadirPartida(PARTIDA_SISTEMAS[i]); asegurarGuardado(); elegirSistemaOk(s.id); };
 window.elegirSistemaOtro = () => elegirSistemaOk(null);

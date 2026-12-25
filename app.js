@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '30';
+const VERSION = '31';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -58,6 +58,20 @@ let calcEstado = {};
 function nuevaObra(nombre) {
     return { nombre, lineas: [], iva: 21, fotos: [], presuId: null, fecha: hoyISO(), totalManual: null };
 }
+
+// Dibujos de línea de cada trabajo
+const DIBUJOS = {
+    techos: '<path d="M3 5h18M6 5v4M12 5v4M18 5v4M3 9h18v4H3z"/>',
+    tabiques: '<path d="M4 4h4v16H4zM16 4h4v16h-4zM8 8h8M8 16h8"/>',
+    trasdosados: '<path d="M4 4v16M4 7l3-2M4 12l3-2M4 17l3-2M11 4h3v16h-3zM18 4v16"/>',
+    cajones: '<path d="M3 4h18M7 4v13h13V4"/><path d="M7 11h13"/>',
+    camaras: '<path d="M4 4h16v16H4zM8 8h8v8H8z"/>',
+    tabicas: '<path d="M3 6h9v12h9M12 6h9"/>',
+    cantoneras: '<path d="M6 3v15h15M10 3v11h11"/>',
+    horas: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    extras: '<path d="M12 5v14M5 12h14"/>'
+};
+const dibujo = (t) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DIBUJOS[t] || ''}</svg>`;
 
 const CONFIG_MEDIDAS = {
     'techos':     { n: 'Techo',       i: '🏠', pasos: 2, m1: 'Ancho',          m2: 'Largo',       u: 'm²' },
@@ -131,6 +145,7 @@ window.cambiarModo = (campo, valor) => {
     obraEnCurso.modo = Object.assign({}, obraEnCurso.modo, { [campo]: valor });
     guardarBorrador(); renderModo();
 };
+var modoAbierto = false; // las opciones van plegadas en una línea; se abren para cambiarlas
 function renderModo() {
     const c = document.getElementById('modo-trabajo'); if (!c) return;
     const m = obraEnCurso.modo || {};
@@ -138,14 +153,17 @@ function renderModo() {
         const on = (m[campo] || '') === v;
         return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" onclick="cambiarModo('${campo}', '${v}')">${n}</button>`;
     }).join('')}</div>`;
-    c.innerHTML = fila('Lo que vas a medir ahora', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
+    const resumen = [m.alcance === 'encintado' ? 'Solo encintado' : m.alcance === 'montaje' ? 'Solo montaje' : 'Montaje y encintado', m.alcance === 'encintado' ? (m.acabado || '').replace('-', ' ') : '',
+        m.soloMO ? 'solo mano de obra' : 'con material', { une: 'huecos UNE', tramos: 'huecos 4 y 8 m²', no: 'sin quitar huecos' }[m.crit] || 'huecos enteros'].filter(Boolean).join(' · ');
+    c.innerHTML = `<details class="modo" ${modoAbierto ? 'open' : ''} ontoggle="modoAbierto = this.open"><summary><span><small>Vas a medir</small>${resumen}</span><b class="mo-c">Cambiar</b><b class="mo-l">Listo</b></summary>` + fila('Qué hacéis', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
             fila('Tabiques', 'caras', [['', 'Las 2 caras'], ['una', 'Solo 1 cara'], ['pared', 'Por m² de pared']]) +
             '<p class="modo-n">Cajones: por metro lineal. Tabicas: hasta 0,60 m de alto, por metro lineal; más altas, por m². Trasdosados y techos: por m² de una cara.</p>' : '') +
         fila('Puertas y ventanas', 'crit', [['', 'Quitar enteras'], ['une', 'UNE 5 y 8 m²'], ['tramos', 'Tramos 4 y 8 m²'], ['no', 'No quitar']]) +
         (TXT_HUECOS[m.crit] ? `<p class="modo-n">Huecos: ${TXT_HUECOS[m.crit]}. Al medir, separa cada hueco con la tecla +.</p>` : '') +
-        fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]);
+        fila('Material', 'soloMO', [['', 'Incluido'], ['si', 'Solo mano de obra']]) + '</details>';
+    renderBotones();
 }
 
 const desarrolloCajon = (forma, fondo, alto) => redondear(fondo + alto * (forma === 'U' ? 2 : 1));
@@ -156,7 +174,7 @@ const detalleMedida = (l) => {
     return l.caras === 'dos' ? (l.huecos ? `(${med})` : med) + ' × 2' : med;
 };
 
-const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }); // 5.050,00
 const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const unidadDe = (tipo) => (CONFIG_MEDIDAS[tipo] || {}).u || '';
 function hoyISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -191,8 +209,8 @@ const CLAVE_BORRADOR = 'presupro_borrador';
 
 function guardarBorrador() {
     try {
-        if (!clienteActual || !obraEnCurso || (!obraEnCurso.lineas.length && !obraEnCurso.nombre)) return;
-        localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ clienteId: clienteActual.id, obra: obraEnCurso, ts: Date.now() }));
+        if (!obraEnCurso || (!obraEnCurso.lineas.length && !obraEnCurso.nombre)) return;
+        localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ clienteId: clienteActual ? clienteActual.id : null, obra: obraEnCurso, ts: Date.now() }));
     } catch (e) { }
 }
 
@@ -200,7 +218,7 @@ function leerBorrador() {
     try {
         const b = JSON.parse(localStorage.getItem(CLAVE_BORRADOR));
         if (!b || !b.obra || !Array.isArray(b.obra.lineas)) return null;
-        if (!db.clientes.some(c => c.id === b.clienteId)) return null;
+        if (b.clienteId && !db.clientes.some(c => c.id === b.clienteId)) return null; // sin cliente: se pone al sacar el PDF
         return b;
     } catch (e) { return null; }
 }
@@ -214,14 +232,14 @@ function renderAvisoBorrador() {
     if (!b || (!b.obra.lineas.length && !b.obra.presuId)) { aviso.innerHTML = ''; return; }
     const cli = db.clientes.find(c => c.id === b.clienteId);
     const n = b.obra.lineas.length;
-    aviso.innerHTML = `<div class="notice"><span>Medición sin terminar: <b>${esc(b.obra.nombre)}</b> (${esc(cli.nombre)}, ${n === 1 ? '1 línea' : n + ' líneas'}).</span>
+    aviso.innerHTML = `<div class="notice"><span>Medición sin terminar: <b>${esc(b.obra.nombre)}</b> (${cli ? esc(cli.nombre) : 'sin cliente'}, ${n === 1 ? '1 línea' : n + ' líneas'}).</span>
         <span style="display:flex;gap:8px"><button onclick="continuarBorrador()">Seguir</button><button onclick="descartarBorrador()" style="background:#fff;color:var(--ink);border:1px solid #c9b25a">Borrar</button></span></div>`;
 }
 
 window.continuarBorrador = () => {
     const b = leerBorrador();
     if (!b) return renderAvisoBorrador();
-    clienteActual = db.clientes.find(c => c.id === b.clienteId);
+    clienteActual = db.clientes.find(c => c.id === b.clienteId) || null;
     obraEnCurso = Object.assign(nuevaObra(''), b.obra);
     abrirPantallaTrabajo();
 };
@@ -271,7 +289,7 @@ window.irAPantalla = (id) => {
     window.scrollTo(0, 0);
 
     // Barra de secciones: solo en las pantallas principales (materiales cuenta como Sistemas)
-    const pestana = { clientes: 'clientes', calendario: 'calendario', sistemas: 'sistemas', materiales: 'sistemas', ajustes: 'ajustes' }[id];
+    const pestana = { inicio: 'inicio', clientes: 'clientes', calendario: 'ajustes', sistemas: 'sistemas', materiales: 'sistemas', ajustes: 'ajustes' }[id];
     const barra = document.getElementById('tabbar');
     if (barra) {
         barra.classList.toggle('hidden', !pestana);
@@ -281,6 +299,7 @@ window.irAPantalla = (id) => {
         });
     }
 
+    if (id === 'inicio') renderInicio();
     if (id === 'clientes') renderListaClientes();
     if (id === 'calendario') renderCalendario();
     if (id === 'sistemas' && typeof renderSistemas === 'function') renderSistemas();
@@ -464,7 +483,7 @@ window.prepararMedida = (t, sis, pre) => {
         return elegirSistema(t, (s) => prepararMedida(t, s || null, pre));
     }
     const sinZona = !!CONFIG_MEDIDAS[t].sinZona;
-    const zona = sinZona ? '' : pre ? pre.zona : prompt("¿ZONA?", "GENERAL"); if (!sinZona && !zona) return;
+    const zona = sinZona ? '' : pre ? pre.zona : prompt("¿ZONA?", (obraEnCurso.lineas.slice(-1)[0] || {}).zona || "GENERAL"); if (!sinZona && !zona) return;
     const mod = modoPara(t), clave = claveModo(mod);
     const tarea = pre && pre.tarea ? pre.tarea : mod.alcance === 'encintado' ? 'ENCINTADO DE ' + CONFIG_MEDIDAS[t].n : t === 'cantoneras' && (obraEnCurso.modo || {}).alcance === 'encintado' ? 'COLOCACIÓN DE CANTONERAS' : sis ? sis.nombre : t === 'horas' ? prompt("¿CONCEPTO?", "ADMINISTRACIÓN")
         : t === 'extras' ? prompt("¿QUÉ EXTRA? (p. ej. DESESCOMBRO, ANDAMIO)", "")
@@ -530,9 +549,6 @@ window.renderListaClientes = () => {
                 ${ps.length ? `<div class="amount">${fNum(suma)} €</div>` : ''}
             </button>`;
         }).join('');
-    renderAvisoBorrador();
-    renderAvisoCopia();
-    if (typeof renderAvisoSistemas === 'function') renderAvisoSistemas();
 };
 
 const CLAVE_RESUMEN_IMPORT = 'presupro_resumen_import';
@@ -548,7 +564,7 @@ function htmlAvisoCopia() {
     const dias = db.ajustes.ultimaCopia ? (Date.now() - db.ajustes.ultimaCopia) / 86400000 : Infinity;
     if (hayDatos && dias > 7) {
         const txt = db.ajustes.ultimaCopia ? `Última copia hace ${Math.floor(dias)} días.` : 'Aún no has hecho ninguna copia.';
-        html += `<div class="notice" style="flex-direction:column;align-items:stretch;gap:10px"><span>Tus datos solo están en este móvil. ${txt} <i>(La copia de seguridad no es el PDF del presupuesto.)</i></span><button onclick="exportarDatos()">Hacer copia de seguridad</button></div>`;
+        html += `<div class="notice"><span>${txt} Tus datos solo están en este móvil.</span><button onclick="exportarDatos()">Hacer copia</button></div>`;
     }
     return html;
 }
@@ -601,10 +617,10 @@ window.guardarDatosCliente = () => {
 window.abrirExpediente = (id) => {
     clienteActual = db.clientes.find(x => x.id === id);
     if (!clienteActual) return;
-    const historial = clienteActual.presupuestos || [];
+    const historial = (clienteActual.presupuestos || []).slice().sort((a, b) => a.id - b.id);
     if (clienteActual.notas === undefined) clienteActual.notas = "";
 
-    document.getElementById('ficha-cliente-detalle').innerHTML = htmlAvisoCopia() + `
+    document.getElementById('ficha-cliente-detalle').innerHTML = `
         <div class="client-head">
             <h2>${esc(clienteActual.nombre)}</h2>
             <p>${esc(clienteActual.dir)} ${esc(clienteActual.cp || '')}</p>
@@ -616,29 +632,13 @@ window.abrirExpediente = (id) => {
             <textarea oninput="guardarNotas(${clienteActual.id}, this.value)">${esc(clienteActual.notas)}</textarea>
         </div>
         <p class="sub">Presupuestos</p>
-        ${historial.slice().reverse().map(p => `
-            <div class="presu">
-                <button onclick="verPresupuestoGuardado(${p.id})" class="presu-main">
-                    <div><b>Nº ${esc(p.numero)} · ${esc(p.nombreObra)}</b><small>${esc(p.fecha)}${p.aceptado ? ' · <span class="tag-ok">Aceptado</span>' : ''}</small></div>
-                    <div class="amount">${fNum(p.total)} €</div>
-                </button>
-                <button onclick="pdfPresupuestoGuardado(${p.id})" aria-label="PDF del presupuesto ${esc(p.numero)}" class="sq pdf">PDF</button>
-                <button onclick="alternarAceptado(${p.id})" aria-label="${p.aceptado ? 'Quitar aceptado' : 'Marcar como aceptado'}" class="sq ${p.aceptado ? 'on' : ''}">${ICON.check}</button>
-                <button onclick="borrarPresupuestoIndividual(${p.id})" aria-label="Eliminar presupuesto" class="sq del">${ICON.trash}</button>
-            </div>`).join('') || '<div class="empty" style="padding:18px 0">Todavía no hay presupuestos para este cliente.</div>'}
+        ${historial.reverse().map(p => tarjetaPresu(clienteActual, p, false)).join('') || '<div class="empty" style="padding:18px 0">Todavía no hay presupuestos para este cliente.</div>'}
         ${typeof htmlPartesCliente === 'function' ? htmlPartesCliente(clienteActual) : ''}
         <button onclick="borrarCliente(${clienteActual.id})" class="btn-link-danger">Eliminar cliente y todos sus presupuestos</button>`;
     irAPantalla('expediente');
 };
 
 window.guardarNotas = (id, t) => { const c = db.clientes.find(x => x.id === id); if (c) { c.notas = t; asegurarGuardado(); } };
-
-window.alternarAceptado = (idPresu) => {
-    const p = (clienteActual.presupuestos || []).find(x => x.id === idPresu);
-    if (!p) return;
-    p.aceptado = !p.aceptado;
-    asegurarGuardado(); abrirExpediente(clienteActual.id);
-};
 
 // ==========================================
 // 5. INICIAR MEDICIÓN
@@ -681,7 +681,7 @@ window.renderMedidas = () => {
         const conf = CONFIG_MEDIDAS[l.tipo] || {};
         const u = l.unidad || unidadDe(l.tipo);
         return `<div class="line">
-            <b>${conf.i || ''} ${esc(tituloLinea(l))}</b>
+            <b>${esc(tituloLinea(l))}</b>
             <span class="amount">${fNum(l.subtotal)} €</span>
             <small>${l.zona ? esc(l.zona) + ' · ' : ''}${fNum(l.cantidad)}&nbsp;${u} × ${fNum(l.precio)}&nbsp;€/${u}${l.huecos ? ` · descontados ${fNum(l.huecos)}&nbsp;m² de huecos` : ''}${notasLinea(l) ? `<br>${esc(notasLinea(l))}` : ''}</small>
             <div class="line-actions">
@@ -739,6 +739,7 @@ window.guardarObraCompleta = async () => {
 
 async function guardarObraYPDF() {
     if (obraEnCurso.lineas.length === 0) return alert("Añade medidas");
+    if (!clienteActual && !(await pedirCliente())) return; // se empezó sin cliente
     if (!db.ajustes.nombre && !confirm("Aún no has rellenado tus datos fiscales (⚙️). El PDF saldrá sin tus datos. ¿Continuar?")) return;
 
     const fechaISO = document.getElementById('fecha-obra').value || hoyISO();
@@ -757,9 +758,10 @@ async function guardarObraYPDF() {
         iva: obraEnCurso.iva, subtotal: t.subtotal, ajuste: t.ajuste, base: t.base, cuotaIva: t.cuotaIva, total: t.total
     };
     let presu;
-    if (existente) { presu = Object.assign(existente, datos); }
+    if (existente) { presu = Object.assign(existente, datos); apuntarHist(presu, 'Modificado'); }
     else {
         presu = Object.assign({ id: Date.now(), numero: db.ajustes.nPresu, aceptado: false }, datos);
+        ponerEstado(presu, 'borrador', 'Creado');
         clienteActual.presupuestos.push(presu);
         db.ajustes.nPresu++;
         uso('presupuesto');
@@ -768,8 +770,9 @@ async function guardarObraYPDF() {
     asegurarGuardado();
     borrarBorrador(); // ya está guardada en el cliente: el borrador sobra
 
-    await generarPDF(presu, clienteActual);
-    abrirExpediente(clienteActual.id);
+    const cli = clienteActual;
+    trasCompartirPresu(presu, await generarPDF(presu, cli));
+    abrirPresupuesto(cli.id, presu.id, 'inicio');
 }
 
 // ==========================================
@@ -872,7 +875,7 @@ function cargarScript(src) {
 
 async function generarPDF(presu, cli) {
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
-    await pdfDeHtml(htmlPresupuesto(presu, cli), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
+    return pdfDeHtml(htmlPresupuesto(presu, cli), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
 }
 
 async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {
@@ -888,7 +891,7 @@ async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {
     window.scrollTo(0, 0);
     try {
         const pdfBlob = await html2pdf().set(opt).from(html).output('blob');
-        await compartirPDF(pdfBlob, nombreArchivo, titulo, texto);
+        return await compartirPDF(pdfBlob, nombreArchivo, titulo, texto);
     } catch (e) {
         try { await html2pdf().set(opt).from(html).save(); } catch (e2) { alert('No se pudo generar el PDF'); }
     } finally { contenedor.remove(); }
@@ -953,7 +956,9 @@ window.cambiarMes = (n) => { fechaCal.setDate(1); fechaCal.setMonth(fechaCal.get
 // ==========================================
 // 9. AUXILIARES Y AJUSTES
 // ==========================================
-window.renderBotones = () => { document.getElementById('botones-trabajo').innerHTML = Object.keys(CONFIG_MEDIDAS).map(k => `<button onclick="prepararMedida('${k}')" class="tile"><span class="ico">${CONFIG_MEDIDAS[k].i}</span>${CONFIG_MEDIDAS[k].n}<small>${CONFIG_MEDIDAS[k].u}</small></button>`).join(''); };
+// La unidad depende de lo que se vaya a hacer: encintando, el cajón va por ml y la tabica según su alto
+const unidadBoton = (k) => { const m = modoPara(k); return m.porMl ? 'ml' : k === 'tabicas' && m.alcance === 'encintado' ? 'ml o m²' : CONFIG_MEDIDAS[k].u; };
+window.renderBotones = () => { document.getElementById('botones-trabajo').innerHTML = Object.keys(CONFIG_MEDIDAS).map(k => `<button onclick="prepararMedida('${k}')" class="tile"><span class="ico">${dibujo(k)}</span>${CONFIG_MEDIDAS[k].n}<small>${unidadBoton(k)}</small></button>`).join(''); };
 window.borrarLinea = (id) => { if (confirm("¿Eliminar?")) { obraEnCurso.lineas = obraEnCurso.lineas.filter(x => x.id !== id); obraEnCurso.totalManual = null; renderMedidas(); guardarBorrador(); } };
 window.cambiarIVA = (valor) => {
     const cambio = valor !== obraEnCurso.iva;
@@ -986,22 +991,11 @@ window.guardarAjustes = () => {
     });
     const n = parseInt(document.getElementById('config-nPresu').value);
     if (n > 0) db.ajustes.nPresu = n;
-    asegurarGuardado(); alert("Guardado"); irAPantalla('clientes');
+    asegurarGuardado(); alert("Guardado"); irAPantalla('inicio');
 };
 
 window.nuevoCliente = () => { prepararFormularioCliente(null); irAPantalla('nuevo-cliente'); };
 window.borrarCliente = (id) => { if (confirm("¿BORRAR?")) { const c = db.clientes.find(x => x.id === id); if (c && typeof limpiarMediosCliente === 'function') limpiarMediosCliente(c); db.clientes = db.clientes.filter(c => c.id !== id); asegurarGuardado(); irAPantalla('clientes'); } };
-window.borrarPresupuestoIndividual = (idPresu) => { if (confirm("¿Eliminar?")) { clienteActual.presupuestos = clienteActual.presupuestos.filter(p => p.id !== idPresu); asegurarGuardado(); abrirExpediente(clienteActual.id); } };
-
-// PDF de un presupuesto ya guardado, sin abrirlo (para volver a sacarlo o reenviarlo)
-let generandoPDFGuardado = false;
-window.pdfPresupuestoGuardado = async (idPresu) => {
-    if (generandoPDFGuardado) return;
-    const p = ((clienteActual && clienteActual.presupuestos) || []).find(x => x.id === idPresu);
-    if (!p) return;
-    generandoPDFGuardado = true;
-    try { await generarPDF(p, clienteActual); } finally { generandoPDFGuardado = false; }
-};
 
 window.verPresupuestoGuardado = (idPresu) => {
     const p = clienteActual.presupuestos.find(x => x.id === idPresu);
@@ -1042,7 +1036,7 @@ window.calcularResumenIVA = () => {
         <div class="kv"><span>IVA 10%</span><span>${fNum(g.iva10)} €</span></div>
         <div class="kv"><span>Total</span><span>${fNum(g.total)} €</span></div>`;
     cont.innerHTML = bloque('Aceptados', r.aceptados) + bloque('Todos los presupuestos', r.todos) +
-        `<p class="small">Son importes de presupuestos, no de facturas emitidas. Marca con ✓ en cada cliente los que te acepten.</p>`;
+        `<p class="small">Son importes de presupuestos, no de facturas emitidas. Cuentan como aceptados los que marques así en cada presupuesto.</p>`;
 };
 
 // ==========================================
@@ -1118,38 +1112,48 @@ window.exportarDatos = async () => {
     if (!document.getElementById('pantalla-ajustes').classList.contains('hidden')) cargarAjustesEnFormulario();
 };
 
-window.importarDatos = (event) => {
+// Importar: nunca deja el móvil a medias. Se comprueba el archivo, se descarga una copia de lo actual y las fotos viejas
+// solo se borran cuando lo nuevo ya está guardado.
+const esObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const copiaValida = (j) => esObj(j) && Array.isArray(j.clientes) && j.clientes.every(c => esObj(c) && c.id != null && typeof c.nombre === 'string' &&
+    ['presupuestos', 'partes'].every(k => c[k] === undefined || (Array.isArray(c[k]) && c[k].every(x => esObj(x) && x.id != null))) &&
+    (c.presupuestos || []).every(p => Array.isArray(p.lineas))) &&
+    ['materiales', 'sistemas'].every(k => j[k] === undefined || Array.isArray(j[k])) && ['ajustes', 'agenda', '_medios'].every(k => j[k] == null || esObj(j[k]));
+function contarDatos(d, nM) {
+    const pl = (n, u, p) => n + ' ' + (n === 1 ? u : p), suma = (k) => d.clientes.reduce((s, c) => s + (c[k] || []).length, 0);
+    return [pl(d.clientes.length, 'cliente', 'clientes'), pl(suma('presupuestos'), 'presupuesto', 'presupuestos'), pl(suma('partes'), 'parte', 'partes'), pl(nM, 'foto o firma', 'fotos y firmas')].join(', ');
+}
+window.importarDatos = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        try {
-            const json = JSON.parse(e.target.result);
-            if (!json.clientes) return alert("Archivo no válido");
-            if (confirm("¿IMPORTAR COPIA? Se borrarán los datos actuales.")) {
-                const datosMedios = json._medios; delete json._medios;
-                try {
-                    const nP = (json.clientes || []).reduce((s, c) => s + (c.presupuestos || []).length, 0), nT = (json.clientes || []).reduce((s, c) => s + (c.partes || []).length, 0), nM = Object.keys(datosMedios || {}).length;
-                    const pl = (n, u, p) => n + ' ' + (n === 1 ? u : p);
-                    localStorage.setItem(CLAVE_RESUMEN_IMPORT, [pl(json.clientes.length, 'cliente', 'clientes'), pl(nP, 'presupuesto', 'presupuestos'), pl(nT, 'parte', 'partes'), pl(nM, 'foto o firma', 'fotos y firmas')].join(', '));
-                } catch (e2) { }
-                db = json; db.ajustes = Object.assign({}, AJUSTES_DEFECTO, db.ajustes || {}); if (!db.agenda) db.agenda = {}; if (!Array.isArray(db.materiales)) db.materiales = []; if (!Array.isArray(db.sistemas)) db.sistemas = [];
-                (async () => {
-                    if (datosMedios && typeof medios !== 'undefined') { await medios.vaciar(); for (const k in datosMedios) await medios.set(k, datosMedios[k]); }
-                    asegurarGuardado(); location.reload();
-                })();
-            }
-        } catch (err) { alert("Archivo no válido"); }
-    };
-    reader.readAsText(file);
+    let json; try { json = JSON.parse(await file.text()); } catch (e) { json = null; }
     event.target.value = '';
+    if (!copiaValida(json)) return alert('Ese archivo no es una copia de PresuPro o está dañado. No se ha cambiado nada.');
+    const nuevos = json._medios || null; delete json._medios;
+    let actuales; try { actuales = await medios.todo(); } catch (e) { actuales = null; }
+    const hay = db.clientes.length || db.materiales.length || db.sistemas.length || Object.keys(db.agenda).length;
+    if (!confirm(`Copia: ${contarDatos(json, Object.keys(nuevos || {}).length)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, Object.keys(actuales || {}).length)}.${hay ? '\n\nAntes se descargará una copia de lo actual, por si acaso.' : ''}\n\n¿Importar?`)) return;
+    if (hay) descargarBlob(new Blob([JSON.stringify(Object.assign({}, db, { _medios: actuales || {} }))], { type: 'application/json' }), `PRESUPRO_ANTES_DE_IMPORTAR_${hoyISO()}.json`);
+    json.ajustes = Object.assign({}, AJUSTES_DEFECTO, json.ajustes || {}); if (!json.agenda) json.agenda = {}; if (!json.materiales) json.materiales = []; if (!json.sistemas) json.sistemas = [];
+    try {
+        if (nuevos) await medios.anadir(nuevos); // 1) fotos nuevas, sin tocar las que hay
+        localStorage.setItem('presupro_v3', JSON.stringify(json)); // 2) datos
+    } catch (e) {
+        // Si falla el guardado, los datos de antes siguen en su sitio: solo hay que dejar las fotos como estaban
+        try { if (nuevos && actuales) { await medios.anadir(actuales); await medios.conservar(Object.keys(actuales)); } } catch (e2) { }
+        return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
+    }
+    if (nuevos) await medios.conservar(Object.keys(nuevos)); // 3) ahora sí se quitan las fotos viejas
+    db = json;
+    try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, Object.keys(nuevos || {}).length)); } catch (e) { }
+    location.reload();
 };
 
 // ==========================================
 // 12. ARRANQUE
 // ==========================================
 window.onload = () => {
-    renderListaClientes();
+    renderInicio();
     try { registrarAbrir(); } catch (e) { }
     if (typeof iniciarFirma === 'function') iniciarFirma();
     // Pide al navegador que no borre los datos automáticamente
@@ -1158,7 +1162,7 @@ window.onload = () => {
         // Si se publica una versión nueva, la app se recarga sola una vez para usarla
         let recargando = !navigator.serviceWorker.controller; // primera visita: no hace falta recargar
         // Nunca se recarga en mitad de una medición, un parte o la calculadora: se espera a la próxima vez que se abra
-        const trabajando = () => ['pantalla-trabajo', 'pantalla-parte', 'modal-calc'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+        const trabajando = () => ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'modal-calc', 'hoja-obra'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
         navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargando && !trabajando()) { recargando = true; location.reload(); } });
         navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
     }

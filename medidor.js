@@ -5,7 +5,7 @@
 const CLAVE_MEDIDOR = 'presupro_medidor';
 let medidor = { uni: 'm', modo: 'm2', filas: [] }; // fila: {id, est, a, b} · hueco: {id, est, a, b, de: id de la pared}
 try { const g = JSON.parse(localStorage.getItem(CLAVE_MEDIDOR)); if (g && Array.isArray(g.filas)) medidor = g; } catch (e) { }
-let medidorDesde = 'clientes', colaMedidor = null;
+let medidorDesde = 'inicio', colaMedidor = null;
 const guardarMedidor = () => { try { localStorage.setItem(CLAVE_MEDIDOR, JSON.stringify(medidor)); } catch (e) { } };
 const elM = (k) => document.getElementById('med-' + k);
 
@@ -36,7 +36,7 @@ function gruposMedidor() {
 window.gruposMedidor = gruposMedidor;
 
 window.abrirMedidor = (desde) => { medidorDesde = desde; irAPantalla('medidor'); renderMedidor(); };
-window.volverDeMedidor = () => { if (medidorDesde === 'trabajo') { irAPantalla('trabajo'); renderMedidas(); } else irAPantalla('clientes'); };
+window.volverDeMedidor = () => { if (medidorDesde === 'trabajo') { irAPantalla('trabajo'); renderMedidas(); } else irAPantalla('inicio'); };
 
 function renderMedidor() {
     const m2 = esM2(), seg = (t, k, ops) => `<div class="seg" role="group" aria-label="${t}">${ops.map(([v, n]) => `<button class="${medidor[k] === v ? 'on' : ''}" aria-pressed="${medidor[k] === v}" onclick="opcionMedidor('${k}','${v}')">${n}</button>`).join('')}</div>`;
@@ -57,14 +57,14 @@ function renderListaMedidor() {
     const n = paredes().length;
     elM('total').innerHTML = !n ? '' : `<div class="total-card"><div class="ruler thin" aria-hidden="true"></div>
         <div class="kv"><span>${n === 1 ? '1 medida' : n + ' medidas'}</span><span>${m2 ? 'una cara' : ''}</span></div><p class="med-total">${fNum(total)} ${u}</p></div>`;
-    elM('acciones').innerHTML = !n ? '' : (medidorDesde === 'trabajo' ? htmlPasar() : '<p class="small">Para pasarla a un presupuesto, abre la obra y entra aquí desde ella. La medición se queda guardada.</p>') +
+    elM('acciones').innerHTML = !n ? '' : (medidorDesde === 'trabajo' ? htmlPasar() : '<button class="btn btn-primary" onclick="nuevoPresupuesto(true)">Hacer un presupuesto con esto</button><p class="small">Si la obra ya está empezada, ábrela y entra aquí desde ella. La medición se queda guardada.</p>') +
         '<button class="btn btn-light" onclick="enviarMedicion()">Enviar la medición por WhatsApp</button><button class="btn-link-danger" onclick="vaciarMedidor()">Borrar todo y empezar de nuevo</button>';
 }
 function htmlPasar() {
     const m = obraEnCurso.modo || {}, hayHuecos = medidor.filas.some(f => f.de), enc = m.alcance === 'encintado';
     const tipos = esM2() ? ['techos', 'tabiques', 'trasdosados', 'camaras', 'tabicas'].filter(t => !hayHuecos || CONFIG_MEDIDAS[t].huecos) : ['tabiques', 'trasdosados', 'cajones', 'cantoneras', 'camaras', 'tabicas'];
     const modo = [enc ? 'solo encintado' : m.alcance === 'montaje' ? 'solo montaje' : 'montaje y encintado', enc ? m.acabado : '', m.soloMO ? 'solo mano de obra' : ''].filter(Boolean).join(' · ');
-    return `<p class="sub">Pasar al presupuesto como</p><div class="tiles">${tipos.map(t => `<button class="tile" onclick="pasarMedicion('${t}')"><span class="ico">${CONFIG_MEDIDAS[t].i}</span>${CONFIG_MEDIDAS[t].n}</button>`).join('')}</div>
+    return `<p class="sub">Pasar al presupuesto como</p><div class="tiles">${tipos.map(t => `<button class="tile" onclick="pasarMedicion('${t}')"><span class="ico">${dibujo(t)}</span>${CONFIG_MEDIDAS[t].n}</button>`).join('')}</div>
         <p class="small">Va como: ${esc(modo)}. Se cambia en la pantalla de la obra.${hayHuecos ? ' Techos y tabicas no salen porque no descuentan huecos.' : ''}</p>`;
 }
 

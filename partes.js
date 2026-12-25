@@ -36,6 +36,15 @@ const medios = {
             q.onerror = () => res(out);
         });
     },
+    // Todo en una sola operación: o entran todas o ninguna
+    async anadir(obj) {
+        const d = await this.abrir();
+        return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); Object.keys(obj).forEach(k => s.put(obj[k], k)); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
+    },
+    async conservar(claves) {
+        const si = new Set(claves), todas = Object.keys(await this.todo());
+        for (const k of todas) if (!si.has(k)) await this.del(k);
+    },
     async vaciar() {
         try { const d = await this.abrir(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => res(); t.onerror = () => res(); }); } catch (e) { }
     }
