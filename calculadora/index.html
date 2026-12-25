@@ -1,0 +1,1049 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="description" content="Calcula placas, montantes, tornillos y pasta de un tabique, trasdosado, techo o cajón de pladur. 58 sistemas, con puertas y ventanas. Gratis y sin registro.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Calculadora de pladur: materiales de tabiques, techos y trasdosados · PresuPro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0b3a6e; --navy-2:#07294f; --navy-3:#12508f;
+  --yellow:#ffc20e; --yellow-soft:#fff3c4;
+  --ink:#17212b; --muted:#5d6b78; --line:#d8e0e7;
+  --paper:#f3f5f7; --card:#fff; --plaster:#e9edf1; --plaster-2:#dfe6ec;
+  --green:#177245; --green-soft:#e4f4ea; --red:#a83a32; --red-soft:#fbe9e7;
+  --shadow:0 14px 36px rgba(11,58,110,.12);
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--ink); background:var(--paper);
+  font-family:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:17px; line-height:1.5;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button,input,select{font:inherit}
+button{cursor:pointer}
+a{color:var(--navy)}
+:focus-visible{outline:3px solid var(--yellow); outline-offset:2px}
+.wrap{width:min(1180px,100% - 32px); margin-inline:auto}
+section{scroll-margin-top:118px}
+h1,h2,h3{font-family:"Barlow Condensed","Barlow",sans-serif; line-height:1.04; letter-spacing:.01em; margin:0}
+h1{font-size:clamp(2.7rem,6vw,4.7rem); font-weight:700}
+h2{font-size:clamp(2.1rem,4.4vw,3.2rem); font-weight:700}
+h3{font-size:1.55rem; font-weight:650}
+p{margin:0}
+.small{font-size:.92rem; color:var(--muted)}
+.eyebrow{font-weight:800; letter-spacing:.12em; text-transform:uppercase; font-size:.78rem; color:var(--navy-3)}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:.55rem;
+  min-height:50px; padding:.72rem 1.25rem; border-radius:12px; border:2px solid transparent;
+  font-weight:800; text-decoration:none; text-align:center; transition:transform .15s ease,background .15s ease;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--yellow); color:#201a00; box-shadow:0 8px 20px rgba(255,194,14,.35)}
+.btn-navy{background:var(--navy); color:#fff}
+.btn-ghost{background:#fff; color:var(--navy); border-color:var(--line)}
+.btn svg{width:20px;height:20px;flex:none}
+
+/* Cabecera */
+.notice{background:var(--navy-2); color:#fff; font-size:.9rem; font-weight:650}
+.notice .wrap{display:flex; flex-wrap:wrap; gap:.35rem 1rem; align-items:center; justify-content:center; padding-block:.42rem; text-align:center}
+.notice strong{color:var(--yellow)}
+.topbar{position:sticky; top:0; z-index:50; background:rgba(255,255,255,.96); border-bottom:1px solid var(--line); backdrop-filter:blur(8px)}
+.topbar .wrap{display:flex; align-items:center; gap:1rem; padding-block:.65rem}
+.brand{display:flex; align-items:center; gap:.65rem; color:var(--navy); text-decoration:none; min-height:44px}
+.brand-mark{width:42px;height:42px;border-radius:11px;background:var(--navy);display:grid;place-items:center;flex:none}
+.brand-mark svg{width:42px;height:42px}
+.brand-name{font-family:"Barlow Condensed",sans-serif;font-size:1.75rem;font-weight:700;line-height:1}
+.brand-sub{display:block;font-family:"Barlow",sans-serif;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+nav.main{margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end}
+nav.main a{color:var(--ink);text-decoration:none;font-weight:700;padding:.62rem .72rem;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+nav.main a:hover{background:var(--plaster);color:var(--navy)}
+
+/* Portada */
+.hero{background:linear-gradient(180deg,#fff 0%,#eef3f8 100%);border-bottom:1px solid var(--line);overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:2.4rem;align-items:center;padding-block:3.2rem 2.6rem}
+.hero-copy{display:grid;gap:1.15rem}
+.hero h1 .hl{background:linear-gradient(transparent 62%,var(--yellow) 62%);padding-inline:.08em}
+.hero-lead{font-size:1.18rem;color:#354655;max-width:38rem}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:.8rem}
+.proofs{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;list-style:none;padding:0;margin:.3rem 0 0}
+.proofs li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.8rem .85rem;font-weight:700;font-size:.95rem;display:flex;gap:.55rem;align-items:flex-start}
+.proofs svg{width:21px;height:21px;color:var(--green);flex:none;margin-top:.12rem}
+.author{display:flex;gap:1rem;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:1rem;box-shadow:0 8px 24px rgba(11,58,110,.08)}
+.avatar{width:64px;height:64px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.7rem;font-weight:700;border:4px solid var(--yellow);flex:none}
+.author strong{font-size:1.08rem}
+.hero-visual{background:var(--navy);border-radius:24px;padding:1.1rem;box-shadow:var(--shadow);color:#fff}
+.hero-visual-head{display:flex;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:.8rem}
+.hero-visual-head strong{font-family:"Barlow Condensed",sans-serif;font-size:1.45rem}
+.pill{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.28rem .7rem;font-size:.85rem;font-weight:800;background:var(--yellow);color:#201a00}
+.pill.soft{background:var(--plaster);color:var(--navy)}
+.pill.green{background:var(--green-soft);color:var(--green)}
+.blueprint{background:#f7fafc;border-radius:16px;padding:.7rem}
+.blueprint svg{display:block;width:100%;height:auto}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.85rem}
+.chips span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:.35rem .75rem;font-weight:700;font-size:.92rem}
+.chips b{color:var(--yellow)}
+
+/* Secciones */
+.section{padding-block:3.4rem}
+.section.alt{background:#fff;border-block:1px solid var(--line)}
+.section-head{display:grid;gap:.55rem;max-width:46rem;margin-bottom:1.7rem}
+.section-head p{color:var(--muted);font-size:1.08rem}
+.calc-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:.85rem}
+.calc-card{
+  text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:1rem;
+  min-height:150px;display:grid;align-content:start;gap:.45rem;color:var(--ink);
+  transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease;
+}
+.calc-card:hover{border-color:var(--navy-3);transform:translateY(-2px);box-shadow:0 10px 24px rgba(11,58,110,.10)}
+.calc-card[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.calc-card .icon{width:42px;height:42px;border-radius:11px;background:var(--yellow-soft);display:grid;place-items:center;color:var(--navy)}
+.calc-card .icon svg{width:25px;height:25px}
+.calc-card strong{font-size:1.08rem;line-height:1.15}
+.calc-card span{color:var(--muted);font-size:.92rem;line-height:1.35}
+.unit{justify-self:start;background:var(--plaster);color:var(--navy);font-weight:800;border-radius:999px;padding:.12rem .55rem;font-size:.82rem}
+
+/* Calculadora */
+.calculator{background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);overflow:hidden}
+.calc-top{background:var(--navy);color:#fff;padding:1.25rem 1.4rem;display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between}
+.calc-top h3{font-size:2rem}
+.calc-top p{color:#d7e5f2}
+.calc-body{display:grid;grid-template-columns:minmax(320px,5fr) 7fr;gap:0}
+.controls{padding:1.4rem;border-right:1px solid var(--line);display:grid;gap:1.35rem;align-content:start;background:#fbfcfd}
+.result{padding:1.4rem;display:grid;gap:1.15rem;align-content:start}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:.65rem}
+legend{font-weight:800;color:var(--navy);padding:0;margin-bottom:.15rem}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.seg button,.mode-grid button{
+  min-height:52px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:.55rem .6rem;
+  font-weight:800;color:var(--ink);line-height:1.15;
+}
+.seg button[aria-pressed="true"],.mode-grid button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.mode-grid button{text-align:left;display:grid;gap:.12rem}
+.mode-grid small{font-weight:600;opacity:.78}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.field{display:grid;gap:.32rem}
+.field label{font-weight:750;font-size:.95rem}
+.input-row{display:flex;align-items:stretch}
+.input-row input,.field select,.field input[type="number"]{
+  width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:11px;padding:.6rem .75rem;background:#fff;color:var(--ink);font-weight:700;
+}
+.input-row input{border-radius:11px 0 0 11px;border-right:0}
+.input-row .suffix{display:grid;place-items:center;padding-inline:.7rem;background:var(--plaster);border:1.5px solid var(--line);border-radius:0 11px 11px 0;font-weight:800;color:var(--navy);min-width:52px}
+.hint{font-size:.86rem;color:var(--muted)}
+.openings{border:1px solid var(--line);border-radius:16px;padding:1rem;background:#fff;display:grid;gap:.9rem}
+.opening{border-top:1px dashed var(--line);padding-top:.85rem;display:grid;gap:.65rem}
+.opening:first-of-type{border-top:0;padding-top:0}
+.opening-head{display:flex;justify-content:space-between;gap:1rem;align-items:center}
+.opening-head strong{display:flex;gap:.5rem;align-items:center}
+.opening-head svg{width:22px;height:22px;color:var(--navy)}
+.opening-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+details.tune{border:1px solid var(--line);border-radius:16px;background:#fff;padding:0 1rem}
+details.tune summary{min-height:52px;display:flex;align-items:center;font-weight:850;color:var(--navy);cursor:pointer}
+details.tune .fields{padding-bottom:1rem}
+.toggle-row{display:flex;gap:.8rem;align-items:center;justify-content:space-between;border:1px solid var(--line);background:#fff;border-radius:14px;padding:.85rem 1rem}
+.toggle{width:62px;height:38px;border-radius:999px;border:2px solid var(--line);background:var(--plaster);position:relative;flex:none;padding:0}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:left .18s ease}
+.toggle[aria-pressed="true"]{background:var(--navy);border-color:var(--navy)}
+.toggle[aria-pressed="true"]::after{left:27px;background:var(--yellow)}
+.context-note{border:1px solid #f0d36b;background:#fff9df;border-radius:14px;padding:.85rem 1rem;font-weight:650}
+[hidden]{display:none !important}
+
+.drawing-card{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#f7fafc}
+.drawing-head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;padding:.85rem 1rem;background:#fff;border-bottom:1px solid var(--line)}
+.drawing-head strong{font-family:"Barlow Condensed",sans-serif;font-size:1.4rem;color:var(--navy)}
+#drawing{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:.45rem 1rem;padding:.75rem 1rem;background:#fff;border-top:1px solid var(--line);font-size:.88rem;color:var(--muted);font-weight:650}
+.legend i{display:inline-block;width:22px;height:10px;border:1.5px solid var(--navy);vertical-align:middle;margin-right:.35rem;background:#fff}
+.legend .lg-plate{background:#eef4fa}.legend .lg-cut{background:repeating-linear-gradient(45deg,#fff3c4 0 4px,#ffe58a 4px 8px)}
+.legend .lg-stud{background:var(--navy);height:4px;border:0}.legend .lg-open{background:#fff;border-style:dashed}
+.warning{border:1.5px solid #e5b84b;background:#fff8dc;border-radius:14px;padding:.9rem 1rem;font-weight:700}
+.warning strong{color:#7a5700}
+.materials{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+.material{border:1px solid var(--line);border-radius:16px;padding:1rem;background:#fff;display:grid;gap:.28rem;align-content:start}
+.material.featured{background:var(--navy);color:#fff;border-color:var(--navy)}
+.material .m-label{font-weight:800;color:var(--navy);display:flex;gap:.5rem;align-items:center}
+.material.featured .m-label{color:var(--yellow)}
+.material .m-label svg{width:21px;height:21px;flex:none}
+.material .m-buy{font-family:"Barlow Condensed",sans-serif;font-size:2rem;font-weight:700;line-height:1}
+.material .m-tech{color:var(--muted);font-size:.93rem}
+.material.featured .m-tech{color:#d7e5f2}
+.explain{background:var(--plaster);border-radius:16px;padding:1rem 1.15rem}
+.explain h4{margin:0 0 .55rem;font-size:1.05rem;color:var(--navy)}
+.explain ol{margin:0;padding-left:1.25rem;display:grid;gap:.3rem}
+.result-actions{display:flex;flex-wrap:wrap;gap:.75rem}
+.status{min-height:1.5em;font-weight:750;color:var(--green)}
+.status.error{color:var(--red)}
+
+/* Guías */
+.guides{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.guide{background:#fff;border:1px solid var(--line);border-radius:18px;padding:1.25rem;display:grid;gap:.7rem;align-content:start}
+.guide .g-num{width:40px;height:40px;border-radius:50%;background:var(--yellow);color:#201a00;display:grid;place-items:center;font-weight:900}
+.guide p{color:var(--muted)}
+.guide ul{margin:0;padding-left:1.15rem;display:grid;gap:.35rem}
+.source-note{margin-top:1rem;border:1px dashed #b9c7d3;border-radius:14px;padding:1rem 1.15rem;background:#fbfcfd;font-weight:650}
+
+/* Aplicación */
+.app-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;align-items:start}
+.chain{display:grid;gap:.8rem;list-style:none;padding:0;margin:0}
+.chain li{display:flex;gap:1rem;background:#fff;border:1px solid var(--line);border-radius:16px;padding:1rem;align-items:flex-start}
+.chain .step{width:44px;height:44px;border-radius:12px;background:var(--navy);color:var(--yellow);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.4rem;font-weight:700;flex:none}
+.chain p{color:var(--muted)}
+.phone{background:var(--navy-2);border-radius:28px;padding:.8rem;box-shadow:var(--shadow)}
+.phone-screen{background:#f4f7fa;border-radius:21px;padding:1.1rem;display:grid;gap:1rem;min-height:520px}
+.phone-head{display:flex;justify-content:space-between;gap:1rem;align-items:center}
+.phone-head strong{font-family:"Barlow Condensed",sans-serif;font-size:1.7rem;color:var(--navy)}
+.budget-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:1rem;display:grid;gap:.65rem}
+.budget-card .row{display:flex;justify-content:space-between;gap:1rem}
+.budget-card .total{font-family:"Barlow Condensed",sans-serif;font-size:2.1rem;font-weight:700;color:var(--navy);line-height:1}
+.state-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem}
+.state-grid button{min-height:48px;border-radius:11px;border:1.5px solid var(--line);background:#fff;font-weight:850;padding:.4rem .2rem}
+.state-grid button[aria-pressed="true"]{background:var(--yellow);border-color:#d9a400;color:#201a00}
+.next-step{background:var(--green-soft);border:1px solid #bfe3cf;border-radius:14px;padding:.9rem 1rem;font-weight:700}
+.signature{background:#fff;border:1px dashed #aebfcd;border-radius:14px;padding:.9rem 1rem;display:flex;justify-content:space-between;gap:1rem;align-items:center}
+.signature svg{width:110px;height:38px;color:var(--navy)}
+
+/* FAQ y pie */
+.faq{display:grid;gap:.8rem;max-width:860px}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:15px;padding:0 1.15rem}
+.faq summary{min-height:56px;display:flex;align-items:center;font-weight:850;cursor:pointer;color:var(--navy)}
+.faq details p{padding-bottom:1.05rem;color:#3c4c5a}
+footer{background:var(--navy-2);color:#dce8f4;padding-block:2.2rem}
+footer .wrap{display:grid;gap:.8rem}
+footer strong{color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:1.6rem}
+footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1);border-radius:14px;padding:1rem;color:#fff3c4;font-weight:700}
+
+@media (max-width:1020px){
+  .calc-grid{grid-template-columns:repeat(3,1fr)}
+  .calc-body{grid-template-columns:1fr}
+  .controls{border-right:0;border-bottom:1px solid var(--line)}
+  .materials{grid-template-columns:repeat(2,1fr)}
+  .guides{grid-template-columns:1fr 1fr}
+}
+@media (max-width:820px){
+  section{scroll-margin-top:150px}
+  .topbar .wrap{align-items:flex-start;flex-direction:column;gap:.35rem;padding-block:.55rem}
+  nav.main{margin-left:0;justify-content:flex-start}
+  nav.main a{padding:.5rem .55rem;min-height:40px}
+  .hero-grid{grid-template-columns:1fr;padding-block:2.2rem}
+  .proofs{grid-template-columns:1fr}
+  .app-grid{grid-template-columns:1fr}
+}
+@media (max-width:620px){
+  body{font-size:16px}
+  .wrap{width:calc(100% - 24px)}
+  .calc-grid{grid-template-columns:1fr 1fr}
+  .calc-card{min-height:138px;padding:.85rem}
+  .fields,.mode-grid{grid-template-columns:1fr}
+  .opening-fields{grid-template-columns:1fr 1fr 1fr;gap:.45rem}
+  .opening-fields .field label{font-size:.84rem}
+  .materials{grid-template-columns:1fr 1fr}
+  .material{padding:.85rem}
+  .material .m-buy{font-size:1.65rem}
+  .guides{grid-template-columns:1fr}
+  .state-grid{grid-template-columns:1fr 1fr}
+  .hero-ctas .btn,.result-actions .btn{flex:1 1 100%}
+  .author{align-items:flex-start}
+  .controls,.result{padding:1rem}
+  .calc-top{padding:1rem}
+}
+@media (max-width:390px){
+  .calc-grid,.materials{grid-template-columns:1fr}
+  .opening-fields{grid-template-columns:1fr}
+  .seg{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none !important}
+}
+@media print{
+  .topbar,.notice,.hero-ctas,.result-actions{display:none}
+  body{background:#fff}
+  .calculator,.hero-visual,.phone{box-shadow:none}
+}
+
+.tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}.tipo{min-height:74px;display:grid;justify-items:center;align-content:center;gap:.25rem;border:1.5px solid var(--line);background:#fff;border-radius:12px;font-weight:750;font-size:.9rem;color:var(--ink);padding:.3rem}.tipo svg{width:26px;height:26px;color:var(--navy)}.tipo[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}.tipo[aria-pressed="true"] svg{color:var(--yellow)}
+.field input,.field select{width:100%;min-width:0;min-height:50px;border:1.5px solid #9fadba;border-radius:11px;padding:.6rem .75rem;background:#fff;color:var(--ink);font-weight:700}.mas-row{display:flex;gap:.5rem}.mas-row button{flex:none;width:54px;border:0;border-radius:11px;background:var(--navy);color:#fff;font-size:1.7rem;font-weight:700}
+.controls>*,.result>*{min-width:0}fieldset{min-width:0}.aviso{color:var(--red);font-weight:750}.hint:empty{display:none}
+.hueco{display:grid;grid-template-columns:4.4rem repeat(3,1fr);gap:.5rem;align-items:end;padding-bottom:.8rem}.hueco b{align-self:center}.hueco label{font-size:.85rem;font-weight:650;color:var(--muted)}.hueco input{display:block;width:100%;min-height:46px;border:1.5px solid #9fadba;border-radius:10px;padding:.4rem .5rem;font-weight:700;color:var(--ink)}.tune .field{padding-bottom:1rem}.toggle-row span{font-weight:750}
+.cobro{display:grid;gap:.15rem;background:var(--navy);color:#fff;border-radius:16px;padding:1rem 1.2rem}.cobro span{font-weight:700;color:#c9dbed}.cobro strong{font:700 2.8rem/1 "Barlow Condensed",sans-serif;color:var(--yellow)}.cobro small{font-size:.95rem;color:#d7e5f2}.cobro b{font-size:1.2rem}
+.tabla{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.tabla th{text-align:left;font-size:.88rem;color:var(--muted);padding:.5rem .4rem;border-bottom:2px solid var(--line)}.tabla td{padding:.62rem .4rem;border-bottom:1px solid var(--line);vertical-align:top}.tabla small{display:block;color:var(--muted);font-size:.88rem;font-weight:500}#res-mats td:last-child,.sis td:last-child,.sis th:last-child{text-align:right;white-space:nowrap}#res-nota{margin-top:.8rem;font-size:.95rem}
+.tabs{display:flex;gap:.5rem;overflow-x:auto;padding:3px 3px .8rem;margin:-3px -3px 0}.tab{flex:none;min-height:46px;padding:0 1rem;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:750;color:var(--ink)}.tab span{color:var(--muted)}.tab[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}.tab[aria-pressed="true"] span{color:#c9dbed}
+.sis-lista{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;align-items:start}.sis{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 1rem}.sis summary{min-height:58px;display:flex;align-items:center;font-weight:750;color:var(--navy);cursor:pointer;line-height:1.3;padding:.6rem 0}.sis .usar{margin:1rem 0;width:100%}#resultado{scroll-margin-top:84px}.lab-row{display:flex;justify-content:space-between;align-items:center;gap:.6rem}.enlace{background:none;border:0;min-height:44px;padding:0 .2rem;color:var(--navy);font-weight:750;text-decoration:underline;text-underline-offset:3px;cursor:pointer}#ver-sale{margin-top:.3rem}.tabla .sale{display:none;color:var(--navy)}.con-sale .sale{display:block}#ojo:empty{display:none}#ojo{display:grid;gap:.6rem}.ojo{background:#fff6d6;border:1.5px solid var(--yellow);border-radius:14px;padding:.85rem 1rem;line-height:1.45}.cambia{display:block;width:100%;text-align:left;margin-top:.6rem;min-height:48px;padding:.5rem .8rem;border:1.5px solid var(--navy);border-radius:11px;background:#fff;color:var(--navy);font-weight:750}.cambia span{color:var(--muted);font-weight:600;white-space:nowrap}.mini{display:none}
+@media (max-width:1020px){.mini{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;padding:.9rem 1.1rem;border-radius:14px;background:var(--navy-2);color:#fff;text-decoration:none;text-align:center;box-shadow:0 8px 24px rgba(7,41,79,.35)}.mini.ver{display:block}.mini b{color:var(--yellow)}}
+@media (max-width:820px){.sis-lista{grid-template-columns:1fr}.topbar .wrap{flex-direction:row;align-items:center}.brand-sub,.proofs{display:none}nav.main{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav.main a{white-space:nowrap}section{scroll-margin-top:74px}.section{padding-block:2.2rem}.guides{gap:.7rem}}
+@media (max-width:620px){.tipos{grid-template-columns:repeat(3,minmax(0,1fr))}.seg{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}.ancha thead{display:none}.ancha tr{display:block;padding:.7rem 0;border-bottom:1px solid var(--line)}.ancha td{display:flex;gap:.8rem;justify-content:space-between;border:0;padding:.15rem 0;text-align:right}.ancha td::before{content:attr(data-c);color:var(--muted);text-align:left;flex:none}.ancha td:first-child{text-align:left}.ancha td:first-child::before{display:none}}
+</style>
+</head>
+<body>
+
+
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#inicio" aria-label="PresuPro, ir al inicio">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 512 512"><path d="M218 134H276A76 76 0 0 1 276 286H218" fill="none" stroke="#fff" stroke-width="62"/><rect x="136" y="103" width="82" height="306" fill="#ffc20e"/><g fill="#0e2238"><rect x="136" y="136" width="26" height="10"/><rect x="136" y="174" width="44" height="10"/><rect x="136" y="213" width="26" height="10"/><rect x="136" y="251" width="44" height="10"/><rect x="136" y="289" width="26" height="10"/><rect x="136" y="327" width="44" height="10"/><rect x="136" y="366" width="26" height="10"/></g></svg></span>
+      <span><span class="brand-name">PresuPro</span><span class="brand-sub">Pladur · medir y presupuestar</span></span>
+    </a>
+    <nav class="main" aria-label="Secciones">
+      <a href="#calculadora">Calculadora</a>
+      <a href="#sistemas">Sistemas</a>
+      <a href="#catalogo">Medidas</a>
+      <a href="#guias">Guías</a>
+      <a href="#aplicacion">La aplicación</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- INICIO -->
+<section class="hero" id="inicio">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Calculadoras de pladur para obra real</p>
+      <h1>Mide el pladur una vez. Saca <span class="hl">materiales, presupuesto</span> y parte firmado</h1>
+      <p class="hero-lead">Tabiques, trasdosados, techos y los remates que de verdad aparecen en obra. Descuenta huecos, mira el paño dibujado y convierte la cuenta en placas, barras, cajas, sacos y rollos para el almacén.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#calculadora">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h14v18H5z" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+          Calcular materiales
+        </a>
+        <a class="btn btn-ghost" href="https://rjmon563.github.io/APP.PRESUPUESTOS/" target="_blank" rel="noopener">Probar la aplicación</a>
+      </div>
+      <ul class="proofs">
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sin registro en las calculadoras</li>
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Criterio de instalador, no solo una fórmula</li>
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Resultado en formato de compra</li>
+      </ul>
+      <div class="author">
+        <div class="avatar" aria-hidden="true">AC</div>
+        <div>
+          <strong>Antonio Chacón</strong>
+          <p class="small">Instalador de pladur y autónomo. La idea nace de medir, pedir material, presupuestar y cerrar el trabajo sin rehacer la misma cuenta tres veces.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-label="Ejemplo visual de un tabique medido">
+      <div class="hero-visual-head">
+        <strong>Ejemplo: tabique de 5,00 × 2,60 m</strong>
+        <span class="pill">1 puerta descontada</span>
+      </div>
+      <div class="blueprint">
+        <svg viewBox="0 0 640 360" role="img" aria-label="Dibujo de un tabique con placas, montantes y hueco de puerta">
+          <rect x="45" y="35" width="550" height="270" fill="#eef4fa" stroke="#0b3a6e" stroke-width="3"/>
+          <g stroke="#9db8cf" stroke-width="2">
+            <path d="M177 35v270M309 35v270M441 35v270M573 35v270"/>
+          </g>
+          <g stroke="#0b3a6e" stroke-width="5" opacity=".82">
+            <path d="M45 35v270M111 35v270M243 35v270M375 35v270M507 35v270M595 35v270"/>
+          </g>
+          <rect x="45" y="28" width="550" height="10" fill="#0b3a6e"/>
+          <rect x="45" y="302" width="96" height="10" fill="#0b3a6e"/>
+          <rect x="231" y="302" width="364" height="10" fill="#0b3a6e"/>
+          <rect x="141" y="92" width="90" height="213" fill="#fff" stroke="#a83a32" stroke-width="3" stroke-dasharray="8 6"/>
+          <text x="186" y="202" text-anchor="middle" font-size="17" font-weight="700" fill="#a83a32">PUERTA</text>
+          <g font-size="20" font-weight="800" fill="#0b3a6e" text-anchor="middle">
+            <text x="92" y="72">1</text><text x="260" y="72">2</text><text x="392" y="72">3</text><text x="524" y="72">4</text>
+          </g>
+          <path d="M45 335h550M45 326v18M595 326v18" stroke="#5d6b78" stroke-width="2"/>
+          <text x="320" y="356" text-anchor="middle" font-size="18" font-weight="700" fill="#354655">5,00 m</text>
+        </svg>
+      </div>
+      <div class="chips">
+        <span><b>11,32 m²</b> netos</span>
+        <span><b>8</b> placas</span>
+        <span><b>12</b> montantes</span>
+        <span><b>1</b> caja de tornillos</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="calculadora">
+  <div class="wrap">
+    <div class="section-head"><h2>Calcula tu pared, techo o cajón</h2><p>Hecha por un instalador, con los consumos de 58 sistemas. Sin registro.</p></div>
+    <div class="calculator">
+      <div class="calc-top"><h3 id="calcTitle">Calculadora</h3></div>
+      <div class="calc-body">
+        <form class="controls" id="form" novalidate autocomplete="off">
+          <fieldset><legend>Qué mides</legend><div class="tipos" id="tipos"></div></fieldset>
+          <fieldset><legend>Medidas</legend>
+            <div class="field"><div class="lab-row"><label for="largo" id="lab-largo">Largo (m)</label><button type="button" class="enlace" id="m2" aria-pressed="false">Ya tengo los m²</button></div><div class="mas-row"><input id="largo" type="text" inputmode="decimal" value="5"><button type="button" id="mas" aria-label="Sumar otro tramo">+</button></div><p class="hint" id="suma" aria-live="polite"></p></div>
+            <div class="fields">
+              <div class="field" id="caja-fondo" hidden><label for="fondo">Ancho o fondo (m)</label><input id="fondo" type="text" inputmode="decimal" value="0,40"></div>
+              <div class="field" id="caja-alto"><label for="alto" id="lab-alto">Alto (m)</label><input id="alto" type="text" inputmode="decimal" value="2,60"></div>
+            </div>
+            <p class="aviso" id="aviso" role="alert" hidden></p>
+          </fieldset>
+          <details class="tune" id="caja-huecos" open><summary>Puertas y ventanas</summary>
+            <div class="hueco"><b>Puerta</b><label>Uds.<input id="puerta-q" type="text" inputmode="numeric" value="1"></label><label>Ancho<input id="puerta-a" type="text" inputmode="decimal" value="0,82"></label><label>Alto<input id="puerta-h" type="text" inputmode="decimal" value="2,05"></label></div>
+            <div class="hueco"><b>Ventana</b><label>Uds.<input id="ventana-q" type="text" inputmode="numeric" value="0"></label><label>Ancho<input id="ventana-a" type="text" inputmode="decimal" value="1,20"></label><label>Alto<input id="ventana-h" type="text" inputmode="decimal" value="1,10"></label></div>
+            <div class="field"><label for="crit">Cómo se descuentan al cobrar</label><select id="crit"><option value="">Enteros</option><option value="une">Criterio UNE 92305: 5 y 8 m²</option><option value="tramos">Por tramos: 4 y 8 m²</option><option value="no">No se descuentan</option></select></div>
+          </details>
+          <fieldset><legend>Qué haces</legend>
+            <div class="seg" id="caja-alcance"><button type="button" data-alcance="">Montaje y encintado</button><button type="button" data-alcance="montaje">Solo montaje</button><button type="button" data-alcance="encintado">Solo encintado</button></div>
+            <div class="toggle-row"><span>Solo pongo la mano de obra</span><button class="toggle" id="mo" type="button" aria-pressed="false" aria-label="Solo pongo la mano de obra"></button></div>
+            <div class="toggle-row" id="caja-ali"><span>Va alicatado</span><button class="toggle" id="ali" type="button" aria-pressed="false" aria-label="Va alicatado"></button></div>
+          </fieldset>
+          <div class="field" id="caja-sistema"><label for="sistema">Sistema</label><select id="sistema"></select><div class="fields" id="caja-placas" style="margin-top:.8rem"><div class="field"><label for="placa-a" id="lab-placa">Placa</label><select id="placa-a"></select></div><div class="field" id="caja-placa-b"><label for="placa-b">Placa, cara 2</label><select id="placa-b"></select></div></div><div class="field" id="caja-lana" style="margin-top:.8rem"><label for="lana">Lana</label><select id="lana"></select></div></div>
+          <div class="field" id="caja-acabado" hidden><label for="acabado">Acabado</label><select id="acabado"><option>Q1</option><option selected>Q2</option><option value="Q3-UNE">Q3 UNE</option><option value="Q3-EURO">Q3 EURO</option><option>Q4</option></select><p class="hint" id="acab-txt"></p><div class="field" id="caja-q4" style="margin-top:.8rem" hidden><label for="q4">Grosor del enlucido</label><select id="q4"><option value="0.5" selected>0,5 mm · unos 23 m² por cubo</option><option value="1">1 mm · unos 12 m² por cubo</option><option value="2">2 mm · unos 6 m² por cubo</option></select><p class="hint" id="q4-txt"></p></div></div>
+          <div class="fields">
+            <div class="field"><label for="precio">Tu precio, opcional (<span id="uni">€/m²</span>)</label><input id="precio" type="text" inputmode="decimal" placeholder="Lo pones tú"></div>
+            <div class="field"><label for="extra">Material de más (%)</label><input id="extra" type="text" inputmode="decimal" value="0"><p class="hint" id="merma"></p></div>
+          </div>
+        </form>
+        <div class="result" id="resultado">
+          <div class="cobro"><span>Para cobrar</span><strong id="res-cant"></strong><small id="res-como"></small><b id="res-total"></b></div>
+          <div id="ojo" role="status"></div>
+          <div class="drawing-card" id="caja-dibujo"><div class="drawing-head"><strong>Así queda</strong><span class="pill soft" id="drawingMeta"></span></div><svg id="drawing" viewBox="0 0 760 400" role="img" aria-label="Dibujo del paño con placas, perfiles y huecos"></svg></div>
+          <div><h3 id="res-tit" style="color:var(--navy);margin-bottom:.4rem"></h3><table class="tabla" id="res-tabla"><tbody id="res-mats"></tbody></table><button type="button" class="enlace" id="ver-sale" aria-expanded="false" aria-controls="res-tabla">Ver cómo sale cada cantidad</button><p class="context-note" id="res-nota" hidden></p><p class="small" id="res-fuente"></p></div>
+          <div class="result-actions"><button class="btn btn-navy" id="copiar" type="button">Copiar la lista</button><a class="btn btn-primary" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>
+          <p class="small">Consumos medios de obra. En tabiques avisa si te pasas de la altura de Knauf W11.es (01/2021). Fuego, acústica y cargas: mira la hoja técnica.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <a class="mini" id="mini" href="#resultado"></a>
+</section>
+
+<section class="section" id="sistemas"><div class="wrap">
+  <div class="section-head"><h2>Tablas de sistemas</h2><p>Lo que gasta cada sistema por m². Son las mismas tablas que usa la aplicación.</p></div>
+  <div class="tabs" id="sis-tabs"></div><div id="sis-lista" class="sis-lista"></div>
+</div></section>
+
+<section class="section alt" id="catalogo"><div class="wrap">
+  <div class="section-head"><h2>Medidas y formatos de compra</h2><p>Largos de perfiles y placas, qué trae cada caja, saco o rollo, y qué nombre tiene en cada marca.</p></div>
+  <div class="tabs" id="cat-tabs"></div>
+  <div class="field" style="max-width:420px;margin-bottom:1rem"><label for="cat-q">Buscar</label><input id="cat-q" type="search" placeholder="hidrófuga, 70, varilla…"></div>
+  <div id="cat-tabla"></div>
+  <p class="small" style="margin-top:1rem">Pladur, Knauf y Placo son marcas de sus propietarios. Las equivalencias son orientativas: comprueba siempre la ficha del fabricante.</p>
+</div></section>
+<!-- GUÍAS -->
+<section class="section" id="guias">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Guías cortas</p>
+      <h2>Antes de pedir material, revisa esto</h2>
+      <p>Explicaciones propias y directas para medir mejor, elegir sistema y no volver al almacén por una cuenta incompleta.</p>
+    </div>
+    <div class="guides">
+      <article class="guide">
+        <span class="g-num">1</span><h3>Cómo medir huecos</h3>
+        <p>El hueco se descuenta de la placa, pero no siempre ahorra estructura.</p>
+        <ul>
+          <li>Mide ancho y alto reales del hueco terminado que vas a dejar.</li>
+          <li>Para el material se descuentan enteros; para cobrar, según lo pactado.</li>
+          <li>Cuenta montantes o refuerzos de jambas y dintel aparte.</li>
+          <li>En puertas, recuerda cortar el canal inferior.</li>
+        </ul>
+      </article>
+      <article class="guide">
+        <span class="g-num">2</span><h3>Paso de 400 o 600 mm</h3>
+        <p>El paso cambia rigidez, perfiles y tornillos; no es solo “más o menos montantes”.</p>
+        <ul>
+          <li>600 mm encaja con placa de 1,20 m y paños habituales.</li>
+          <li>400 mm aporta más apoyo cuando el sistema lo pide.</li>
+          <li>Al cambiar el paso, revisa también altura y capas.</li>
+          <li>La decisión final sale de la hoja técnica del sistema.</li>
+        </ul>
+      </article>
+      <article class="guide">
+        <span class="g-num">3</span><h3>Placa estándar o hidrófuga</h3>
+        <p>Elige por la estancia y por el sistema completo, no solo por el color de la placa.</p>
+        <ul>
+          <li>Estándar para zonas secas y uso general.</li>
+          <li>Hidrófuga donde el sistema la prevea por humedad.</li>
+          <li>Revisa pasta, tornillos y remates compatibles.</li>
+          <li>No mezcles soluciones sin comprobar el conjunto.</li>
+        </ul>
+      </article>
+      <article class="guide">
+        <span class="g-num">4</span><h3>Errores que hacen volver al almacén</h3>
+        <p>Casi nunca falta “una placa”: falta el formato completo de compra.</p>
+        <ul>
+          <li>Contar m² sin caras, capas ni desperdicio.</li>
+          <li>Olvidar jambas, dinteles, cantoneras y banda acústica.</li>
+          <li>Pedir tornillos sueltos en la cuenta y no por caja.</li>
+          <li>No revisar si la barra de 3 m resuelve la altura.</li>
+        </ul>
+      </article>
+      <article class="guide">
+        <span class="g-num">5</span><h3>Qué pedir en formato de compra</h3>
+        <p>La lista útil para el almacén redondea a envase, sin esconder la cantidad técnica.</p>
+        <ul>
+          <li>Placas por unidad y perfiles por barras de 3 m.</li>
+          <li>Tornillos por caja, pasta por saco y cinta por rollo.</li>
+          <li>Banda estanca y lana por rollo o paquete.</li>
+          <li>Guarda la cantidad técnica para justificar el redondeo.</li>
+        </ul>
+      </article>
+      <article class="guide">
+        <span class="g-num">6</span><h3>Encintado Q1-Q4</h3>
+        <p>El nivel dice qué se hace y qué no. Ponlo siempre en el presupuesto.</p>
+        <ul>
+          <li>Se cobra por cada cara del tabique; trasdosado y techo, una.</li>
+          <li>Cajones y cantoneras, por metro lineal.</li>
+          <li>Tabicas: hasta 0,60 m de alto por ml; más altas, por m².</li>
+        </ul>
+      </article>
+    </div>
+    <details class="tune" style="margin-top:1rem"><summary>Qué incluye cada acabado, de Q1 a Q4</summary><table class="tabla" style="margin-bottom:1rem"><tbody id="tab-acab"></tbody></table></details>
+  </div>
+</section>
+
+<!-- APLICACIÓN -->
+<section class="section alt" id="aplicacion">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">La aplicación</p>
+      <h2>De la calculadora al trabajo cerrado</h2>
+      <p>La web gratuita resuelve la primera cuenta. La aplicación guarda el cliente, convierte la medición en presupuesto con estados y termina con el parte firmado.</p>
+    </div>
+    <div class="app-grid">
+      <ol class="chain">
+        <li><span class="step">1</span><div><strong>Medir por tipo</strong><p>Techos, tabiques, trasdosados, cajones, cámaras, tabicas, cantoneras, horas y extras, cada uno en su unidad.</p></div></li>
+        <li><span class="step">2</span><div><strong>Materiales en formato de compra</strong><p>La medición se convierte en lista para el almacén, con desperdicio y rendimientos ajustables.</p></div></li>
+        <li><span class="step">3</span><div><strong>Presupuesto con estados</strong><p>Borrador, enviado, aceptado o rechazado. Siempre sabes qué falta y cuál es el siguiente paso.</p></div></li>
+        <li><span class="step">4</span><div><strong>Parte firmado</strong><p>Al terminar, el trabajo queda cerrado con el parte firmado y la medición que lo originó.</p></div></li>
+      </ol>
+
+      <div class="phone" aria-label="Maqueta visual de la aplicación">
+        <div class="phone-screen">
+          <div class="phone-head">
+            <strong>Presupuesto</strong>
+            <span class="pill soft">Ejemplo</span>
+          </div>
+          <div class="budget-card">
+            <div class="row"><span class="small">Trabajo de ejemplo</span><span class="pill green" id="statePill">Borrador</span></div>
+            <strong id="budgetTitle">Tabique · montaje y encintado Q3</strong>
+            <span class="small" id="budgetMeta">11,32 m² netos · 8 placas · 11 montantes</span>
+            <div class="row" style="align-items:end">
+              <span class="small">Con tu precio, sin IVA</span>
+              <span class="total" id="budgetTotal">316,93 €</span>
+            </div>
+          </div>
+          <div>
+            <p class="small" style="margin-bottom:.5rem;font-weight:800">Estado del presupuesto</p>
+            <div class="state-grid" role="group" aria-label="Estados del presupuesto">
+              <button type="button" data-state="borrador" aria-pressed="true">Borrador</button>
+              <button type="button" data-state="enviado" aria-pressed="false">Enviado</button>
+              <button type="button" data-state="aceptado" aria-pressed="false">Aceptado</button>
+              <button type="button" data-state="rechazado" aria-pressed="false">Rechazado</button>
+            </div>
+          </div>
+          <p class="next-step" id="nextStep">Siguiente paso: revisar medidas y enviar el presupuesto al cliente.</p>
+          <div class="signature">
+            <div><strong>Parte firmado</strong><p class="small">Se completa al cerrar el trabajo.</p></div>
+            <svg viewBox="0 0 120 42" fill="none" aria-hidden="true"><path d="M5 32c14-22 20-24 24-8 3 12 10 10 16-4 5-12 12-14 15-3 3 10 12 8 20-2 7-9 14-10 17-2 2 6 8 7 18 3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 38h112" stroke="#b9c7d3" stroke-width="1.6"/></svg>
+          </div>
+          <p class="small">Es una muestra con la medida de arriba. El trabajo se guarda en la aplicación.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PREGUNTAS -->
+<section class="section" id="preguntas">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Preguntas frecuentes</p>
+      <h2>Lo que hay que saber antes de fiarse de la cuenta</h2>
+    </div>
+    <div class="faq">
+      <details open><summary>¿Descuenta puertas y ventanas?</summary><p>Sí. Para el material se quitan enteras. Para cobrar eliges: enteras, por tramos o sin descontar.</p></details>
+      <details><summary>¿Guarda mis datos o pide registro?</summary><p>No. La calculadora funciona en tu móvil y no envía nada.</p></details>
+      <details><summary>¿Por qué no salen precios?</summary><p>Porque cada uno tiene los suyos. Pones tu precio y ves el total.</p></details>
+      <details><summary>¿De dónde salen los consumos?</summary><p>De tablas medias de obra y de las hojas de Knauf y Pladur. Cuando sale de una hoja, lo pone en el sistema. Son una ayuda para pedir material, no sustituyen la hoja técnica del fabricante.</p></details>
+      <details><summary>¿Hasta qué altura puedo subir un tabique?</summary><p>Depende del montante, la separación y las placas. Según la hoja W11.es de Knauf (01/2021), con montante de 48 y una placa por cara: 2,60 m a 600 y 2,80 m a 400. Un trasdosado autoportante sin anclar al muro llega a menos. Si te pasas, la calculadora avisa y te dice qué sistema llega.</p></details>
+      <details><summary>¿Y si va alicatado?</summary><p>Con una placa por cara, Knauf pide montantes a 400 como máximo, azulejo de hasta 30 × 30 cm y menos de 30 kg/m². Marca «Va alicatado» y te avisa.</p></details>
+      <details><summary>¿Y si solo encinto?</summary><p>Elige «Solo encintado»: salen la cinta, la pasta y los metros a cobrar. Si no pones material, marca «Solo pongo la mano de obra» y tienes la lista para tu cliente.</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <strong>PresuPro</strong>
+    <p class="warn">Cálculo orientativo: revisa el sistema y la hoja técnica del fabricante antes de comprar material o presupuestar.</p>
+    <p>Antonio Chacón, instalador de pladur. <a href="mailto:bcninteriors@gmail.com">bcninteriors@gmail.com</a></p>
+  </div>
+</footer>
+
+<script>(function(){
+"use strict";
+var DATOS = {"materiales": {"placa15": ["Placa estándar 15 mm", "m2"], "mont48": ["Montante 48/35", "ml"], "canal48": ["Canal 48/30", "ml"], "pasta": ["Pasta de juntas", "kg"], "pm25": ["Tornillo PM 3,5x25", "ud"], "mm": ["Tornillo chapa-chapa 3,5x9,5", "ud"], "cinta": ["Cinta de juntas", "ml"], "estanca48": ["Banda estanca 48 mm", "ml"], "lana": ["Lana mineral", "m2"], "mont70": ["Montante 70/35", "ml"], "canal70": ["Canal 70/30", "ml"], "estanca70": ["Banda estanca 70 mm", "ml"], "mont90": ["Montante 90", "ml"], "canal90": ["Canal 90", "ml"], "placa13": ["Placa estándar 13 mm", "m2"], "pm35": ["Tornillo PM 3,5x35", "ud"], "agarre": ["Pasta de agarre", "kg"], "maestra": ["Maestra 82x16", "ml"], "perfilt45": ["Perfil de techo T-45", "ml"], "clip": ["Canal clip de techo", "ml"], "horq": ["Horquilla de techo T-45", "ud"], "empalme": ["Pieza de empalme T-45", "ud"], "varilla": ["Varilla roscada M6 de 1 m", "ud"], "angular": ["Angular L 30", "ml"], "ph45": ["Perfil PH-45", "ml"], "fij": ["Fijaciones (tacos y clavos)", "ud"], "omega": ["Maestra omega 80/16", "ml"], "cd60": ["Maestra CD 60/27", "ml"], "perfu30": ["Perfil U 30/30 perimetral", "ml"], "cuelgue": ["Cuelgue combinado", "ud"], "caballete": ["Caballete de maestra", "ud"], "conector": ["Conector de maestra CD", "ud"], "f47": ["Maestra F-47", "ml"], "empalmef47": ["Empalme de maestra F-47", "ud"], "guardavivos": ["Guardavivos (cantonera)", "ml"], "pm55": ["Tornillo PM 3,5x55", "ud"], "anclaje": ["Anclaje directo", "ud"], "poli": ["Pieza polivalente PL", "ud"], "cruz": ["Cruceta de maestra (empalme en cruz)", "ud"], "sierra": ["Perfil Sierra", "ml"], "ln11": ["Tornillo LN 3,5x11", "ud"], "remache": ["Remache montante-canal", "ud"], "canal4850": ["Canal 48/50", "ml"], "canal7050": ["Canal 70/50", "ml"], "canal9050": ["Canal 90/50", "ml"]}, "sistemas": [{"nombre": "Tabique sencillo 48/35 a 400 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont48", 3.5], ["canal48", 0.95], ["pasta", 0.92], ["pm25", 42], ["mm", 3], ["cinta", 3], ["estanca48", 1.72], ["lana", 1.05], ["fij", 1.6]]}, {"nombre": "Tabique sencillo 70/35 a 400 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont70", 3.5], ["canal70", 0.95], ["pasta", 0.92], ["pm25", 42], ["mm", 3], ["cinta", 3], ["estanca70", 1.72], ["lana", 1.05], ["fij", 1.6]]}, {"nombre": "Tabique sencillo 90 a 400 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont90", 3.5], ["canal90", 0.95], ["pasta", 0.92], ["pm25", 42], ["mm", 3], ["cinta", 3], ["estanca48", 3.44], ["lana", 1.05], ["fij", 1.6]]}, {"nombre": "Tabique doble 48/35 a 400 · 2 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 4.2], ["mont48", 3.5], ["canal48", 0.95], ["pasta", 0.92], ["pm25", 21], ["pm35", 42], ["mm", 3], ["cinta", 3], ["estanca48", 1.72], ["lana", 1.05], ["fij", 1.6]]}, {"nombre": "Trasdosado autoportante 48/35 a 400 · 1 placa de 15 + lana", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["mont48", 3.5], ["canal48", 0.95], ["pasta", 0.46], ["pm25", 21], ["mm", 3], ["cinta", 1.5], ["estanca48", 1.72], ["lana", 1.05], ["fij", 1.6]]}, {"nombre": "Trasdosado directo · 1 placa de 15 con pasta de agarre", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["pasta", 0.46], ["agarre", 5.25], ["cinta", 1.5]]}, {"nombre": "Trasdosado semidirecto con maestras 82x16 a 400 · 1 placa de 15", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["maestra", 3.33], ["pasta", 0.46], ["pm25", 21], ["cinta", 1.5]]}, {"nombre": "Techo continuo con maestras 82x16 a 400 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["maestra", 3.33], ["pasta", 0.46], ["pm25", 17], ["cinta", 1.5]]}, {"nombre": "Techo suspendido T-45 a 400 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["perfilt45", 2.63], ["clip", 0.7], ["horq", 2.39], ["empalme", 0.88], ["pasta", 0.46], ["pm25", 17], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 2.39]]}, {"nombre": "Techo suspendido T-45 a 400 · 1 placa de 13 + lana", "tipo": "techos", "lineas": [["placa13", 1.05], ["perfilt45", 2.63], ["clip", 0.7], ["horq", 2.39], ["empalme", 0.88], ["pasta", 0.46], ["pm25", 17], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 2.39], ["lana", 1.05]]}, {"nombre": "Techo suspendido doble estructura PH-45 + T-45 a 400 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["angular", 0.7], ["perfilt45", 2.63], ["ph45", 0.95], ["empalme", 0.88], ["pasta", 0.46], ["pm25", 24], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 1.12]]}, {"nombre": "Tabique sencillo 48/35 a 600 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont48", 2], ["canal48", 0.7], ["pasta", 0.92], ["pm25", 29], ["cinta", 3], ["estanca48", 1], ["lana", 1], ["fij", 1.6]]}, {"nombre": "Tabique sencillo 70/35 a 600 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont70", 2], ["canal70", 0.7], ["pasta", 0.92], ["pm25", 29], ["cinta", 3], ["estanca70", 1], ["lana", 1], ["fij", 1.6]]}, {"nombre": "Tabique doble 48/35 a 600 · 2 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 4.2], ["mont48", 2], ["canal48", 0.7], ["pasta", 0.92], ["pm25", 13], ["pm35", 29], ["cinta", 3], ["estanca48", 1], ["lana", 1], ["fij", 1.6]]}, {"nombre": "Trasdosado con maestra omega 80/16 a 600 · 1 placa de 15", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["omega", 2], ["pasta", 0.46], ["agarre", 2], ["pm25", 14], ["cinta", 1.5], ["fij", 9]]}, {"nombre": "Trasdosado con maestra omega 80/16 a 400 · 1 placa de 15", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["omega", 2.75], ["pasta", 0.46], ["agarre", 2], ["pm25", 18], ["cinta", 1.5], ["fij", 12]]}, {"nombre": "Techo suspendido maestra CD 60/27 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["cd60", 3.2], ["perfu30", 0.4], ["pm25", 17], ["cuelgue", 1.2], ["varilla", 1.2], ["conector", 0.6], ["caballete", 2.3], ["pasta", 0.46], ["cinta", 1.5], ["estanca48", 0.33], ["fij", 2]]}, {"nombre": "Techo suspendido maestra F-47 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["f47", 1.9], ["perfu30", 0.4], ["pm25", 12], ["cuelgue", 1.2], ["empalmef47", 0.6], ["varilla", 1.2], ["pasta", 0.46], ["cinta", 1.5], ["estanca48", 0.33], ["fij", 2]]}, {"nombre": "Cajón en L · 2 caras vistas (rincón) · placa de 13", "tipo": "cajones", "forma": "L", "lineas": [["placa13", 1.15], ["canal48", 2, "ml"], ["mont48", 1.7, "altoFondo"], ["guardavivos", 1, "ml"], ["cinta", 2, "ml"], ["pasta", 0.65, "ml"], ["pm25", 22, "ml"], ["mm", 8, "ml"], ["fij", 4, "ml"]]}, {"nombre": "Cajón en L sin costillas en el fondo (atornillado a foseado o viga) · placa de 13", "tipo": "cajones", "forma": "L", "lineas": [["placa13", 1.15], ["canal48", 2, "ml"], ["mont48", 1.7, "altoL"], ["guardavivos", 1, "ml"], ["cinta", 2, "ml"], ["pasta", 0.65, "ml"], ["pm25", 22, "ml"], ["mm", 8, "ml"], ["fij", 4, "ml"]]}, {"nombre": "Cajón en U · 3 caras vistas (centro del techo) · placa de 13", "tipo": "cajones", "forma": "U", "lineas": [["placa13", 1.15], ["canal48", 4, "ml"], ["mont48", 1.7, "altoU"], ["guardavivos", 2, "ml"], ["cinta", 3, "ml"], ["pasta", 0.95, "ml"], ["pm25", 32, "ml"], ["mm", 12, "ml"], ["fij", 5, "ml"]]}, {"nombre": "Cámara 48/35 a 600 · 1 placa de 15 + lana", "tipo": "camaras", "lineas": [["placa15", 1.05], ["mont48", 1.85], ["canal48", 1], ["cinta", 1.5], ["pasta", 0.46], ["pm25", 16], ["mm", 4], ["fij", 1.5], ["lana", 1.05]]}, {"nombre": "Cámara 48/35 a 600 · 1 placa de 15 sin lana", "tipo": "camaras", "lineas": [["placa15", 1.05], ["mont48", 1.85], ["canal48", 1], ["cinta", 1.5], ["pasta", 0.46], ["pm25", 16], ["mm", 4], ["fij", 1.5]]}, {"nombre": "Cámara 48/35 a 600 · 2 placas de 13 + lana", "tipo": "camaras", "lineas": [["placa13", 2.1], ["mont48", 1.85], ["canal48", 1], ["cinta", 1.5], ["pasta", 0.46], ["pm25", 16], ["pm35", 16], ["mm", 4], ["fij", 1.5], ["lana", 1.05]]}, {"nombre": "Tabica 1 cara · placa de 13", "tipo": "tabicas", "lineas": [["placa13", 1.1], ["canal48", 2, "ml"], ["mont48", 1.85], ["guardavivos", 1, "ml"], ["cinta", 1.8], ["pasta", 0.5], ["pm25", 18], ["mm", 6], ["fij", 2, "ml"]]}, {"nombre": "Tabica 2 caras · placa de 13", "tipo": "tabicas", "lineas": [["placa13", 2.2], ["canal48", 2, "ml"], ["mont48", 1.85], ["guardavivos", 2, "ml"], ["cinta", 3.6], ["pasta", 1], ["pm25", 36], ["mm", 6], ["fij", 2, "ml"]]}, {"nombre": "Tabique doble 70/35 a 600 · 2 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 4.2], ["mont70", 2], ["canal70", 0.7], ["pasta", 0.92], ["pm25", 13], ["pm35", 29], ["cinta", 3], ["estanca70", 1.2], ["lana", 1], ["fij", 1.6]], "fuente": "Knauf W11.es (09/2026), W112.es. Cinta, según tus tablas"}, {"nombre": "Tabique triple 48/35 a 600 · 3 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 6.3], ["mont48", 2], ["canal48", 0.7], ["pasta", 0.92], ["pm25", 13], ["pm35", 13], ["pm55", 29], ["cinta", 3], ["estanca48", 1.2], ["lana", 1], ["fij", 1.6]], "alt": [3.4, 4.05], "fuente": "Knauf W11.es (09/2026), W113.es. Cinta, según tus tablas"}, {"nombre": "Tabique triple 70/35 a 600 · 3 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 6.3], ["mont70", 2], ["canal70", 0.7], ["pasta", 0.92], ["pm25", 13], ["pm35", 13], ["pm55", 29], ["cinta", 3], ["estanca70", 1.2], ["lana", 1], ["fij", 1.6]], "alt": [4.3, 5.1], "fuente": "Knauf W11.es (09/2026), W113.es. Cinta, según tus tablas"}, {"nombre": "Tabique de doble estructura 2x48/35 a 600 · 2 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 4.2], ["mont48", 4], ["canal48", 1.4], ["pasta", 0.92], ["pm25", 13], ["pm35", 29], ["cinta", 3], ["estanca48", 2.4], ["lana", 2], ["fij", 3.2]], "mult": 2, "alt": [2.55, 3.05], "fuente": "Knauf W11.es (09/2026), W115.es. Cinta, según tus tablas"}, {"nombre": "Tabique técnico 2x70/35 arriostrado a 600 · 2 placas de 13 por cara + lana", "tipo": "tabiques", "lineas": [["placa13", 4.2], ["mont70", 4], ["canal70", 1.4], ["pasta", 0.92], ["pm25", 17], ["pm35", 29], ["cinta", 3], ["estanca70", 2.4], ["lana", 2], ["fij", 3.2]], "mult": 2, "alt": [4.95], "nota": "Incluye las cartelas. Para bloques de sanitario, Knauf pide el montante de 70 en cajón: ese refuerzo no está contado.", "fuente": "Knauf W11.es (09/2026), W116.es. Cinta, según tus tablas"}, {"nombre": "Tabique sencillo 48/35 en H a 600 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont48", 4.66], ["canal48", 0.95], ["pasta", 0.92], ["pm25", 30], ["mm", 18], ["cinta", 3], ["estanca48", 1.72], ["lana", 1.05], ["fij", 1.6]], "mult": 2, "alt": [3], "fuente": "Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas"}, {"nombre": "Tabique sencillo 48/35 en H a 400 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont48", 7], ["canal48", 0.95], ["pasta", 0.92], ["pm25", 42], ["mm", 26], ["cinta", 3], ["estanca48", 1.72], ["lana", 1.05], ["fij", 1.6]], "mult": 2, "alt": [3.35], "fuente": "Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas"}, {"nombre": "Tabique sencillo 70/35 en H a 600 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont70", 4.66], ["canal70", 0.95], ["pasta", 0.92], ["pm25", 30], ["mm", 18], ["cinta", 3], ["estanca70", 1.72], ["lana", 1.05], ["fij", 1.6]], "mult": 2, "alt": [3.8], "fuente": "Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas"}, {"nombre": "Tabique sencillo 70/35 en H a 400 · 1 placa de 15 por cara + lana", "tipo": "tabiques", "lineas": [["placa15", 2.1], ["mont70", 7], ["canal70", 0.95], ["pasta", 0.92], ["pm25", 42], ["mm", 26], ["cinta", 3], ["estanca70", 1.72], ["lana", 1.05], ["fij", 1.6]], "mult": 2, "alt": [4.2], "fuente": "Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas"}, {"nombre": "Trasdosado autoportante 48/35 a 600 · 1 placa de 15 + lana", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["mont48", 2], ["canal48", 0.7], ["pasta", 0.46], ["pm25", 14], ["cinta", 1.5], ["estanca48", 1.2], ["lana", 1], ["fij", 2.7]], "alt": [2.15, 2.55], "fuente": "Knauf W62.es (11/2026), W625.es"}, {"nombre": "Trasdosado autoportante 70/35 a 600 · 1 placa de 15 + lana", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["mont70", 2], ["canal70", 0.7], ["pasta", 0.46], ["pm25", 14], ["cinta", 1.5], ["estanca70", 1.2], ["lana", 1], ["fij", 2.7]], "alt": [2.7, 3.2], "fuente": "Knauf W62.es (11/2026), W625.es"}, {"nombre": "Trasdosado autoportante 48/35 a 600 · 2 placas de 13 + lana", "tipo": "trasdosados", "lineas": [["placa13", 2.1], ["mont48", 2], ["canal48", 0.7], ["pasta", 0.46], ["pm25", 6], ["pm35", 14], ["cinta", 1.5], ["estanca48", 1.2], ["lana", 1], ["fij", 2.7]], "alt": [2.55, 3.05], "fuente": "Knauf W62.es (11/2026), W626.es"}, {"nombre": "Trasdosado autoportante 70/35 a 600 · 2 placas de 13 + lana", "tipo": "trasdosados", "lineas": [["placa13", 2.1], ["mont70", 2], ["canal70", 0.7], ["pasta", 0.46], ["pm25", 6], ["pm35", 14], ["cinta", 1.5], ["estanca70", 1.2], ["lana", 1], ["fij", 2.7]], "alt": [3.2, 3.8], "fuente": "Knauf W62.es (11/2026), W626.es"}, {"nombre": "Trasdosado con maestra CD 60/27 y anclaje directo a 600 · 1 placa de 15", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["cd60", 2], ["perfu30", 0.7], ["anclaje", 0.7], ["ln11", 1.5], ["pasta", 0.46], ["pm25", 14], ["cinta", 1.5], ["estanca48", 0.8], ["fij", 1.6]], "nota": "Anclado al muro cada 1,50 m como máximo.", "fuente": "Knauf W62.es (11/2026), W623.es"}, {"nombre": "Trasdosado T-45 con pieza polivalente a 600 · 1 placa de 15 + lana", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["perfilt45", 1.55], ["clip", 1.73], ["poli", 1.03], ["pasta", 0.46], ["pm25", 15], ["mm", 5], ["cinta", 1.5], ["estanca48", 1.72], ["lana", 1.05]], "nota": "Pieza polivalente cada 1,20 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, trasdosado T-45 + PL"}, {"nombre": "Trasdosado T-45 con pieza polivalente a 400 · 1 placa de 15 + lana", "tipo": "trasdosados", "lineas": [["placa15", 1.05], ["perfilt45", 2.72], ["clip", 1.73], ["poli", 1.7], ["pasta", 0.46], ["pm25", 21], ["mm", 6], ["cinta", 1.5], ["estanca48", 1.72], ["lana", 1.05]], "nota": "Pieza polivalente cada 1,30 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, trasdosado T-45 + PL"}, {"nombre": "Trasdosado T-45 con pieza polivalente a 600 · 2 placas de 13 + lana", "tipo": "trasdosados", "lineas": [["placa13", 2.1], ["perfilt45", 1.55], ["clip", 1.73], ["poli", 0.91], ["pasta", 0.46], ["pm25", 8], ["pm35", 15], ["mm", 5], ["cinta", 1.5], ["estanca48", 1.72], ["lana", 1.05]], "nota": "Pieza polivalente cada 1,20 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, trasdosado T-45 + PL"}, {"nombre": "Trasdosado T-45 con pieza polivalente a 400 · 2 placas de 13 + lana", "tipo": "trasdosados", "lineas": [["placa13", 2.1], ["perfilt45", 2.72], ["clip", 1.73], ["poli", 1.51], ["pasta", 0.46], ["pm25", 11], ["pm35", 21], ["mm", 6], ["cinta", 1.5], ["estanca48", 1.72], ["lana", 1.05]], "nota": "Pieza polivalente cada 1,30 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, trasdosado T-45 + PL"}, {"nombre": "Techo suspendido T-45 a 600 · 1 placa de 15", "tipo": "techos", "lineas": [["placa15", 1.05], ["perfilt45", 1.75], ["clip", 0.7], ["horq", 1.75], ["empalme", 0.58], ["pasta", 0.46], ["pm25", 13], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 1.75]], "nota": "Cuelgues cada 1,00 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, techo T-45"}, {"nombre": "Techo suspendido T-45 a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["perfilt45", 2.1], ["clip", 0.7], ["horq", 1.91], ["empalme", 0.7], ["pasta", 0.46], ["pm25", 15], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 1.91]], "nota": "Cuelgues cada 1,10 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, techo T-45"}, {"nombre": "Techo suspendido T-45 a 600 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["perfilt45", 1.75], ["clip", 0.7], ["horq", 2.19], ["empalme", 0.58], ["pasta", 0.46], ["pm25", 7], ["pm35", 13], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 2.19]], "nota": "Cuelgues cada 0,80 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, techo T-45"}, {"nombre": "Techo suspendido T-45 a 500 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["perfilt45", 2.1], ["clip", 0.7], ["horq", 2.33], ["empalme", 0.7], ["pasta", 0.46], ["pm25", 8], ["pm35", 15], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 2.33]], "nota": "Cuelgues cada 0,90 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, techo T-45"}, {"nombre": "Techo suspendido T-45 a 400 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["perfilt45", 2.63], ["clip", 0.7], ["horq", 2.92], ["empalme", 0.88], ["pasta", 0.46], ["pm25", 9], ["pm35", 17], ["cinta", 1.5], ["estanca48", 0.7], ["varilla", 2.92]], "nota": "Cuelgues cada 0,90 m como máximo. Los tacos no están contados: el manual no los da.", "fuente": "Manual Técnico Pladur, techo T-45"}, {"nombre": "Techo de doble estructura CD 60/27 al mismo nivel a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["cd60", 2.7], ["perfu30", 0.4], ["estanca48", 0.4], ["conector", 0.2], ["cruz", 1.5], ["cuelgue", 0.9], ["varilla", 0.9], ["fij", 1.6], ["pasta", 0.46], ["pm25", 15], ["cinta", 1.5]], "nota": "Cuelgues cada 0,90 m y primarios cada 1,20 m.", "fuente": "Knauf D11.es (10/2026), D113.es"}, {"nombre": "Techo con perfil Sierra y CD 60/27 a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["cd60", 2.1], ["sierra", 1], ["perfu30", 0.32], ["canal48", 0.2], ["estanca48", 0.4], ["conector", 0.4], ["ln11", 1.2], ["varilla", 1.2], ["fij", 1.9], ["pasta", 0.46], ["pm25", 15], ["cinta", 1.5]], "nota": "Cuelgues cada 0,90 m.", "fuente": "Knauf D11.es (10/2026), D114.es"}, {"nombre": "Techo con perfil Sierra y CD 60/27 a 600 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["cd60", 1.8], ["sierra", 1.1], ["perfu30", 0.33], ["canal48", 0.2], ["estanca48", 0.4], ["conector", 0.4], ["ln11", 1.3], ["varilla", 1.7], ["fij", 2.4], ["pasta", 0.46], ["pm25", 7], ["pm35", 12], ["cinta", 1.5]], "nota": "Cuelgues cada 0,70 m.", "fuente": "Knauf D11.es (10/2026), D114.es"}, {"nombre": "Techo sin cuelgues, montante 48/35 a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["mont48", 1.9], ["canal4850", 0.8], ["remache", 1.8], ["fij", 1.5], ["pasta", 0.46], ["pm25", 13], ["cinta", 1.5]], "luz": 2.05, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}, {"nombre": "Techo sin cuelgues, montante 70/35 a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["mont70", 1.9], ["canal7050", 0.8], ["remache", 1.8], ["fij", 1.5], ["pasta", 0.46], ["pm25", 13], ["cinta", 1.5]], "luz": 2.6, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}, {"nombre": "Techo sin cuelgues, montante 90 a 500 · 1 placa de 13", "tipo": "techos", "lineas": [["placa13", 1.05], ["mont90", 1.9], ["canal9050", 0.8], ["remache", 1.8], ["fij", 1.5], ["pasta", 0.46], ["pm25", 13], ["cinta", 1.5]], "luz": 3, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}, {"nombre": "Techo sin cuelgues, montante doble 48/35 a 400 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["mont48", 4.8], ["canal4850", 0.8], ["mm", 4], ["remache", 4.2], ["fij", 1.5], ["pasta", 0.46], ["pm25", 10], ["pm35", 18], ["cinta", 1.5]], "mult": 2, "luz": 2.3, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}, {"nombre": "Techo sin cuelgues, montante doble 70/35 a 400 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["mont70", 4.8], ["canal7050", 0.8], ["mm", 4], ["remache", 4.2], ["fij", 1.5], ["pasta", 0.46], ["pm25", 10], ["pm35", 18], ["cinta", 1.5]], "mult": 2, "luz": 2.9, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}, {"nombre": "Techo sin cuelgues, montante doble 90 a 400 · 2 placas de 13", "tipo": "techos", "lineas": [["placa13", 2.1], ["mont90", 4.8], ["canal9050", 0.8], ["mm", 4], ["remache", 4.2], ["fij", 1.5], ["pasta", 0.46], ["pm25", 10], ["pm35", 18], ["cinta", 1.5]], "mult": 2, "luz": 3.35, "nota": "Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.", "fuente": "Knauf D13.es (11/2025), D131.es"}], "encintado": {"tabiques": [3, 0.92], "trasdosados": [1.5, 0.46], "techos": [1.5, 0.46], "camaras": [1.5, 0.46], "tabicas": [1.8, 0.5], "cajones": [2, 0.65, "ml"]}, "acabados": {"Q1": "Cinta y 1 capa de pasta en juntas y tornillos.", "Q2": "Cinta y 2 capas de pasta en juntas y tornillos, con desbarbado entre capas.", "Q3-UNE": "Cinta y 3 capas de pasta en juntas (la última de unos 30 cm, alisada en la zona de junta) y 2 en tornillos, con desbarbado.", "Q3-EURO": "Cinta y 3 capas de pasta en juntas y 2 en tornillos, con desbarbado, y alisado fino de toda la superficie.", "Q4": "Tratamiento de juntas y tornillos como en Q3 y alisado general de toda la superficie, con lijado para nivelar."}, "catalogo": [{"t": "Perfiles", "c": ["Perfil", "Tipo", "Largos (m)", "Para qué"], "f": [["M-48 (46,5x35)", "Montante", "2,4 · 2,5 · 2,6 · 2,8 · 3 · 3,5 · 4", "Tabique / Trasdosado"], ["M-70 (68,5x35)", "Montante", "2,6 · 3 · 3,5 · 4", "Tabique alto / Acústico"], ["M-90 (88,5x35)", "Montante", "3 · 3,5 · 4 · 4,2", "Tabique gran altura / Inst."], ["M-100 (98,5x40)", "Montante", "3 · 4", "Tabique industrial / Altura"], ["C-48 (48x30)", "Canal", "3", "Guía suelo / techo tabique"], ["C-70 (70x30)", "Canal", "3", "Guía suelo / techo tabique"], ["C-90 (90x30)", "Canal", "3", "Guía suelo / techo tabique"], ["C-100 (100x35)", "Canal", "3", "Guía suelo / techo industrial"], ["TC-47 / TC-46 (47x17)", "Perfil Techo", "3 · 4 · 5,3", "Techo continuo (primario/sec.)"], ["F-530 Placo (45x17)", "Perfil Techo", "3 · 4 · 5,3", "Techo continuo Placo"], ["CD 60/27", "Perfil Techo", "3 · 4", "Techo continuo Knauf / univ."], ["PH-45 Pladur", "Perfil Techo", "3 · 4", "Estructura primaria techo T-45"], ["Angular L 30x30", "Perimetral Techo", "3", "Perímetro techo continuo"], ["Canal U Perimetral TC-47", "Perimetral Techo", "3", "Perímetro techo (aloja TC)"], ["Canal Pladur Clip", "Perimetral Techo", "3", "Perímetro techo T-45 / Trasdos."], ["Perfil U 30", "Perimetral Techo", "3", "Perímetro techo / trasdosado"], ["Perfil UD 28/27", "Perimetral Techo", "3", "Perímetro techo CD 60/27"], ["Maestra Omega 80x15", "Trasdosado", "3", "Trasdosado semidirecto"], ["Maestra Pladur MT 82x16", "Trasdosado", "3", "Trasdosado semidirecto / techo"], ["Perfil Refuerzo 48 (1,5mm)", "Refuerzo", "3,6", "Refuerzo marcos / puertas"]]}, {"t": "Placas", "c": ["Placa", "Grosor (mm)", "Ancho (m)", "Largos (m)", "Para qué"], "f": [["Estándar (A) · BA13 / N 12,5", "12,5", "1,2", "2 · 2,5 · 2,6 · 2,7 · 2,8 · 3", "Techos / Reformas"], ["Estándar (A) · BA13 / N 12,5 (Ancho 0,90)", "12,5", "0,9", "2,5", "Reformas / Ascensor"], ["Estándar (A) · BA13 / N 12,5 (Ancho 0,60)", "12,5", "0,6", "2,5", "Reformas / Acceso difícil"], ["Estándar (A) · BA15 / N 15", "15", "1,2", "2,5 · 2,6 · 3", "Tabique robusto / Acústico"], ["Estándar (A) · BA10 / N 9,5", "9,5", "1,2", "2,5", "Doble capa / Curvas"], ["Hidrófuga (H1) · BA13 H1 / Impregnada", "12,5", "1,2", "2 · 2,5 · 2,6 · 3", "Baños / Cocinas / Zonas húmedas"], ["Hidrófuga (H1) · BA15 H1 / Impregnada", "15", "1,2", "2,6 · 3", "Zonas húmedas / Mayor carga"], ["Ignífuga (DF / F) · BA13 PPF", "12,5", "1,2", "2,5 · 2,6 · 3", "Protección pasiva fuego"], ["Ignífuga (DF / F) · BA15 PPF", "15", "1,2", "2,6 · 3", "Sectorización EI 60/90/120"], ["Alta Dureza / Acúst. · BA13 Dureza / Phonik", "12,5", "1,2", "2,6 · 3", "Aislamiento acústico / Impactos"], ["Alta Dureza / Acúst. · BA15 Dureza / Phonik", "15", "1,2", "2,6", "Máximo aislamiento / Tráfico alto"], ["Multiuso (DFH1IR) · Habito / Diamant / Omnia 12,5", "12,5", "1,2", "2,5 · 2,6", "Cargas pesadas + húmedo + acúst."]]}, {"t": "Pastas, tornillos y accesorios", "c": ["Producto", "Formato", "Trae", "Para qué"], "f": [["Pasta Agarre / Pegamento (polvo)", "Saco 20 kg", "20 kg por saco", "Trasdosado directo / Pegado"], ["Pasta Juntas Fraguado 1h / Rápida", "Saco 5 kg", "5 kg por saco", "Reparaciones / Juntas rápidas"], ["Pasta Juntas Fraguado 2h - 4h", "Saco 20 kg", "20 kg por saco", "Encintado y tapado (Q1-Q2)"], ["Pasta Juntas Secado (polvo)", "Saco 20 kg", "20 kg por saco", "Encintado y acabado (Q1-Q3)"], ["Pasta Juntas Lista al Uso (cubo)", "Cubo 20 kg", "20 kg por cubo", "Encintado / Bazooka / Q2-Q3"], ["Pasta Acabado Fino / Q4 (cubo)", "Cubo 20 kg", "20 kg por cubo", "Enlucido final nivel Q4"], ["Pasta Hidrófuga (zonas húmedas)", "Saco 5 kg", "5 kg por saco", "Juntas placa verde H1"], ["Cinta de Papel Microperforada", "Rollo 150 m (50mm)", "150 m por rollo", "Juntas planas y rincones"], ["Cinta de Papel (formato corto)", "Rollo 23 m (50mm)", "23 m por rollo", "Reparaciones / Pequeñas obras"], ["Cinta Fibra de Vidrio (malla)", "Rollo 90 m (48mm)", "90 m por rollo", "Reparaciones / Juntas"], ["Cinta Guardavivos Reforzada (flex)", "Rollo 30 m", "30 m por rollo", "Esquinas exteriores / ángulos"], ["Guardavivos Metálico / PVC", "Barra 2,50 m", "1 ud", "Protección esquinas exteriores"], ["Guardavivos Metálico / PVC", "Barra 3,00 m", "1 ud", "Protección esquinas exteriores"], ["Tornillo Placa-Metal TTPC 25", "3,5 x 25 mm (fosfatado)", "1000 ud por caja", "1ª capa placa 12,5 / 15 mm"], ["Tornillo Placa-Metal TTPC 35", "3,5 x 35 mm (fosfatado)", "1000 ud por caja", "2ª capa placa 12,5 mm"], ["Tornillo Placa-Metal TTPC 45", "3,5 x 45 mm (fosfatado)", "500 ud por caja", "2ª capa placa 15 / 18 mm"], ["Tornillo Placa-Metal TTPC 55", "3,5 x 55 mm (fosfatado)", "500 ud por caja", "3ª capa / Trasdosado grueso"], ["Tornillo Chapa-Chapa (TRPF / PM)", "3,5 x 9,5 mm punta broca", "1000 ud por caja", "Unión perfiles montante-canal"], ["Tornillo Chapa-Chapa (TRPF / PM)", "3,5 x 13 mm punta aguja", "1000 ud por caja", "Unión perfiles TC / Omegas"], ["Tornillo en Cinta (para pistola)", "3,5 x 25 mm (en banda)", "1000 ud por caja", "Atornillador automático"], ["Tornillo en Cinta (para pistola)", "3,5 x 35 mm (en banda)", "1000 ud por caja", "Atornillador automático 2ª capa"], ["Taco Clavo (impacto nylon)", "6 x 40 mm", "200 ud por caja", "Fijar canal / angular a obra"], ["Taco Clavo (impacto nylon)", "6 x 60 mm", "100 ud por caja", "Fijar canal sobre mortero"], ["Taco Metálico Techo (cuña/latón)", "M6 (varilla roscada)", "100 ud por caja", "Cuelgue techo continuo hormigón"], ["Banda Acústica PE / EPDM 48", "Rollo 30 m (48 mm)", "30 m por rollo", "Bajo canal C-48 / perimetral"], ["Banda Acústica PE / EPDM 70", "Rollo 30 m (70 mm)", "30 m por rollo", "Bajo canal C-70"], ["Banda Acústica PE / EPDM 90", "Rollo 30 m (90 mm)", "30 m por rollo", "Bajo canal C-90"], ["Horquilla / Cuelgue TC-47", "Estándar (varilla 6 mm)", "100 ud por caja", "Suspensión perfil TC-47"], ["Horquilla / Cuelgue Pivotante F-530", "Estándar Placo", "100 ud por caja", "Suspensión perfil F-530"], ["Cuelgue Combinado CD 60/27", "Chapa galv. (con resorte)", "100 ud por caja", "Suspensión rápida CD 60/27"], ["Cuelgue Combinado TC-47 / T-45", "Chapa galv. (con resorte)", "100 ud por caja", "Suspensión rápida techo cont."], ["Empalme / Unión Longitudinal TC-47", "Chapa galvanizada", "100 ud por caja", "Unir tramos de TC-47"], ["Conector / Empalme Longitudinal CD 60/27", "Chapa galvanizada", "100 ud por caja", "Unión lineal de perfiles CD 60/27"], ["Conector en Cruz CD 60/27", "Chapa galvanizada", "100 ud por caja", "Cruce primario-secundario CD 60/27"], ["Caballete / Cruce TC-47 (cruz)", "Chapa galvanizada", "100 ud por caja", "Unión primario-secundario"], ["Varilla Roscada M6", "Barra 1,00 m (galv.)", "1 ud", "Cuelgue de techo continuo"], ["Varilla Roscada M6", "Barra 2,00 m (galv.)", "1 ud", "Cuelgue techo gran altura"], ["Tuerca Hexagonal M6", "Acero zincado", "200 ud por caja", "Fijación varilla roscada"], ["Estribo / Anclaje Directo", "50 / 70 / 100 mm", "100 ud por caja", "Fijar trasdosado a muro"], ["Masilla Acústica / Acrílica", "Cartucho 310 ml", "1 ud", "Sellado perimetral tabique"]]}, {"t": "Lanas", "c": ["Lana", "Medida", "Trae", "Para qué"], "f": [["Lana de Vidrio 45 mm (rollo)", "0,60 x 15,00 m (9,0 m²)", "9 m² por rollo", "Tabique M-48 / Trasdosado"], ["Lana de Vidrio 50 mm (rollo)", "0,60 x 15,00 m (9,0 m²)", "9 m² por rollo", "Tabique M-48 / Techo"], ["Lana de Vidrio 70 mm (rollo)", "0,60 x 10,00 m (6,0 m²)", "6 m² por rollo", "Tabique M-70 / Acústico"], ["Lana de Vidrio 80 mm (rollo)", "1,20 x 7,50 m (9,0 m²)", "9 m² por rollo", "Falso techo / Bujardado"], ["Lana de Roca 40 mm (panel)", "1,35 x 0,60 m (9,72 m²/paq)", "9,72 m² por paquete", "Tabique M-48 (alta densidad)"], ["Lana de Roca 50 mm (panel)", "1,35 x 0,60 m (8,10 m²/paq)", "8,1 m² por paquete", "Tabique M-48/70 (acústico/fuego)"], ["Lana de Roca 70 mm (panel)", "1,35 x 0,60 m (4,86 m²/paq)", "4,86 m² por paquete", "Tabique M-70 / Trasdosado"], ["Lana de Roca 100 mm (panel)", "1,35 x 0,60 m (3,24 m²/paq)", "3,24 m² por paquete", "Aislamiento térmico / Industrial"]]}, {"t": "Equivalencias", "c": ["Material", "Pladur", "Knauf", "Placo"], "f": [["Montante tabique", "M 48/35, M 70/35, M 90/45 XL", "Montante C 48/35, 70/38, 90/40", "M48, M70, M90, M100 (-1 cm)"], ["Canal tabique", "Canal C 48/30, 70/30, 90/30", "Canal U 48/30, 70/30, 90/30", "Raíl R48, R70, R90, R100"], ["Perfil techo continuo", "Perfil T-45 / T-60 / PH-45", "Maestra F47 / CD 60/27", "Perfil F-530"], ["Perimetral techo", "Angular L 30x30 / Canal Clip", "Angular L 30x30 / UD 28/27", "Perfil L CR2 / U perimetral"], ["Trasdosado semidirecto", "Maestra Omega / MT 82x16", "Maestra Omega", "Perfil Omega"], ["Placa estándar (blanca)", "Pladur N", "Knauf Standard (A)", "Placo BA (Estándar)"], ["Placa hidrófuga: verde, antihumedad", "Pladur H1", "Knauf Impregnada (H1)", "Placo PPM (Hidrófuga)"], ["Placa ignífuga: rosa, contra el fuego", "Pladur F", "Knauf Cortafuego (DF)", "Placo PPF (Fuego)"], ["Placa multiuso", "Pladur Omnia", "Knauf Diamant", "Placo Habito"], ["Pasta de agarre", "Pasta de agarre", "Pasta de agarre", "Pasta de agarre"], ["Placa acústica", "Pladur FON", "Knauf Acustik", "Placo Phonique"], ["Placa de alta dureza", "Pladur I", "Knauf Alta Dureza", "Placo Impact"], ["Pasta de juntas de 30 minutos", "ST30", "Unik Versátil 30", "PR 30"], ["Pasta de juntas de 1 hora", "ST1", "Unik 1 hora", "PR 1"], ["Pasta de juntas de 2 horas", "ST2", "Unik 2 horas", "PR 2"], ["Pasta de juntas de 4 horas", "ST4", "Unik 4 horas", "PR 4"], ["Pasta de juntas de secado, 24 horas", "JN, saco de 18 kg", "Unik 24 horas, saco de 20 kg", "SN, saco de 25 kg"], ["Pasta de fraguado para varios usos", "—", "Fugenfüller Leicht, saco de 25 kg", "—"], ["Pasta sin cinta", "—", "Uniflott", "—"], ["Pasta de enlucido Q4, a toda la placa", "Gama Perfect", "Unik Fill & Finish, Spritzspachtel Universal", "—"]]}]};
+var window = globalThis.__pp = {};
+const uTxt = (u) => u === 'm2' ? 'm²' : u;
+const db = { ajustes: {}, materiales: [], sistemas: [] }; const PARTIDA_SISTEMAS = DATOS.sistemas;
+const tipoSistemaValido = () => true; const sistemaDeLinea = (l) => l.sistema;
+const TXT_HUECOS = {
+    une: 'menos de 5 m² no se descuentan, de 5 a 8 m² al 50 %, más de 8 m² al 100 %',
+    tramos: 'hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %'
+};
+const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }); // 5.050,00
+const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const descuentoHueco = (h, crit) => {
+    if (!TXT_HUECOS[crit] || h > 8) return h;
+    return (crit === 'une' ? h < 5 : h <= 4) ? 0 : h / 2;
+};
+
+const sumaHuecos = (lista, crit) => redondear(lista.reduce((a, h) => a + descuentoHueco(h, crit), 0));
+const largoDe = (l) => l.tipo === 'tabicas' ? Math.max(Number(l.m1) || 0, Number(l.m2) || 0) : (Number(l.m1) || Number(l.cantidad) || 0);
+function baseMedida(por, l) {
+    if (!por) {
+        if (l.porMl && l.m2) return l.m1 * l.m2; // tabica cobrada por ml: la cinta y la pasta van por sus m² reales
+        // El consumo va por m² reales de pared con sus dos caras, aunque se cobre por caras o con los huecos a medias
+        const pared = (Number(l.cantidad) || 0) / (l.caras === 'dos' ? 2 : 1);
+        const reales = (l.huecosLista || []).reduce((a, h) => a + h, 0);
+        return Math.max(0, pared + (l.huecosLista ? (Number(l.huecos) || 0) - reales : 0)) * (l.caras === 'una' ? 0.5 : 1);
+    }
+    const L = largoDe(l);
+    if (por === 'ml') return L;
+    // Cajón medido antes sin fondo ni alto: se reparte su desarrollo a partes iguales
+    const parte = (Number(l.m2) || 0) / (por === 'altoU' ? 3 : 2), H = Number(l.alto) || parte, A = Number(l.fondo) || parte;
+    return L * (por === 'altoU' ? 2 * H + A : por === 'altoFondo' ? H + A : H);
+}
+
+// Cómo se compra cada material (largos de placa y perfil, contenido de cajas, rollos y sacos), según catálogo.
+// Se reconoce por el nombre y la unidad del material; lo que no se reconoce sale en su unidad (m², ml, kg…).
+const LARGOS_PLACA = [2, 2.5, 2.6, 2.7, 2.8, 3], ANCHO_PLACA = 1.2;
+const TIPOS_DE_PIE = ['tabiques', 'trasdosados', 'camaras']; // placa y montante van de pie: cuenta la altura
+const LARGOS_MONTANTE = { 48: [2.4, 2.5, 2.6, 2.8, 3, 3.5, 4], 70: [2.6, 3, 3.5, 4], 90: [3, 3.5, 4, 4.2], 100: [3, 4] };
+// Lanas: [nombre, m² por envase, envase]. Si el nombre del material no dice tipo y grosor, se elige en la lista.
+const LANAS = [
+    ['Vidrio 45 mm', 9, 'rollo'], ['Vidrio 50 mm', 9, 'rollo'], ['Vidrio 70 mm', 6, 'rollo'], ['Vidrio 80 mm', 9, 'rollo'],
+    ['Roca 40 mm', 9.72, 'paquete'], ['Roca 50 mm', 8.1, 'paquete'], ['Roca 70 mm', 4.86, 'paquete'], ['Roca 100 mm', 3.24, 'paquete']
+];
+const lanaPorNombre = (n) => {
+    const tipo = /vidrio/i.test(n) ? 'Vidrio' : /roca/i.test(n) ? 'Roca' : '', mm = (n.match(/(\d+)\s?mm/i) || [])[1];
+    return LANAS.findIndex(x => x[0] === tipo + ' ' + mm + ' mm') + 1; // 0 = no se sabe
+};
+const alturaDe = (l) => TIPOS_DE_PIE.includes(l.tipo) ? (Number(l.m2) || 0) : 0;
+
+// Largos que hay en catálogo para cada placa: el que se propone sale de aquí (a mano se puede elegir cualquiera)
+function largosPropuestosPlaca(n) {
+    const de15 = /\b15\b/.test(n);
+    if (/omnia|habito|diamant|multiuso/i.test(n)) return [2.5, 2.6];
+    if (/dureza|phoni|fon\b|ac[uú]stic/i.test(n)) return de15 ? [2.6] : [2.6, 3];
+    if (/h1|hidr[oó]f|impregn|verde/i.test(n)) return de15 ? [2.6, 3] : [2, 2.5, 2.6, 3];
+    if (/fuego|ign[ií]f|ppf|rosa|\bdf\b/i.test(n)) return de15 ? [2.6, 3] : [2.5, 2.6, 3];
+    return de15 ? [2.5, 2.6, 3] : LARGOS_PLACA;
+}
+
+function formatoDe(n, u) {
+    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'barra', varios: 'barras' }, extra);
+    const envase = (cant, uno, varios) => ({ cant, uno, varios });
+    let m;
+    if (u === 'm2' && /^lana/i.test(n)) return { lana: true };
+    if (u === 'm2' && /placa/i.test(n)) return pieza(LARGOS_PLACA, { prop: largosPropuestosPlaca(n), ancho: ANCHO_PLACA, dePie: true, uno: 'placa', varios: 'placas', defecto: 2.5 });
+    if (u === 'ml') {
+        if (/^guardavivos/i.test(n)) return pieza([2.5, 3], { defecto: 3 });
+        if ((m = n.match(/^montante\D*(48|70|90|100)\b/i))) return pieza(LARGOS_MONTANTE[m[1]], { dePie: true, defecto: 3 });
+        if (/^canal\s*(r|c|u)?[\s-]*(48|70|90|100)\b/i.test(n)) return pieza([3]);
+        if (/\b(t-?45|tc[\s-]?4[67]|f-?530|f-?47|cd\s?60)\b/i.test(n)) return pieza(/cd\s?60/i.test(n) ? [3, 4] : [3, 4, 5.3]);
+        if (/\bph-?45\b/i.test(n)) return pieza([3, 4]);
+        if (/^(angular|perfil)\s+l\b/i.test(n) || /^perfil u\s?30\b/i.test(n) || /\bud\s?28\b/i.test(n) || /omega|82\s?x\s?16/i.test(n) || /^canal.*(clip|perimetral)/i.test(n)) return pieza([3]);
+        if (/^cinta de (juntas|papel)/i.test(n)) return envase(150, 'rollo', 'rollos');
+        if (/^banda (estanca|ac[uú]stica)/i.test(n)) return envase(30, 'rollo', 'rollos');
+    }
+    if (u === 'kg' && /^pasta/i.test(n)) {
+        if (/hidr[oó]f|r[aá]pid|\b1\s?h\b/i.test(n)) return envase(5, 'saco', 'sacos');
+        return /list[ao]|acabado|cubo|enlucido/i.test(n) ? envase(20, 'cubo', 'cubos') : envase(20, 'saco', 'sacos');
+    }
+    if (u === 'ud') {
+        if (/^tornillo/i.test(n)) return envase(/x\s?(45|55)\b/i.test(n) ? 500 : 1000, 'caja', 'cajas');
+        if (/^(fijaciones|taco clavo)/i.test(n)) return envase(200, 'caja', 'cajas');
+        if (/^(horquilla|cuelgue|caballete|conector|(pieza de )?empalme)/i.test(n)) return envase(100, 'caja', 'cajas');
+    }
+    return null;
+}
+window.formatoDe = formatoDe;
+
+// Piezas (con decimales) para cubrir unos metros: de pie, el recorte que sobra por arriba no se aprovecha
+function piezasPara(metros, altura, largo) {
+    if (!(altura > 0) || altura > largo) return metros / largo;
+    return metros / (altura * Math.floor(largo / altura + 1e-6));
+}
+
+// ---------- Datos del sistema para contar montantes y avisar ----------
+const habitualDe = (nombre) => PARTIDA_SISTEMAS.find(p => p.nombre.toLowerCase() === String(nombre || '').toLowerCase());
+const pasoDe = (n) => { const m = / a (400|500|600)\b/i.exec(n || ''); return m ? Number(m[1]) / 1000 : 0; };
+const dato = (s, k) => s && s[k] || (habitualDe(s && s.nombre) || {})[k];
+// Altura máxima de tabique [montante normal, montantes en H]: Knauf W11.es 01/2021, págs. 3 y 4. Trasdosado suelto: W62.es 11/2026
+const ALTURAS = {
+    1: { 48: { 600: [2.6, 3], 400: [2.8, 3.35] }, 70: { 600: [3.2, 3.8], 400: [3.55, 4.2] }, 90: { 600: [3.75, 4.45], 400: [4.15, 4.9] } },
+    2: { 48: { 600: [3.05, 3.65], 400: [3.4, 4] }, 70: { 600: [3.85, 4.6], 400: [4.25, 5.05] }, 90: { 600: [4.5, 5.35], 400: [4.95, 5.9] } }
+};
+const alturaMax = (s) => {
+    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a;
+    if (/^Trasdosado autoportante 48\/35 a 400 · 1 placa de 15/i.test(n)) return [2.35, 2.8];
+    const m = /^Tabique (?:sencillo|doble) (48|70|90)\b.* a (400|600)\b.*?(\d) placas? de/i.exec(n);
+    return m && ALTURAS[m[3]] ? ALTURAS[m[3]][m[1]][m[2]] : null;
+};
+// Montantes de un paño contados uno a uno: reparto, el del final y 2 por hueco. El consumo medio se queda corto en paredes pequeñas
+function montantesContados(l, s) {
+    const paso = pasoDe(s.nombre), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
+    const k = dato(s, 'mult') || 1, luz = dato(s, 'luz');
+    if (l.tipo === 'techos') return luz ? { n: k * (Math.ceil(Math.max(a, b) / paso - 1e-6) + 1), h: Math.min(a, b) } : null; // enteros de pared a pared
+    if (!TIPOS_DE_PIE.includes(l.tipo)) return null;
+    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + 2 * (l.huecosLista || []).length), h: b };
+}
+
+// ---------- Tipo de placa: en tabiques, cada cara la suya ----------
+const PLACAS = { h1: 'hidrófuga (verde, H1)', df: 'ignífuga (rosa, DF)', acu: 'acústica', dur: 'alta dureza', multi: 'multiuso (Habito, Diamant, Omnia)' };
+const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(m.n); return m.u === 'm2' && g ? g[1] : ''; };
+// El mismo material aunque se guardara con el nombre de antes: «hidrófuga (H1)», «cortafuego (DF)»
+const nombrePlaca = (n) => n.toLowerCase().replace(/cortafuegos?/, 'ignífuga').replace(/\s*\([^)]*\)/g, '').trim();
+const matsConPlacas = (l, s) => {
+    const a = l.placaA || '', b = l.tipo === 'tabiques' ? l.placaB || '' : a; if (!a && !b) return s.mats;
+    return s.mats.flatMap(m => {
+        const g = grosorPlaca(m); if (!g) return [m];
+        return (a === b ? [[a, 1]] : [[a, 0.5], [b, 0.5]]).map(([p, parte]) => {
+            if (!p) return Object.assign({}, m, { c: m.c * parte });
+            const n = `Placa ${PLACAS[p]} ${g} mm`, x = db.materiales.find(y => y.unidad === 'm2' && nombrePlaca(y.nombre) === nombrePlaca(n)), id = x ? x.id : 'placa-' + p + g;
+            return Object.assign({}, m, { id, n, c: m.c * parte, largo: (l.largos || {})[id + '|m2'] });
+        });
+    });
+};
+const textoPlacas = (l) => {
+    const a = l.placaA || '', b = l.placaB || ''; if (l.alcance === 'encintado') return '';
+    if (l.tipo !== 'tabiques' || a === b) return a ? 'placa ' + PLACAS[a] : '';
+    return [a, b].filter(Boolean).map(p => 'placa ' + PLACAS[p] + ' en una cara').join(' y ');
+};
+window.textoPlacas = textoPlacas;
+
+// Avisos de una línea: altura, luz sin cuelgues y alicatado. Solo se ven en pantalla, nunca en el PDF
+window.avisosLinea = (l) => {
+    const s = l.sistema, r = []; if (!s || l.alcance === 'encintado' || !(l.m1 > 0 && l.m2 > 0)) return r;
+    const de = (ok, val) => PARTIDA_SISTEMAS.filter(p => p.tipo === l.tipo && ok(p)).sort((x, y) => val(x) - val(y)).slice(0, 2).map(p => ({ n: p.nombre, hasta: val(p) }));
+    const una = / 1 placa de/i.test(s.nombre), lejos = pasoDe(s.nombre) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
+    const mx = l.tipo === 'tabiques' || l.tipo === 'trasdosados' ? alturaMax(s) : null;
+    if (mx && l.m2 > mx[0]) {
+        const op = de(p => { const y = alturaMax(p); return y && l.m2 <= y[0] && !(alic && / 1 placa de/.test(p.nombre) && pasoDe(p.nombre) > 0.4); }, p => alturaMax(p)[0]);
+        r.push({ t: `Mide ${fNum(l.m2)} m de alto y, según Knauf, ${l.tipo === 'trasdosados' ? 'sin anclar al muro' : 'este sistema'} llega a ${fNum(mx[0])} m.` + (l.tipo === 'trasdosados' ? ` Ánclalo cada ${fNum(mx[0])} m como máximo${op.length ? ' o cambia a:' : '.'}` : op.length ? ' Llegan:' : ' Ninguno de la lista llega: consulta al fabricante.'), op });
+    }
+    const luz = dato(s, 'luz'), ancho = Math.min(l.m1, l.m2);
+    if (l.tipo === 'techos' && luz && ancho > luz) {
+        const op = de(p => p.luz >= ancho, p => p.luz);
+        r.push({ t: `Sin cuelgues, este montante salva ${fNum(luz)} m según Knauf y aquí hay ${fNum(ancho)} m.` + (op.length ? ' Llegan:' : ' Ninguno llega: cuélgalo del forjado.'), op });
+    }
+    if (alic) {
+        const n4 = habitualDe(s.nombre.replace(/ a 600\b/i, ' a 400'));
+        if (una && lejos) r.push({ t: 'Va alicatado: con una placa por cara, Knauf pide montantes a 400.', op: n4 ? [{ n: n4.nombre }] : [] });
+        r.push({ t: 'Knauf limita el azulejo a 30 × 30 cm y menos de 30 kg/m². Si es mayor, consulta al fabricante.', op: [] });
+    }
+    return r;
+};
+const llevaPlaca = (l) => !!l.sistema && l.alcance !== 'encintado' && l.sistema.mats.some(grosorPlaca);
+window.htmlFichaLinea = (l) => {
+    const av = avisosLinea(l).map(a => `<div class="aviso-l"><span>⚠ ${esc(a.t)}</span>${a.op.map(o => `<button onclick="cambiarSistemaLinea(${l.id}, ${PARTIDA_SISTEMAS.findIndex(p => p.nombre === o.n)})">${esc(o.n)}${o.hasta ? `<small>hasta ${fNum(o.hasta)} m</small>` : ''}</button>`).join('')}</div>`).join('');
+    return (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${l.tipo === 'tabiques' ? 'Tipo de placa y alicatado' : 'Tipo de placa'}</button>` : '') + av;
+};
+// Cambia el sistema de una línea ya medida. El precio lo pone siempre el usuario: no se toca
+window.cambiarSistemaLinea = (id, i) => {
+    const l = obraEnCurso.lineas.find(x => x.id === id), p = PARTIDA_SISTEMAS[i]; if (!l || !p) return;
+    const s = db.sistemas.find(x => x.tipo === p.tipo && x.nombre.toLowerCase() === p.nombre.toLowerCase()) || anadirPartida(p), viejo = l.sistema.nombre;
+    if (String(l.tarea).toUpperCase() === viejo.toUpperCase()) { l.tarea = s.nombre.toUpperCase(); l.nombre = `${(CONFIG_MEDIDAS[l.tipo] || {}).i || ''} ${l.tarea}${l.zona ? ' - ' + l.zona : ''}`; }
+    l.sistema = fotoSistema(s); limpiarPlacas(l);
+    asegurarGuardado(); guardarBorrador(); renderMedidas();
+    alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);
+};
+// La multiuso solo está en 13 mm
+const limpiarPlacas = (l) => { if (l.sistema.mats.some(m => grosorPlaca(m) === '15')) ['placaA', 'placaB'].forEach(k => { if (l[k] === 'multi') delete l[k]; }); };
+let lineaPlacas = null;
+window.abrirPlacas = (id) => {
+    const l = obraEnCurso.lineas.find(x => x.id === id); if (!l) return; lineaPlacas = id;
+    const de15 = l.sistema.mats.some(m => grosorPlaca(m) === '15'), dos = l.tipo === 'tabiques';
+    const sel = (k, t) => `<label class="field"><span>${t}</span><select class="input" onchange="cambiarPlaca('${k}', this.value)"><option value="">Estándar</option>${Object.keys(PLACAS).filter(p => p !== 'multi' || !de15).map(p => `<option value="${p}" ${l[k] === p ? 'selected' : ''}>${PLACAS[p][0].toUpperCase() + PLACAS[p].slice(1)}</option>`).join('')}</select></label>`;
+    document.getElementById('hoja-placas-cont').innerHTML = sel('placaA', dos ? 'Placa, cara 1' : 'Placa') + (dos ? sel('placaB', 'Placa, cara 2') +
+        `<label class="field check-l"><input type="checkbox" ${l.alicatado ? 'checked' : ''} onchange="cambiarPlaca('alicatado', this.checked)"><span>Va alicatado</span></label>` : '');
+    document.getElementById('hoja-placas').classList.remove('hidden');
+};
+window.cambiarPlaca = (k, v) => {
+    const l = obraEnCurso.lineas.find(x => x.id === lineaPlacas); if (!l) return;
+    if (v) l[k] = v; else delete l[k];
+    guardarBorrador();
+};
+window.cerrarPlacas = () => { document.getElementById('hoja-placas').classList.add('hidden'); lineaPlacas = null; renderMedidas(); };
+
+const extraLista = () => Number(db.ajustes.extraLista) || 0;
+
+// Materiales que entran según lo que se hace en la línea
+const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
+// Cajón por ml: solo cuentan los consumos por metro. Si las cantoneras se miden aparte, el guardavivos no se cuenta dos veces.
+const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
+
+// Acabado Q4: además de las juntas, enlucido a toda la placa. 1,7 kg por m² y mm de grosor (Knauf, hoja K497a.de)
+const KG_ENLUCIDO = 1.7;
+const enlucidoQ4 = (l) => {
+    if (l.alcance !== 'encintado' || l.acabado !== 'Q4') return [];
+    const n = 'Pasta de enlucido Q4', x = db.materiales.find(y => y.unidad === 'kg' && y.nombre.toLowerCase() === n.toLowerCase());
+    return [{ id: x ? x.id : 'enlucidoq4', n, u: 'kg', c: KG_ENLUCIDO * (Number(l.q4) || 0.5) * (l.tipo === 'tabiques' ? 2 : 1) }];
+};
+
+// Pasta de juntas según el acabado: 0,38 · 0,46 · 0,50 kg por m² de cara (Pladur LU). Sin acabado, como Q2
+const PASTA_Q = { 'Q1': 0.38, 'Q2': 0.46, 'Q3-UNE': 0.5, 'Q3-EURO': 0.5, 'Q4': 0.5 };
+const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(m.n) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
+
+function calcListaObra(lineas, extra) {
+    const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');
+    (lineas || []).forEach(l => {
+        if (!tipoSistemaValido(l.tipo)) return; // horas y extras no llevan materiales
+        const s = sistemaDeLinea(l);
+        if (!s || !s.mats.length) { sin.push(l); return; }
+        matsDeLinea(l, s).forEach(m => {
+            if (!entraMaterial(l, m, hayCantoneras)) return;
+            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
+            const q = m.c * baseMedida(m.por, l);
+            const mt = /^montante/i.test(m.n) ? montantesContados(l, s) : null;
+            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : 0 });
+            if (mt && l.tipo === 'techos') x.enteros = true;
+            if (m.largo) x.largo = m.largo; // largo elegido a mano
+            mapa.set(k, x);
+        });
+    });
+    // Siempre hacia arriba: más vale que sobre que volver al almacén
+    const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
+    const mats = [...mapa.values()].map(x => {
+        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100) }, f = formatoDe(x.n, x.u);
+        if (!f) return r;
+        if (f.lana) {
+            r.lana = x.largo || lanaPorNombre(x.n);
+            const e = LANAS[r.lana - 1];
+            if (e) { r.f = { cant: e[1], uno: e[2], varios: e[2] + 's', lana: e[0] }; r.piezas = arriba(x.q / e[1]); }
+            return r;
+        }
+        r.f = f;
+        if (f.cant) { r.piezas = arriba(x.q / f.cant); return r; }
+        const alt = f.dePie ? Math.max(...x.usos.map(o => o.h)) : 0;
+        r.largo = f.largos.includes(x.largo) ? x.largo
+            : alt > 0 ? f.prop.find(L => L >= alt) || f.prop[f.prop.length - 1] : f.defecto || f.prop[0];
+        const porConsumo = (o, L) => piezasPara(o.q / f.ancho, f.dePie ? o.h : 0, L);
+        // Contados uno a uno o por consumo medio: vale el que pida más
+        const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), o.n && o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : 0), 0));
+        if (x.enteros && !f.largos.includes(x.largo)) r.largo = f.largos.filter(L => L >= alt).sort((a, b) => piezas(a) * a - piezas(b) * b || a - b)[0] || r.largo;
+        r.piezas = piezas(r.largo);
+        if (x.usos.some(o => o.n)) { r.contados = x.usos.reduce((a, o) => a + o.n, 0); r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0)); }
+        return r;
+    }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    return { mats, sin };
+}
+
+const numES = (n) => n.toLocaleString('es-ES');
+const medidaPieza = (f, L) => fNum(L) + (f.ancho === 1 ? ' m' : ' × 1,20 m');
+const formatoTxt = (m) => (m.f.lana ? m.f.lana.toLowerCase() + ', ' : '') + (m.f.cant ? numES(m.f.cant) + ' ' + uTxt(m.u) : medidaPieza(m.f, m.largo));
+const piezasTxt = (m) => numES(m.piezas) + ' ' + (m.piezas === 1 ? m.f.uno : m.f.varios);
+var $ = function(id){ return document.getElementById(id); };
+var escH = function(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); };
+var TIPOS = {
+  tabiques:{n:"Tabique",i:"wall",largo:"Largo",alto:"Alto",huecos:true},
+  trasdosados:{n:"Trasdosado",i:"lining",largo:"Largo",alto:"Alto",huecos:true},
+  techos:{n:"Techo",i:"ceiling",largo:"Largo",alto:"Ancho"},
+  cajones:{n:"Cajón",i:"box",largo:"Largo",alto:"Alto o bajada",fondo:true},
+  camaras:{n:"Cámara",i:"chamber",largo:"Largo",alto:"Alto",huecos:true},
+  tabicas:{n:"Tabica",i:"strip",largo:"Largo",alto:"Alto"},
+  cantoneras:{n:"Cantonera",i:"corner",largo:"Metros"}
+};
+var DIB = {
+  wall:'<rect x="4" y="4" width="16" height="16"/><path d="M9.3 4v16M14.7 4v16"/>', lining:'<path d="M5 4v16M10 4v16M15 4v16M20 4v16"/><path d="M3 8h18M3 16h18" stroke-dasharray="3 3"/>',
+  ceiling:'<path d="M3 6h18M6 6v5M12 6v5M18 6v5M4 15h16v4H4z"/>', box:'<path d="M3 4h18M7 4v13h13V4M7 11h13"/>', chamber:'<rect x="4" y="4" width="16" height="16"/><path d="M8 4v16M16 4v16M8 12h8"/>',
+  strip:'<path d="M3 9h18v6H3zM7 9v6M12 9v6M17 9v6"/>', corner:'<path d="M6 3v15h15M10 3v11h11"/>'
+};
+var ico = function(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DIB[k]+'</svg>'; };
+var E = { tipo:"tabiques", alcance:"", mo:false, m2:false, ali:false, res:null };
+var altMax = function(n){ return alturaMax({nombre:n}); }; // tabla de alturas: la de la app
+var sisDe = function(t){ return DATOS.sistemas.filter(function(s){ return s.tipo===t; }); };
+var elegido = {}; // sistema elegido en cada tipo
+var foto = function(s, lana){ return { nombre:s.nombre, forma:s.forma, mats:s.lineas.map(function(l){ var m=DATOS.materiales[l[0]], o={id:l[0],n:m[0],u:m[1],c:l[1],por:l[2]}; if(l[0]==="lana"&&lana) o.largo=lana; return o; }) }; };
+// Tipo de placa: cambia el nombre en la lista y los largos que hay en catálogo. En tabiques, cada cara la suya.
+var may = function(t){ return t[0].toUpperCase()+t.slice(1); };
+var gruesa = function(s){ return s.lineas.some(function(l){ return l[0]==="placa15"; }); };
+var ponPlacas = function(mats, a, b){ var o=[]; mats.forEach(function(m){ var g=/^Placa est\u00e1ndar (\d+) mm/.exec(m.n); if(!g){ o.push(m); return; }
+  var n=function(k){ return k?"Placa "+PLACAS[k]+" "+g[1]+" mm":m.n; };
+  (a===b?[[a,1]]:[[a,.5],[b,.5]]).forEach(function(x){ o.push(Object.assign({},m,{id:m.id+x[0],n:n(x[0]),c:m.c*x[1]})); }); }); return o; };
+
+// 1,20+3+0,50 · admite coma o punto
+var tramos = function(t){ return String(t||"").split("+").map(function(x){ return parseFloat(x.replace(/[^\d.,]/g,"").replace(",",".")); }).filter(function(n){ return n>0; }).map(redondear); };
+var val = function(id){ return tramos($(id).value)[0]||0; };
+
+var grupo = function(s){ var n=s.nombre;
+  if(s.tipo==="tabiques") return /2x/.test(n)?"Doble estructura":/ en H /.test(n)?"Montantes en H":/3 placas/.test(n)?"Tres placas por cara":/2 placas/.test(n)?"Dos placas por cara":"Una placa por cara";
+  if(s.tipo==="techos") return s.luz?"Sin cuelgues, de pared a pared":/doble estructura|Sierra/.test(n)?"Colgado, doble estructura":"Colgado o con maestra";
+  if(s.tipo==="trasdosados") return /autoportante/.test(n)?"Autoportante, con montante":"Anclado o pegado al muro";
+  return ""; };
+function pintarTipos(){
+  $("tipos").innerHTML = Object.keys(TIPOS).map(function(k){ return '<button type="button" class="tipo" data-tipo="'+k+'" aria-pressed="'+(k===E.tipo)+'">'+ico(TIPOS[k].i)+TIPOS[k].n+'</button>'; }).join("");
+}
+function pintarForm(){
+  var t=TIPOS[E.tipo], enc=E.alcance==="encintado", cant=E.tipo==="cantoneras";
+  document.querySelectorAll("[data-tipo]").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.tipo===E.tipo); });
+  document.querySelectorAll("[data-alcance]").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.alcance===E.alcance); });
+  $("mo").setAttribute("aria-pressed",E.mo);
+  $("calcTitle").textContent="Calculadora de "+t.n.toLowerCase();
+  var conM2=E.tipo==="tabiques"||E.tipo==="trasdosados"||E.tipo==="camaras"||E.tipo==="techos";
+  if(!conM2) E.m2=false; $("m2").hidden=!conM2; $("m2").setAttribute("aria-pressed",E.m2); $("m2").textContent=E.m2?"Poner el largo":"Ya tengo los m²";
+  $("caja-ali").hidden=E.tipo!=="tabiques"||enc; $("ali").setAttribute("aria-pressed",E.ali);
+  $("lab-largo").textContent=E.m2?(t.huecos?"m², con los huecos dentro":"m² de techo"):t.largo+" (m)"; $("lab-alto").textContent=(t.alto||"")+" (m)";
+  var soloLargo=cant||(E.tipo==="cajones"&&enc);
+  $("caja-alto").hidden=soloLargo; $("caja-fondo").hidden=!t.fondo||enc;
+  $("caja-huecos").hidden=!t.huecos; $("caja-alcance").hidden=cant;
+  $("caja-sistema").hidden=enc||cant; $("caja-acabado").hidden=!enc||cant; $("caja-q4").hidden=$("acabado").value!=="Q4";
+  if(!enc&&!cant){
+    var l=sisDe(E.tipo); if(!elegido[E.tipo]) elegido[E.tipo]=E.tipo==="tabiques"?"Tabique sencillo 48/35 a 600 · 1 placa de 15 por cara + lana":l[0].nombre;
+    var gr={}; l.forEach(function(s){ var g=grupo(s); (gr[g]=gr[g]||[]).push('<option'+(s.nombre===elegido[E.tipo]?" selected":"")+'>'+escH(s.nombre)+'</option>'); });
+    var ks=Object.keys(gr); $("sistema").innerHTML=ks.length<2?gr[ks[0]].join(""):ks.map(function(k){ return '<optgroup label="'+k+'">'+gr[k].join("")+'</optgroup>'; }).join("");
+    var s=l.find(function(x){ return x.nombre===elegido[E.tipo]; });
+    var dos=E.tipo==="tabiques"; ["placa-a","placa-b"].forEach(function(id){ var v=$(id).value; if(v==="multi"&&gruesa(s)) v=""; $(id).innerHTML=[""].concat(Object.keys(PLACAS)).filter(function(k){ return k!=="multi"||!gruesa(s); }).map(function(k){ return '<option value="'+k+'"'+(k===v?" selected":"")+'>'+(k?may(PLACAS[k]):"Estándar")+'</option>'; }).join(""); });
+    $("caja-placa-b").hidden=!dos; $("lab-placa").textContent=dos?"Placa, cara 1":"Placa";
+    $("caja-lana").hidden=!s.lineas.some(function(x){ return x[0]==="lana"; });
+  }
+}
+function calcular(){
+  var t=E.tipo, enc=E.alcance==="encintado", cant=t==="cantoneras", ts=tramos($("largo").value), L=redondear(ts.reduce(function(a,b){return a+b;},0)), H=val("alto"), F=val("fondo"), av="", M2=E.m2?L:0; if(M2) L=H?M2/H:M2;
+  var hs=[], lista=[]; [["puerta","Puerta"],["ventana","Ventana"]].forEach(function(h){ var q=Math.round(val(h[0]+"-q")), a=val(h[0]+"-a"), b=val(h[0]+"-h"); for(var i=0;i<q&&i<30&&a*b>0;i++){ hs.push({n:h[1],a:a,h:b}); lista.push(redondear(a*b)); } });
+  if(!TIPOS[t].huecos){ hs=[]; lista=[]; }
+  var crit=$("crit").value, l={ id:1, tipo:t, tarea:"", m1:L, alcance:E.alcance||undefined }, u="m²", como="";
+  if(cant){ l.m2=null; l.cantidad=L; u="ml"; como=fNum(L)+" ml"; l.sistema={nombre:"Cantonera",mats:[{id:"gv",n:DATOS.materiales.guardavivos[0],u:"ml",c:1}]}; delete l.alcance; }
+  else if(t==="cajones"){
+    if(enc){ l.m2=null; l.cantidad=L; l.porMl=true; u="ml"; como=fNum(L)+" ml de cajón"; }
+    else { var fo=sisDe(t).find(function(x){return x.nombre===elegido[t];}).forma, d=redondear(F+H*(fo==="U"?2:1)); l.fondo=F; l.alto=H; l.m2=d; l.cantidad=redondear(L*d); como=fNum(L)+" × ("+fNum(F)+" + "+(fo==="U"?"2 × ":"")+fNum(H)+") = "+fNum(l.cantidad)+" m²"; if(!F) av="Pon el fondo del cajón."; }
+  } else {
+    l.m2=H; var bruta=M2||redondear(L*H), quitar=crit==="no"?0:sumaHuecos(lista,crit);
+    if(lista.length&&lista.reduce(function(a,b){return a+b;},0)>=bruta&&bruta>0) av="Los huecos ocupan toda la pared: revisa las medidas.";
+    l.cantidad=redondear(bruta-quitar); if(quitar) l.huecos=quitar; if(lista.length) l.huecosLista=lista;
+    como=(M2?"":fNum(L)+" × "+fNum(H)+" = ")+fNum(bruta)+" m²"+(lista.length?(quitar?" − "+fNum(quitar)+" m² de huecos":" (los huecos no se descuentan)"):"");
+    if(t==="tabicas"&&enc&&Math.min(L,H)<=0.6){ l.porMl=true; l.cantidad=Math.max(L,H); u="ml"; como="Tabica de "+fNum(Math.min(L,H))+" m de alto: hasta 0,60 se cobra por ml → "+fNum(l.cantidad)+" ml"; }
+    if(t==="tabiques"&&enc){ l.cantidad=redondear(l.cantidad*2); l.caras="dos"; como="("+como+") × 2 caras"; }
+  }
+  if(!L) av=E.m2?"Pon los m².":"Pon el largo."; else if(!$("caja-alto").hidden&&!H) av="Pon "+(t==="techos"?"el ancho.":"el alto.");
+  $("aviso").textContent=av; $("aviso").hidden=!av;
+  $("suma").textContent=ts.length>1?ts.map(fNum).join(" + ")+" = "+(M2?fNum(M2)+" m²":fNum(L)+" m"):"";
+  if(!l.sistema) l.sistema=enc?{nombre:"Encintado",mats:[{id:"cinta",n:DATOS.materiales.cinta[0],u:"ml",c:DATOS.encintado[t][0],por:DATOS.encintado[t][2]},{id:"pasta",n:DATOS.materiales.pasta[0],u:"kg",c:DATOS.encintado[t][1],por:DATOS.encintado[t][2]}]}:foto(sisDe(t).find(function(x){return x.nombre===elegido[t];}),Number($("lana").value));
+  if(!enc&&!cant) l.sistema.mats=ponPlacas(l.sistema.mats,$("placa-a").value,t==="tabiques"?$("placa-b").value:$("placa-a").value);
+  if(enc){ l.acabado=$("acabado").value; if(l.acabado==="Q4") l.q4=$("q4").value; }
+  var r=av?{mats:[]}:calcListaObra([l],Math.min(100,val("extra")));
+  // Los montantes ya vienen contados uno a uno desde el cálculo de la app
+  var sx=enc||cant?{}:sisDe(t).find(function(x){return x.nombre===elegido[t];}), k2=sx.mult||1, paso=pasoDe(l.sistema.nombre), nota="";
+  r.mats.forEach(function(m){ if(!m.contados) return; m.cont=m.contados;
+    if(sx.luz) nota="Montantes enteros de "+fNum(Math.min(L,H))+" m, en el sentido corto: "+m.cont+".";
+    else if(m.piezas>m.medio){ var hu=2*k2*hs.length; nota="Montantes contados en esta pared: "+(m.cont-hu)+" de reparto"+(hu?" + "+hu+" de los huecos":"")+". Por consumo medio saldrían "+m.medio+"."; }
+    else delete m.cont; });
+  // Altura, luz y alicatado
+  var ojo=[], mx=(t==="tabiques"||t==="trasdosados")&&!enc&&!av?altMax(l.sistema.nombre):null, una=/ 1 placa /.test(l.sistema.nombre);
+  if(mx&&H>mx[0]){
+    var si=sisDe(t).filter(function(x){ var y=altMax(x.nombre); return y&&H<=y[0]&&!(E.ali&&/ 1 placa /.test(x.nombre)&&pasoDe(x.nombre)>.4); }).sort(function(a,b){ return altMax(a.nombre)[0]-altMax(b.nombre)[0]; }).slice(0,2);
+    ojo.push((t==="trasdosados"?"<b>Demasiado alto sin anclarlo al muro.</b> Según Knauf, suelto llega a ":"<b>Demasiado alto para este sistema.</b> Según Knauf llega a ")+fNum(mx[0])+" m"+(H<=mx[1]?"; con los montantes en H, a "+fNum(mx[1])+" m":mx[1]?", y ni con montantes en H pasa de "+fNum(mx[1])+" m":"")+"."+(si.length?(t==="trasdosados"?" Ánclalo al muro cada "+fNum(mx[0])+" m como máximo o cambia a:":" De tus tablas llegan:"):(t==="trasdosados"?" Ánclalo al muro a esa distancia como máximo.":" Ninguno de los tabiques de la tabla llega: consulta al fabricante."))+si.map(function(x){ return '<button type="button" class="cambia" data-cambia="'+escH(x.nombre)+'">'+escH(x.nombre)+" <span>hasta "+fNum(altMax(x.nombre)[0])+" m</span></button>"; }).join(""));
+  }
+  if(sx.luz&&!av&&Math.min(L,H)>sx.luz){ var lz=Math.min(L,H), sl=sisDe(t).filter(function(x){return x.luz>=lz;}).sort(function(a,b){return a.luz-b.luz;}).slice(0,2);
+    ojo.push("<b>Demasiado ancho para ir sin cuelgues.</b> Según Knauf, este montante salva "+fNum(sx.luz)+" m."+(sl.length?" Sin cuelgues llegan:":" Ninguno de la tabla llega: cuélgalo del forjado.")+sl.map(function(x){ return '<button type="button" class="cambia" data-cambia="'+escH(x.nombre)+'">'+escH(x.nombre)+" <span>hasta "+fNum(x.luz)+" m</span></button>"; }).join("")); }
+  if(t==="tabiques"&&!enc&&E.ali){
+    if(una&&paso>.4){ var o4=l.sistema.nombre.replace("a 600","a 400"), hay=sisDe(t).some(function(x){return x.nombre===o4;}); ojo.push("<b>Con alicatado, montantes a 400.</b> Knauf lo pide en tabiques de una placa por cara."+(hay?'<button type="button" class="cambia" data-cambia="'+escH(o4)+'">Cambiar a 400</button>':"")); }
+    ojo.push("Knauf limita el azulejo a 30 × 30 cm y menos de 30 kg/m². Si la pieza es mayor, consulta al fabricante.");
+  }
+  E.res={l:l,u:u,como:como,mats:r.mats,nota:nota,av:av,ojo:ojo,sx:sx};
+  pintarRes(L,H,hs,enc,cant,paso);
+}
+// De dónde sale cada cantidad: consumo × medida
+function sale(m){
+  if(m.cont) return m.cont+" montantes contados uno a uno";
+  var x=matsDeLinea(E.res.l,E.res.l.sistema).find(function(y){ return y.n===m.n&&y.u===m.u; }), ex=Math.min(100,val("extra")), mlc=E.tipo==="cantoneras"||E.res.u==="ml"; if(!x||!x.c||!m.neto) return "";
+  var base=m.neto/(1+ex/100)/x.c, u=x.por==="ml"||(mlc&&!x.por)?"ml":x.por?"m":"m²";
+  var car=E.tipo==="tabiques"&&!x.por&&/^(cinta de|pasta)/i.test(x.n)?2:1; if(car===2){ base*=2; u="m² de cara"; }
+  return (x.c/car).toLocaleString("es-ES")+" "+(x.u==="ml"?"m":uTxt(x.u))+" × "+fNum(redondear(base))+" "+u+(ex?" + "+ex+" %":"");
+}
+function pintarRes(L,H,hs,enc,cant,paso){
+  var R=E.res, l=R.l, precio=val("precio"), nom=TIPOS[E.tipo].n;
+  $("uni").textContent="€/"+R.u; $("res-cant").textContent=R.av?"—":fNum(l.cantidad)+" "+R.u; $("res-como").textContent=R.av?"":R.como;
+  $("res-total").textContent=!R.av&&precio?fNum(redondear(l.cantidad*precio))+" € sin IVA":"";
+  $("res-tit").textContent=E.mo?"Materiales que pone el cliente":"Materiales que hacen falta";
+  $("res-mats").innerHTML=R.mats.map(function(m){ var lana=m.lana!==undefined&&!m.lana; return '<tr><td>'+escH(m.n)+(m.f?'<small>de '+formatoTxt(m)+'</small>':lana?'<small>elige el tipo para saber los rollos</small>':'')+'<small class="sale">'+sale(m)+'</small></td><td><b>'+(m.f?piezasTxt(m):numES(m.q)+" "+uTxt(m.u))+'</b>'+(m.f?'<small>'+numES(m.q)+" "+uTxt(m.u)+'</small>':'')+'</td></tr>'; }).join("");
+  $("ojo").innerHTML=(R.ojo||[]).map(function(x){ return '<div class="ojo">'+x+"</div>"; }).join("");
+  var nt=[R.nota,R.sx.nota].filter(Boolean).join(" "); $("res-nota").textContent=nt; $("res-nota").hidden=!nt||!!R.av;
+  $("res-fuente").textContent=R.sx.fuente?"Consumos: "+R.sx.fuente+". Cinta y pasta, por m² de cara.":""; var pl=(R.sx.lineas||[]).find(function(x){return /^placa/.test(x[0]);}), pc=pl?pl[1]:0;
+  $("merma").textContent=!pc?"":Math.abs(pc/1.05-Math.round(pc/1.05))<1e-6?"La placa ya lleva un 5 % de más. Con muchos cortes, pon 5 y llegas al 10 %.":"La placa ya lleva los cortes contados.";
+  $("acab-txt").textContent=enc?(DATOS.acabados[$("acabado").value]||""):""; $("q4-txt").textContent=E.tipo==="cajones"?"En cajones por ml no se cuenta: faltan sus medidas.":"Va sumado a la pasta de juntas. 1,7 kg por m² y mm, según Knauf.";
+  $("mini").innerHTML=R.av?escH(R.av):"<b>"+$("res-cant").textContent+"</b> · "+R.mats.length+(R.mats.length===1?" material":" materiales");
+  $("budgetTitle").textContent=(enc?"Encintado de "+nom.toLowerCase()+" "+$("acabado").value.replace("-"," "):nom+(E.alcance==="montaje"?" · solo montaje":""))+(E.mo?" · solo mano de obra":"");
+  $("budgetMeta").textContent=R.av?"":R.como; $("budgetTotal").textContent=!R.av&&precio?fNum(redondear(l.cantidad*precio))+" €":"Pon tu precio";
+  dibujar(L,H,hs,enc,cant,paso);
+}
+function dibujar(L,H,hs,enc,cant,paso){
+  var s=$("drawing"), plano=E.tipo==="tabiques"||E.tipo==="trasdosados"||E.tipo==="techos"||E.tipo==="camaras", techo=E.tipo==="techos";
+  $("caja-dibujo").hidden=!plano||!(L>0&&H>0); if($("caja-dibujo").hidden) return;
+  $("drawingMeta").textContent=fNum(L)+" × "+fNum(H)+" m"+(paso&&!enc?" · a "+paso*1000+" mm":"");
+  var k=Math.min(610/L,320/H), w=L*k, h=H*k, x0=90+(610-w)/2, y0=30, x1=x0+w, y1=y0+h, o="", n=1, p, lin=function(d,g,c){ return '<path d="'+d+'" stroke="'+(c||"#0b3a6e")+'" stroke-width="'+g+'" fill="none"/>'; };
+  o+='<defs><pattern id="ra" width="10" height="10" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#fff3c4"/><path d="M0 0v10" stroke="#e5b84b" stroke-width="4"/></pattern></defs>';
+  if(w/(1.2*k)<80) for(p=x0;p<x1-1;p+=1.2*k){ var pw=Math.min(1.2*k,x1-p), r=pw<1.2*k*.98; o+='<rect x="'+p+'" y="'+y0+'" width="'+pw+'" height="'+h+'" fill="'+(r?"url(#ra)":"#eef4fa")+'" stroke="#9db8cf" stroke-width="2"/>'; if(!r&&pw>26) o+='<text x="'+(p+pw/4)+'" y="'+(y0+24)+'" text-anchor="middle" font-size="18" font-weight="800" fill="#0b3a6e">'+n+'</text>'; n++; }
+  if(paso&&!enc&&L/paso<200&&H/paso<200){
+    if(techo&&!(E.res.sx.luz&&L>H)) for(p=0;p<H+paso-1e-6;p+=paso) o+=lin("M"+x0+" "+(y0+Math.min(p,H)*k)+"H"+x1,4);
+    else for(p=0;p<L+paso-1e-6;p+=paso) o+=lin("M"+(x0+Math.min(p,L)*k)+" "+y0+"V"+y1,4);
+  }
+  o+='<rect x="'+x0+'" y="'+y0+'" width="'+w+'" height="'+h+'" fill="none" stroke="#0b3a6e" stroke-width="'+(enc?3:7)+'"/>';
+  var libre=w-hs.reduce(function(a,q){return a+q.a*k;},0), hueco=libre/(hs.length+1), x=x0;
+  if(libre>0) hs.forEach(function(q){ x+=hueco; var qw=q.a*k, qh=Math.min(q.h*k,h), y=q.n==="Puerta"?y1-qh:y0+(h-qh)/2; if(!enc&&paso) o+=lin("M"+(x-3)+" "+y0+"V"+y1+"M"+(x+qw+3)+" "+y0+"V"+y1,4); o+='<rect x="'+x+'" y="'+y+'" width="'+qw+'" height="'+(qh+(q.n==="Puerta"?4:0))+'" fill="#fff" stroke="#a83a32" stroke-width="3" stroke-dasharray="8 6"/>'; if(qw>58) o+='<text x="'+(x+qw/2)+'" y="'+(y+qh/2)+'" text-anchor="middle" font-size="15" font-weight="800" fill="#a83a32">'+q.n.toUpperCase()+'</text>'; x+=qw; });
+  o+='<text x="'+(x0+w/2)+'" y="'+(y1+30)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#354655">'+fNum(L)+' m</text><text x="'+(x0-16)+'" y="'+(y0+h/2)+'" text-anchor="middle" font-size="20" font-weight="800" fill="#354655" transform="rotate(-90 '+(x0-16)+' '+(y0+h/2)+')">'+fNum(H)+' m</text>';
+  s.setAttribute("viewBox","0 0 760 "+Math.round(h+76)); s.innerHTML=o;
+}
+function textoLista(){
+  var R=E.res, enc=E.alcance==="encintado";
+  return ["*"+(E.mo?"Materiales a cargo del cliente":"Lista de materiales")+"*",(enc?"Encintado de "+TIPOS[E.tipo].n.toLowerCase():E.tipo==="cantoneras"?"Cantoneras":R.l.sistema.nombre),"Medición: "+R.como,""]
+    .concat(R.mats.map(function(m){ return "- "+m.n+": "+(m.f?piezasTxt(m)+" de "+formatoTxt(m):numES(m.q)+" "+uTxt(m.u)); })).concat("","Cálculo orientativo: revisa la hoja técnica del sistema antes de comprar.").join("\n");
+}
+globalThis.__pp.estado=E; globalThis.__pp.textoLista=textoLista;
+
+// ---------- Tablas ----------
+var POR={ml:"por ml",altoL:"por ml y m de alto",altoFondo:"por ml y m de (alto + fondo)",altoU:"por ml y m de (2 altos + fondo)"};
+var tSis="tabiques", tCat=0, todoCat=false, TOPE=6;
+function pintarSistemas(){
+  $("sis-tabs").innerHTML=["tabiques","trasdosados","techos","cajones","camaras","tabicas"].map(function(t){ return '<button type="button" class="tab" data-sis="'+t+'" aria-pressed="'+(t===tSis)+'">'+TIPOS[t].n+' <span>'+sisDe(t).length+'</span></button>'; }).join("");
+  $("sis-lista").innerHTML=sisDe(tSis).map(function(s){ return '<details class="sis"><summary>'+escH(s.nombre)+'</summary><table class="tabla"><thead><tr><th>Material</th><th>Consumo</th></tr></thead><tbody>'+s.lineas.map(function(l){ var m=DATOS.materiales[l[0]]; return '<tr><td>'+escH(m[0])+'</td><td><b>'+l[1].toLocaleString("es-ES")+' '+uTxt(m[1])+'</b><small>'+(l[2]?POR[l[2]]:"por m²")+'</small></td></tr>'; }).join("")+'</tbody></table>'+(s.fuente?'<p class="small">'+escH(s.fuente)+'.'+(s.nota?' '+escH(s.nota):'')+'</p>':'')+'<button type="button" class="btn btn-navy usar" data-usar="'+escH(s.nombre)+'">Calcular con este sistema</button></details>'; }).join("");
+}
+function pintarCatalogo(){
+  $("cat-tabs").innerHTML=DATOS.catalogo.map(function(c,i){ return '<button type="button" class="tab" data-cat="'+i+'" aria-pressed="'+(i===tCat)+'">'+c.t+'</button>'; }).join("");
+  var c=DATOS.catalogo[tCat], q=$("cat-q").value.trim().toLowerCase(), f=c.f.filter(function(r){ return !q||r.join(" ").toLowerCase().indexOf(q)>=0; });
+  var ver=q||todoCat||f.length<=TOPE+2?f:f.slice(0,TOPE);
+  $("cat-tabla").innerHTML=f.length?'<table class="tabla ancha"><thead><tr>'+c.c.map(function(x){return '<th>'+x+'</th>';}).join("")+'</tr></thead><tbody>'+ver.map(function(r){ return '<tr>'+r.map(function(x,i){ return '<td data-c="'+c.c[i]+'">'+(i?escH(x):"<b>"+escH(x)+"</b>")+'</td>'; }).join("")+'</tr>'; }).join("")+'</tbody></table>'+(ver.length<f.length?'<button type="button" class="btn btn-ghost" id="cat-todo" style="margin-top:1rem">Ver los '+f.length+'</button>':''):'<p class="small">No hay nada con ese nombre.</p>';
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b) return; var d=b.dataset;
+  if(d.tipo){ E.tipo=d.tipo; if(d.tipo==="cantoneras") E.alcance=""; pintarForm(); calcular(); }
+  else if(d.alcance!==undefined){ E.alcance=d.alcance; pintarForm(); calcular(); }
+  else if(b.id==="m2"){ E.m2=!E.m2; $("largo").value=""; pintarForm(); calcular(); $("largo").focus(); }
+  else if(b.id==="ali"){ E.ali=!E.ali; pintarForm(); calcular(); }
+  else if(b.id==="ver-sale"){ var on=$("res-tabla").classList.toggle("con-sale"); b.setAttribute("aria-expanded",on); b.textContent=on?"Ocultar la cuenta":"Ver cómo sale cada cantidad"; }
+  else if(d.cambia){ elegido[E.tipo]=d.cambia; pintarForm(); calcular(); }
+  else if(b.id==="mo"){ E.mo=!E.mo; pintarForm(); calcular(); }
+  else if(b.id==="mas"){ var i=$("largo"); if(i.value.trim()&&!/\+\s*$/.test(i.value)) i.value=i.value.trim()+" + "; i.focus(); i.setSelectionRange(i.value.length,i.value.length); }
+  else if(d.sis){ tSis=d.sis; pintarSistemas(); }
+  else if(d.cat){ tCat=Number(d.cat); todoCat=false; pintarCatalogo(); }
+  else if(b.id==="cat-todo"){ todoCat=true; pintarCatalogo(); }
+  else if(d.usar){ E.tipo=tSis; E.alcance=""; elegido[tSis]=d.usar; pintarForm(); calcular(); $("calculadora").scrollIntoView({behavior:"smooth"}); }
+  else if(b.id==="copiar"){ if(E.res.av) return; var ok=function(t){ b.textContent=t; setTimeout(function(){ b.textContent="Copiar la lista"; },2200); }; (navigator.clipboard?navigator.clipboard.writeText(textoLista()):Promise.reject()).then(function(){ ok("✓ Copiada"); },function(){ ok("No se pudo copiar"); }); }
+  else if(d.state){ document.querySelectorAll("[data-state]").forEach(function(x){ x.setAttribute("aria-pressed",x===b); }); $("statePill").textContent=b.textContent; $("nextStep").textContent={borrador:"Siguiente paso: envíaselo al cliente.",enviado:"Siguiente paso: espera respuesta o recuérdaselo.",aceptado:"Siguiente paso: pide el material y prepara el parte.",rechazado:"Siguiente paso: duplícalo si el cliente vuelve."}[d.state]; }
+});
+$("form").addEventListener("input",function(e){ if(e.target.id==="sistema"){ elegido[E.tipo]=e.target.value; pintarForm(); } if(e.target.id==="acabado") pintarForm(); calcular(); });
+$("form").addEventListener("submit",function(e){ e.preventDefault(); });
+$("wa").addEventListener("click",function(e){ if(E.res.av){ e.preventDefault(); return; } this.href="https://wa.me/?text="+encodeURIComponent(textoLista()); });
+$("cat-q").addEventListener("input",pintarCatalogo);
+$("lana").innerHTML='<option value="0">Elige tipo y grosor</option>'+LANAS.map(function(x,i){ return '<option value="'+(i+1)+'">Lana de '+x[0].toLowerCase()+' ('+x[1].toLocaleString("es-ES")+' m² por '+x[2]+')</option>'; }).join("");
+$("tab-acab").innerHTML=Object.keys(DATOS.acabados).map(function(k){ return '<tr><td><b>'+k.replace("-"," ")+'</b></td><td>'+DATOS.acabados[k]+'</td></tr>'; }).join("");
+pintarTipos(); pintarForm(); calcular(); pintarSistemas(); pintarCatalogo();
+if("IntersectionObserver" in globalThis) new IntersectionObserver(function(e){ $("mini").classList.toggle("ver",e[0].isIntersecting); },{rootMargin:"-30% 0px -30% 0px"}).observe($("form"));
+})();
+</script>
+</body>
+</html>
