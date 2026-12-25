@@ -408,7 +408,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <div class="cobro"><span>Para cobrar</span><strong id="res-cant"></strong><small id="res-como"></small><b id="res-total"></b></div>
           <div id="ojo" role="status"></div>
           <div class="drawing-card" id="caja-dibujo"><div class="drawing-head"><strong>Así queda</strong><span class="pill soft" id="drawingMeta"></span></div><svg id="drawing" viewBox="0 0 760 400" role="img" aria-label="Dibujo del paño con placas, perfiles y huecos"></svg></div>
-          <div><h3 id="res-tit" style="color:var(--navy);margin-bottom:.4rem"></h3><table class="tabla" id="res-tabla"><tbody id="res-mats"></tbody></table><button type="button" class="enlace" id="ver-sale" aria-expanded="false" aria-controls="res-tabla">Ver cómo sale cada cantidad</button><p class="context-note" id="res-nota" hidden></p><p class="small" id="res-fuente"></p></div>
+          <div><h3 id="res-tit" style="color:var(--navy);margin-bottom:.4rem"></h3><table class="tabla" id="res-tabla"><tbody id="res-mats"></tbody></table><button type="button" class="enlace" id="ver-sale" aria-expanded="false" aria-controls="res-tabla">Ver cómo sale cada cantidad</button><p class="small" id="res-peso"></p><p class="context-note" id="res-nota" hidden></p><p class="small" id="res-fuente"></p></div>
           <div class="result-actions"><button class="btn btn-navy" id="copiar" type="button">Copiar la lista</button><a class="btn btn-primary" id="wa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>
           <p class="small">Consumos medios de obra. En tabiques avisa si te pasas de la altura de Knauf W11.es (01/2021). Fuego, acústica y cargas: mira la hoja técnica.</p>
         </div>
@@ -805,6 +805,25 @@ const enlucidoQ4 = (l) => {
 const PASTA_Q = { 'Q1': 0.38, 'Q2': 0.46, 'Q3-UNE': 0.5, 'Q3-EURO': 0.5, 'Q4': 0.5 };
 const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(m.n) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
 
+// Peso aproximado de lo que se compra, con las fichas de Pladur: kg por m² de placa [13 mm, 15 mm] y kg por metro de perfil
+const KG_PLACA = [[/omnia|habito|diamant|multiuso/i, [12.6, 15.1]], [/dureza/i, [11.5, 13.5]], [/ac[uú]stic|fon\b/i, [12.4, 0]], [/fuego|ign[ií]f|\bdf\b/i, [10.3, 12.5]], [/est[aá]ndar|h1|hidr[oó]f/i, [8.7, 10.8]]];
+const KG_PERFIL = [[/^montante\D*48/i, .57], [/^montante\D*70/i, .68], [/^montante\D*90/i, .86], [/^montante\D*100/i, .9], [/^canal\D*48\/30/i, .45], [/^canal\D*70\/30/i, .55], [/^canal\D*90$/i, .75], [/^canal.*clip/i, .3], [/82\s?x\s?16/i, .51], [/\bt-?45/i, .44], [/ph-?45/i, .57]];
+const PIEZA_MENUDA = /^(cinta|banda|tornillo|fijaciones|horquilla|pieza|cuelgue|caballete|conector|empalme|cruceta|remache|anclaje|guardavivos|varilla)/i;
+function pesoLista(mats) {
+    let kg = 0; const sin = [];
+    mats.forEach(m => {
+        if (PIEZA_MENUDA.test(m.n)) return;
+        let k = 0;
+        if (m.u === 'm2' && /^placa/i.test(m.n)) { const g = /\b(12,5|13|15)\b/.exec(m.n), x = KG_PLACA.find(y => y[0].test(m.n)); k = g && x ? x[1][g[1] === '15' ? 1 : 0] : 0; }
+        else if (m.u === 'ml') { const x = KG_PERFIL.find(y => y[0].test(m.n)); k = x ? x[1] : 0; }
+        else if (m.u === 'kg') k = 1;
+        if (!k) { sin.push(m.n); return; }
+        kg += k * (!m.f ? m.q : m.f.cant ? m.piezas * m.f.cant : m.piezas * m.largo * m.f.ancho);
+    });
+    return { kg: Math.ceil(kg / 5) * 5, sin };
+}
+const txtPeso = (mats) => { const p = pesoLista(mats); return p.kg ? `Peso aproximado: ${numES(p.kg)} kg. No cuenta ${['tornillos ni piezas pequeñas'].concat(p.sin.map(n => n.toLowerCase())).join(', ni ')}.` : ''; };
+
 function calcListaObra(lineas, extra) {
     const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');
     (lineas || []).forEach(l => {
@@ -978,7 +997,7 @@ function pintarRes(L,H,hs,enc,cant,paso){
   $("res-tit").textContent=E.mo?"Materiales que pone el cliente":"Materiales que hacen falta";
   $("res-mats").innerHTML=R.mats.map(function(m){ var lana=m.lana!==undefined&&!m.lana; return '<tr><td>'+escH(m.n)+(m.f?'<small>de '+formatoTxt(m)+'</small>':lana?'<small>elige el tipo para saber los rollos</small>':'')+'<small class="sale">'+sale(m)+'</small></td><td><b>'+(m.f?piezasTxt(m):numES(m.q)+" "+uTxt(m.u))+'</b>'+(m.f?'<small>'+numES(m.q)+" "+uTxt(m.u)+'</small>':'')+'</td></tr>'; }).join("");
   $("ojo").innerHTML=(R.ojo||[]).map(function(x){ return '<div class="ojo">'+x+"</div>"; }).join("");
-  var nt=[R.nota,R.sx.nota].filter(Boolean).join(" "); $("res-nota").textContent=nt; $("res-nota").hidden=!nt||!!R.av;
+  var nt=[R.nota,R.sx.nota].filter(Boolean).join(" "); $("res-peso").textContent=R.av?"":txtPeso(R.mats); $("res-nota").textContent=nt; $("res-nota").hidden=!nt||!!R.av;
   $("res-fuente").textContent=R.sx.fuente?"Consumos: "+R.sx.fuente+". Cinta y pasta, por m² de cara.":""; var pl=(R.sx.lineas||[]).find(function(x){return /^placa/.test(x[0]);}), pc=pl?pl[1]:0;
   $("merma").textContent=!pc?"":Math.abs(pc/1.05-Math.round(pc/1.05))<1e-6?"La placa ya lleva un 5 % de más. Con muchos cortes, pon 5 y llegas al 10 %.":"La placa ya lleva los cortes contados.";
   $("acab-txt").textContent=enc?(DATOS.acabados[$("acabado").value]||""):""; $("q4-txt").textContent=E.tipo==="cajones"?"En cajones por ml no se cuenta: faltan sus medidas.":"Va sumado a la pasta de juntas. 1,7 kg por m² y mm, según Knauf.";
@@ -1009,7 +1028,7 @@ function incluye(){ return [textoIncluye({tipo:E.tipo,alcance:E.alcance,soloMO:E
 function textoLista(){
   var R=E.res, enc=E.alcance==="encintado";
   return ["*"+(E.mo?"Materiales a cargo del cliente":"Lista de materiales")+"*",(enc?"Encintado de "+TIPOS[E.tipo].n.toLowerCase():E.tipo==="cantoneras"?"Cantoneras":R.l.sistema.nombre),"Medición: "+R.como,""]
-    .concat(R.mats.map(function(m){ return "- "+m.n+": "+(m.f?piezasTxt(m)+" de "+formatoTxt(m):numES(m.q)+" "+uTxt(m.u)); })).concat("","Cálculo orientativo: revisa la hoja técnica del sistema antes de comprar.").join("\n");
+    .concat(R.mats.map(function(m){ return "- "+m.n+": "+(m.f?piezasTxt(m)+" de "+formatoTxt(m):numES(m.q)+" "+uTxt(m.u)); })).concat(pesoLista(R.mats).kg?["","Peso aproximado: "+numES(pesoLista(R.mats).kg)+" kg"]:[]).concat("","Cálculo orientativo: revisa la hoja técnica del sistema antes de comprar.").join("\n");
 }
 globalThis.__pp.estado=E; globalThis.__pp.textoLista=textoLista;
 

@@ -749,6 +749,25 @@ const enlucidoQ4 = (l) => {
 const PASTA_Q = { 'Q1': 0.38, 'Q2': 0.46, 'Q3-UNE': 0.5, 'Q3-EURO': 0.5, 'Q4': 0.5 };
 const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(m.n) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
 
+// Peso aproximado de lo que se compra, con las fichas de Pladur: kg por m² de placa [13 mm, 15 mm] y kg por metro de perfil
+const KG_PLACA = [[/omnia|habito|diamant|multiuso/i, [12.6, 15.1]], [/dureza/i, [11.5, 13.5]], [/ac[uú]stic|fon\b/i, [12.4, 0]], [/fuego|ign[ií]f|\bdf\b/i, [10.3, 12.5]], [/est[aá]ndar|h1|hidr[oó]f/i, [8.7, 10.8]]];
+const KG_PERFIL = [[/^montante\D*48/i, .57], [/^montante\D*70/i, .68], [/^montante\D*90/i, .86], [/^montante\D*100/i, .9], [/^canal\D*48\/30/i, .45], [/^canal\D*70\/30/i, .55], [/^canal\D*90$/i, .75], [/^canal.*clip/i, .3], [/82\s?x\s?16/i, .51], [/\bt-?45/i, .44], [/ph-?45/i, .57]];
+const PIEZA_MENUDA = /^(cinta|banda|tornillo|fijaciones|horquilla|pieza|cuelgue|caballete|conector|empalme|cruceta|remache|anclaje|guardavivos|varilla)/i;
+function pesoLista(mats) {
+    let kg = 0; const sin = [];
+    mats.forEach(m => {
+        if (PIEZA_MENUDA.test(m.n)) return;
+        let k = 0;
+        if (m.u === 'm2' && /^placa/i.test(m.n)) { const g = /\b(12,5|13|15)\b/.exec(m.n), x = KG_PLACA.find(y => y[0].test(m.n)); k = g && x ? x[1][g[1] === '15' ? 1 : 0] : 0; }
+        else if (m.u === 'ml') { const x = KG_PERFIL.find(y => y[0].test(m.n)); k = x ? x[1] : 0; }
+        else if (m.u === 'kg') k = 1;
+        if (!k) { sin.push(m.n); return; }
+        kg += k * (!m.f ? m.q : m.f.cant ? m.piezas * m.f.cant : m.piezas * m.largo * m.f.ancho);
+    });
+    return { kg: Math.ceil(kg / 5) * 5, sin };
+}
+const txtPeso = (mats) => { const p = pesoLista(mats); return p.kg ? `Peso aproximado: ${numES(p.kg)} kg. No cuenta ${['tornillos ni piezas pequeñas'].concat(p.sin.map(n => n.toLowerCase())).join(', ni ')}.` : ''; };
+
 function calcListaObra(lineas, extra) {
     const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');
     (lineas || []).forEach(l => {
@@ -808,7 +827,7 @@ window.htmlMaterialesObra = () => {
     if (!r.mats.length && !r.sin.length) return '';
     let coste = 0, sinPrecio = 0;
     r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += m.neto * netoMaterial(x); else sinPrecio++; });
-    const pie = !r.mats.length ? '' : (coste > 0 && !cliente ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
+    const pie = !r.mats.length ? '' : (txtPeso(r.mats) ? `<p class="small">${esc(txtPeso(r.mats))}</p>` : '') + (coste > 0 && !cliente ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
         '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra(' + !!cliente + ')">' + (cliente ? 'Enviar esta lista al cliente' : 'Ajustar y enviar la lista') + '</button>';
     const sin = r.sin.map(l => `<div class="kv lista-mat"><span>⚠ ${esc(l.tarea)}<small>${esc([(CONFIG_MEDIDAS[l.tipo] || {}).n, l.zona].filter(Boolean).join(' · '))} · sin materiales</small></span><button class="btn-elegir" onclick="asignarSistema(${l.id})">Elegir sistema</button></div>`).join('');
     return (cliente ? '<h4 class="mat-cli">Los pone el cliente</h4>' : '') + r.mats.map(m => `<div class="kv lista-mat"><span>${esc(m.n)}${m.f ? `<small>de ${formato(m)}</small>` : ''}</span><span>${m.f ? piezasTxt(m) : numES(m.q) + ' ' + uTxt(m.u)}</span></div>`).join('') + sin + pie;
@@ -862,7 +881,7 @@ const lineasLista = () => obraEnCurso.lineas.filter(l => !!l.soloMO === listaCli
 
 function renderListaObra() {
     const r = calcListaObra(lineasLista(), extraLista());
-    document.getElementById('lista-obra-cont').innerHTML = r.mats.map(filaListaObra).join('') +
+    document.getElementById('lista-obra-cont').innerHTML = r.mats.map(filaListaObra).join('') + (txtPeso(r.mats) ? `<p class="small" style="margin-top:12px">${esc(txtPeso(r.mats))}</p>` : '') +
         (r.sin.length ? `<p class="small" style="margin-top:12px">⚠ No incluye, porque se midieron sin sistema: ${r.sin.map(l => esc(l.tarea) + (l.zona ? ' (' + esc(l.zona) + ')' : '')).join(', ')}.</p>` : '');
 }
 
@@ -870,6 +889,7 @@ function textoListaObra() {
     const r = calcListaObra(lineasLista(), extraLista()), a = db.ajustes;
     return [listaCliente ? '*Materiales a cargo del cliente*' : '*Lista de materiales*', 'Obra: ' + obraEnCurso.nombre, '']
         .concat(r.mats.map(m => `- ${m.n}: ` + (m.f ? `${piezasTxt(m)} de ${formatoTxt(m)}` + (m.f.cant ? ` (${numES(m.q)} ${uTxt(m.u)})` : '') : `${numES(m.q)} ${uTxt(m.u)}`)))
+        .concat(pesoLista(r.mats).kg ? ['', 'Peso aproximado: ' + numES(pesoLista(r.mats).kg) + ' kg'] : [])
         .concat(a.nombre ? ['', a.nombre + (a.tel ? ' · ' + a.tel : '')] : []).join('\n');
 }
 window.textoListaObra = textoListaObra;

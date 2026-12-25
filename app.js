@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '35';
+const VERSION = '36';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -768,7 +768,14 @@ async function guardarObraYPDF() {
         iva: obraEnCurso.iva, subtotal: t.subtotal, ajuste: t.ajuste, base: t.base, cuotaIva: t.cuotaIva, total: t.total
     };
     let presu;
-    if (existente) { presu = Object.assign(existente, datos); apuntarHist(presu, 'Modificado'); }
+    // Un presupuesto firmado no se cambia por debajo: si cambia algo, la firma se quita y vuelve a borrador
+    const pierdeFirma = existente && existente.firma && contenidoFirmado(existente) !== contenidoFirmado(datos);
+    if (pierdeFirma && !confirm(`El presupuesto nº ${existente.numero} está firmado por ${existente.firma.nombre}. Si guardas los cambios, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Guardar los cambios?`)) return;
+    if (existente) {
+        presu = Object.assign(existente, datos);
+        if (pierdeFirma) { retirarFirma(presu); ponerEstado(presu, 'borrador', 'Modificado: se quita la firma'); }
+        else apuntarHist(presu, 'Modificado');
+    }
     else {
         presu = Object.assign({ id: Date.now(), numero: db.ajustes.nPresu, aceptado: false }, datos);
         ponerEstado(presu, 'borrador', 'Creado');
@@ -798,8 +805,8 @@ function htmlCabeceraEmpresa() {
                 </div>`;
 }
 
-function htmlPresupuesto(p, cli) {
-    const a = db.ajustes;
+function htmlPresupuesto(p, cli, firmaUrl) {
+    const a = db.ajustes, cond = p.firma ? p.firma.cond : a.condiciones; // firmado: las condiciones que leyó el cliente
     const t = totalesDePresupuesto(p);
     const filaDe = (l) => {
         const u = l.unidad || unidadDe(l.tipo);
@@ -861,12 +868,12 @@ function htmlPresupuesto(p, cli) {
         </table>
 
         ${lineasObra.some(l => l.alcance === 'encintado' && l.acabado) ? `<div style="margin-top:18px;font-size:9px;color:#334155;"><b>No incluido:</b> ${NO_INCLUYE_ENCINTADO}</div>` : ''}
-        ${a.condiciones ? `<div style="margin-top:22px;padding-top:8px;border-top:1px solid #e2e8f0;color:#475569;font-size:8.5px;line-height:1.5;">
-            <div style="font-weight:900;margin-bottom:3px;">CONDICIONES</div>${esc(a.condiciones).replace(/\n/g, '<br>')}</div>` : ''}
+        ${cond ? `<div style="margin-top:22px;padding-top:8px;border-top:1px solid #e2e8f0;color:#475569;font-size:8.5px;line-height:1.5;">
+            <div style="font-weight:900;margin-bottom:3px;">CONDICIONES</div>${esc(cond).replace(/\n/g, '<br>')}</div>` : ''}
 
-        <table style="width:100%;margin-top:36px;"><tr>
+        <table style="width:100%;margin-top:${firmaUrl ? 14 : 36}px;">${firmaUrl ? `<tr><td></td><td></td><td style="height:78px;vertical-align:bottom;text-align:center;"><img src="${firmaUrl}" style="width:${Math.round(Math.min(250, 72 * p.firma.ratio))}px;height:${Math.round(Math.min(250, 72 * p.firma.ratio) / p.firma.ratio)}px;"></td></tr>` : ''}<tr>
             <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Firma empresa</td><td></td>
-            <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente</td>
+            <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado el ${fechaHora(p.firma.f)}` : ''}</td>
         </tr></table>
     </div>`;
 }
@@ -885,7 +892,9 @@ function cargarScript(src) {
 
 async function generarPDF(presu, cli) {
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
-    return pdfDeHtml(htmlPresupuesto(presu, cli), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
+    const firmaUrl = await imagenFirma(presu);
+    if (presu.firma && !firmaUrl && !confirm('No encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return 'cancelado';
+    return pdfDeHtml(htmlPresupuesto(presu, cli, firmaUrl), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
 }
 
 async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {
@@ -1172,7 +1181,7 @@ window.onload = () => {
         // Si se publica una versión nueva, la app se recarga sola una vez para usarla
         let recargando = !navigator.serviceWorker.controller; // primera visita: no hace falta recargar
         // Nunca se recarga en mitad de una medición, un parte o la calculadora: se espera a la próxima vez que se abra
-        const trabajando = () => ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'modal-calc', 'hoja-obra'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+        const trabajando = () => ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'modal-calc', 'hoja-obra', 'hoja-firma'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
         navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargando && !trabajando()) { recargando = true; location.reload(); } });
         navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
     }

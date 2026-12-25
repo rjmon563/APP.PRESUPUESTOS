@@ -86,9 +86,9 @@ const btn = (clase, accion, texto) => `<button class="btn ${clase}" onclick="${a
 function renderPresupuesto() {
     const p = presuVer, c = clienteActual, e = estadoDe(p), t = totalesDePresupuesto(p), tel = String(c.tel || '').trim();
     const pasos = {
-        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado'),
-        enviado: btn('btn-primary', "cambiarEstadoPresu('aceptado')", 'Lo ha aceptado') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
-        aceptado: btn('btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo'),
+        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado'),
+        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Lo ha aceptado sin firmar') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
+        aceptado: btn('btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
         rechazado: btn('btn-primary', 'duplicarPresu()', 'Duplicar'),
         sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
     }[e];
@@ -100,15 +100,17 @@ function renderPresupuesto() {
             <button class="enlace" onclick="abrirExpediente(${c.id})">${esc(c.nombre)}</button>
             <p class="ficha-total">${fNum(t.total)} €</p>
             <p class="small">${p.iva ? `Base ${fNum(t.base)} € + IVA ${p.iva} %` : 'IVA no incluido'} · ${p.lineas.length === 1 ? '1 partida' : p.lineas.length + ' partidas'}</p>
+            ${p.firma ? `<p class="firmado">✓ Firmado por ${esc(p.firma.nombre)} el ${fechaHora(p.firma.f)}</p>` : ''}
             <div class="two-btn">${tel ? `<a class="btn btn-light" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">Llamar</a>${telWhatsApp(tel) ? `<a class="btn btn-light" href="https://wa.me/${telWhatsApp(tel)}" target="_blank" rel="noopener">Escribir</a>` : ''}` : btn('btn-light', `editarCliente(${c.id})`, 'Poner su teléfono')}</div>
         </div>
         <p class="sub">Siguiente paso: ${siguientePaso(p).toLowerCase()}</p>
         <div class="pila">${pasos}</div>
         <p class="sub">Este presupuesto</p>
         <div class="pila">${btn('btn-light', `verPresupuestoGuardado(${p.id})`, 'Abrir y modificar')}
-            ${e === 'borrador' ? '' : btn('btn-light', 'enviarPresu()', 'Sacar el PDF')}${e === 'rechazado' ? '' : btn('btn-light', 'duplicarPresu()', 'Duplicar')}</div>
+            ${e === 'borrador' ? '' : btn('btn-light', 'enviarPresu()', p.firma ? 'Enviar el PDF firmado' : 'Sacar el PDF')}${e === 'rechazado' ? '' : btn('btn-light', 'duplicarPresu()', 'Duplicar')}</div>
         ${e === 'sin' ? '' : `<details class="corregir"><summary>¿Te has equivocado de estado?</summary><div class="seg">${Object.keys(ESTADOS).map(k => `<button class="${k === e ? 'on' : ''}" aria-pressed="${k === e}" onclick="corregirEstadoPresu('${k}')">${ESTADOS[k]}</button>`).join('')}</div></details>`}
         ${hist ? `<p class="sub">Historial</p><ol class="hist">${hist}</ol>` : ''}
+        ${p.firma ? '<button class="btn-link-danger" onclick="quitarFirmaPresu()">Quitar la firma</button>' : ''}
         <button class="btn-link-danger" onclick="borrarPresu()">Eliminar este presupuesto</button>`;
 }
 const guardarYPintar = () => { asegurarGuardado(); renderPresupuesto(); window.scrollTo(0, 0); };
@@ -143,7 +145,7 @@ window.partePresu = async () => {
 };
 window.duplicarPresu = () => {
     const o = presuVer, n = JSON.parse(JSON.stringify(o));
-    ['hist', 'estado', 'estadoF'].forEach(k => delete n[k]);
+    ['hist', 'estado', 'estadoF', 'firma'].forEach(k => delete n[k]);
     Object.assign(n, { id: Date.now(), numero: db.ajustes.nPresu, aceptado: false, fechaISO: hoyISO(), fecha: fechaES(hoyISO()) });
     db.ajustes.nPresu++;
     ponerEstado(n, 'borrador', 'Copia del nº ' + o.numero);
@@ -151,6 +153,7 @@ window.duplicarPresu = () => {
 };
 window.borrarPresu = () => {
     if (!confirm(`¿Eliminar el presupuesto nº ${presuVer.numero} (${presuVer.nombreObra})? No se puede recuperar.`)) return;
+    retirarFirma(presuVer);
     clienteActual.presupuestos = clienteActual.presupuestos.filter(x => x !== presuVer); presuVer = null;
     asegurarGuardado(); volverDePresupuesto();
 };

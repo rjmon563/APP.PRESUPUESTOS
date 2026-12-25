@@ -99,6 +99,7 @@ window.htmlPartesCliente = (cli) => {
 
 window.limpiarMediosCliente = (cli) => {
     (cli.partes || []).forEach(p => { (p.fotos || []).forEach(f => medios.del('foto:' + f.id)); medios.del('firma:' + p.id); });
+    (cli.presupuestos || []).forEach(p => { if (p.firma) medios.del('firma-presu:' + p.id); });
 };
 
 window.borrarParte = (id) => {

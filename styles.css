@@ -196,6 +196,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .foto input { width: 100%; padding: 10px; border: 0; border-top: 1px solid var(--line); font-size: 15px; background: transparent; }
 .firma-box { background: var(--card); border: 1.5px dashed #8ea2b6; border-radius: 12px; }
 .firma-box canvas { display: block; width: 100%; height: 160px; touch-action: none; }
+#hfirma-texto small { display: block; } #hfirma-texto .kv span:last-child { white-space: nowrap; }
+.firmado { margin: 8px 0 14px; font-weight: 700; color: #1f6b3a; } .firma-total { font-weight: 800; font-size: 1.15em; } #hfirma-aviso { color: #a83a32; font-weight: 700; } #hfirma-aviso:empty { display: none; } #hfirma-acepto { font-weight: 700; }
 .btn-link { padding: 12px 2px; margin-bottom: 8px; font-weight: 700; color: var(--navy); }
 
 /* Título de la obra: se puede tocar para renombrarla */
