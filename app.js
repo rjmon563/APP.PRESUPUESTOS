@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '32';
+const VERSION = '33';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -138,6 +138,7 @@ const notasLinea = (l) => [
     l.alcance === 'montaje' ? 'sin encintado' : '',
     l.alcance === 'encintado' && l.tipo === 'tabiques' ? (l.caras === 'dos' ? '2 caras sumadas' : l.caras === 'una' ? '1 cara' : 'm² de pared, 2 caras incluidas') : '',
     l.crit === 'no' ? 'a cinta corrida, sin descontar huecos' : TXT_HUECOS[l.crit] && l.huecosLista ? `huecos de ${l.huecosLista.map(fNum).join(' + ')} m²: ${TXT_HUECOS[l.crit]}` : '',
+    typeof textoPlacas === 'function' ? textoPlacas(l) : '',
     l.soloMO ? 'solo mano de obra, material a cargo del cliente' : ''
 ].filter(Boolean).join(' · ');
 
@@ -399,6 +400,7 @@ window.teclear = (n) => {
             if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
             if (calcEstado.editandoId) {
                 const idx = obraEnCurso.lineas.findIndex(x => x.id === calcEstado.editandoId);
+                if (idx >= 0) ['placaA', 'placaB', 'alicatado', 'largos'].forEach(k => { if (obraEnCurso.lineas[idx][k]) l[k] = obraEnCurso.lineas[idx][k]; });
                 if (idx >= 0) obraEnCurso.lineas[idx] = l; else obraEnCurso.lineas.push(l);
             } else { obraEnCurso.lineas.push(l); }
             if (calcEstado.deSistema && !calcEstado.editandoId) uso('linea_sistema');
@@ -687,7 +689,7 @@ window.renderMedidas = () => {
             <div class="line-actions">
                 <button onclick="editarLinea(${l.id})" class="mini" aria-label="Editar línea">${ICON.edit}</button>
                 <button onclick="borrarLinea(${l.id})" class="mini del" aria-label="Eliminar línea">${ICON.close}</button>
-            </div>
+            </div>${typeof htmlFichaLinea === 'function' ? htmlFichaLinea(l) : ''}
         </div>`;
     }).join('') +
         (t.subtotal > 0 ? `<div class="total-card">

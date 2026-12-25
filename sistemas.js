@@ -226,6 +226,7 @@ function renderEditorSistema() {
         <label class="field"><span>Se ofrece al medir en</span><select id="sis-tipo" class="input" onchange="sisEd_set('tipo', this.value); renderEditorSistema()">
             ${TIPOS_SISTEMA().map(t => `<option value="${t}" ${t === sisEd.tipo ? 'selected' : ''}>${CONFIG_MEDIDAS[t].n} (€/${CONFIG_MEDIDAS[t].u})</option>`).join('')}</select></label>
         <div class="group"><h3>${dependeDeMedidas(sisEd) ? 'Materiales' : 'Materiales por ' + u}</h3>${dependeDeMedidas(sisEd) ? '<p class="small" style="margin:0 0 6px">Por m², salvo donde se indica.</p>' : ''}
+            ${habitualDe(sisEd.nombre) && habitualDe(sisEd.nombre).fuente ? `<p class="small" style="margin:0 0 6px">Consumos: ${esc(habitualDe(sisEd.nombre).fuente)}.${habitualDe(sisEd.nombre).nota ? ' ' + esc(habitualDe(sisEd.nombre).nota) : ''}</p>` : ''}
             ${lineas || '<p class="small">Añade los materiales y cuánto entra de cada uno por ' + u + '.</p>'}
             <button class="btn btn-light" style="margin-top:10px" onclick="sisElegirMaterial()">+ Añadir material</button></div>
         <div class="group"><h3>Mano de obra y extras</h3>
@@ -306,6 +307,13 @@ window.borrarSistema = () => {
 };
 
 // ---------- Al medir: elegir sistema ----------
+const grupoSistema = (n) => {
+    const s = habitualDe(n); if (!s) return 'Tuyos';
+    if (s.tipo === 'tabiques') return /2x/.test(n) ? 'Doble estructura' : / en H /.test(n) ? 'Montantes en H' : /3 placas/.test(n) ? 'Tres placas por cara' : /2 placas/.test(n) ? 'Dos placas por cara' : 'Una placa por cara';
+    if (s.tipo === 'techos') return s.luz ? 'Sin cuelgues, de pared a pared' : /doble estructura|Sierra/.test(n) ? 'Colgado, doble estructura' : 'Colgado o con maestra';
+    if (s.tipo === 'trasdosados') return /autoportante/.test(n) ? 'Autoportante, con montante' : 'Anclado o pegado al muro';
+    return 'Más';
+};
 window.elegirSistema = (tipo, cb) => {
     const l = sistemasDeTipo(tipo), u = CONFIG_MEDIDAS[tipo].u, p = partidaDeTipo(tipo);
     const boton = (s) => {
@@ -317,10 +325,12 @@ window.elegirSistema = (tipo, cb) => {
     const usados = (db.ajustes.sistemasUsados || {})[tipo] || [], puesto = (n) => { const i = usados.indexOf(n); return i < 0 ? 99 : i; };
     const todos = l.map(s => ({ n: s.nombre, h: boton(s) })).concat(p.map(x => ({ n: x.nombre, h: `<button class="btn btn-light btn-sis" onclick="elegirPartida(${PARTIDA_SISTEMAS.indexOf(x)})">${esc(x.nombre)}<small>precio a mano</small></button>` })))
         .map((x, i) => Object.assign(x, { i })).sort((a, b) => puesto(a.n) - puesto(b.n) || a.i - b.i);
+    // Los plegados van por grupos: son muchos para una sola lista
+    const porGrupos = (v) => { const g = {}; v.forEach(x => { const k = grupoSistema(x.n); (g[k] = g[k] || []).push(x.h); }); const orden = ['Una placa por cara', 'Dos placas por cara', 'Tres placas por cara'], pos = (k) => { const i = orden.indexOf(k); return i < 0 ? 9 : i; }, ks = Object.keys(g).sort((a, b) => pos(a) - pos(b)); return ks.map(k => (ks.length > 1 ? `<p class="grupo-sis">${k}</p>` : '') + g[k].join('')).join(''); };
     const A_LA_VISTA = 3, corte = todos.length > A_LA_VISTA + 1 ? A_LA_VISTA : todos.length;
     window._elegirSisTipo = tipo;
     document.getElementById('elegir-sis-lista').innerHTML = todos.slice(0, corte).map(x => x.h).join('') +
-        (todos.length > corte ? `<details class="mas-sis"><summary>Ver ${todos.length - corte} más</summary><div style="display:grid;gap:8px">${todos.slice(corte).map(x => x.h).join('')}</div></details>` : '') +
+        (todos.length > corte ? `<details class="mas-sis"><summary>Ver ${todos.length - corte} más</summary><div style="display:grid;gap:8px">${porGrupos(todos.slice(corte))}</div></details>` : '') +
         (!todos.length ? '<p class="small">Aún no tienes sistemas para este trabajo. Créalo en Sistemas, abajo en la pantalla de inicio.</p>' : '');
     window._elegirSisCb = cb;
     document.getElementById('hoja-elegir-sistema').classList.remove('hidden');
@@ -395,6 +405,16 @@ const PARTIDA_MATERIALES = {
     f47: ['Maestra F-47', 'ml'],
     empalmef47: ['Empalme de maestra F-47', 'ud'],
     guardavivos: ['Guardavivos (cantonera)', 'ml'],
+    pm55: ['Tornillo PM 3,5x55', 'ud'],
+    anclaje: ['Anclaje directo', 'ud'],
+    poli: ['Pieza polivalente PL', 'ud'],
+    cruz: ['Cruceta de maestra (empalme en cruz)', 'ud'],
+    sierra: ['Perfil Sierra', 'ml'],
+    ln11: ['Tornillo LN 3,5x11', 'ud'],
+    remache: ['Remache montante-canal', 'ud'],
+    canal4850: ['Canal 48/50', 'ml'],
+    canal7050: ['Canal 70/50', 'ml'],
+    canal9050: ['Canal 90/50', 'ml'],
 };
 const PARTIDA_SISTEMAS = [
     { nombre: 'Tabique sencillo 48/35 a 400 · 1 placa de 15 por cara + lana', tipo: 'tabiques', horas: 0.5, lineas: [['placa15', 2.1], ['mont48', 3.5], ['canal48', 0.95], ['pasta', 0.81], ['pm25', 42.0], ['mm', 3.0], ['cinta', 3.15], ['estanca48', 1.72], ['lana', 1.05], ['fij', 1.6]] },
@@ -425,6 +445,40 @@ const PARTIDA_SISTEMAS = [
     // En tabicas, canal y tacos van por metro de largo: por m² se quedarían cortos en piezas de poca altura
     { nombre: 'Tabica 1 cara · placa de 13', tipo: 'tabicas', lineas: [['placa13', 1.1], ['canal48', 2, 'ml'], ['mont48', 1.85], ['guardavivos', 1, 'ml'], ['cinta', 1.8], ['pasta', 0.5], ['pm25', 18], ['mm', 6], ['fij', 2, 'ml']] },
     { nombre: 'Tabica 2 caras · placa de 13', tipo: 'tabicas', lineas: [['placa13', 2.2], ['canal48', 2, 'ml'], ['mont48', 1.85], ['guardavivos', 2, 'ml'], ['cinta', 3.6], ['pasta', 1], ['pm25', 36], ['mm', 6], ['fij', 2, 'ml']] },
+    // Versión 33: consumos de las hojas técnicas de Knauf y del manual de Pladur (sin los de resistencia al fuego)
+    // mult = montantes por posición · alt = altura máxima [normal, en H] · luz = ancho máximo sin cuelgues
+    { nombre: 'Tabique doble 70/35 a 600 · 2 placas de 13 por cara + lana', tipo: 'tabiques', lineas: [['placa13', 4], ['mont70', 2], ['canal70', 0.7], ['pasta', 0.8], ['pm25', 13], ['pm35', 29], ['cinta', 3.15], ['estanca70', 1.2], ['lana', 1], ['fij', 1.6]], fuente: 'Knauf W11.es (09/2026), W112.es. Cinta, según tus tablas' },
+    { nombre: 'Tabique triple 48/35 a 600 · 3 placas de 13 por cara + lana', tipo: 'tabiques', lineas: [['placa13', 6], ['mont48', 2], ['canal48', 0.7], ['pasta', 1.1], ['pm25', 13], ['pm35', 13], ['pm55', 29], ['cinta', 3.15], ['estanca48', 1.2], ['lana', 1], ['fij', 1.6]], alt: [3.4, 4.05], fuente: 'Knauf W11.es (09/2026), W113.es. Cinta, según tus tablas' },
+    { nombre: 'Tabique triple 70/35 a 600 · 3 placas de 13 por cara + lana', tipo: 'tabiques', lineas: [['placa13', 6], ['mont70', 2], ['canal70', 0.7], ['pasta', 1.1], ['pm25', 13], ['pm35', 13], ['pm55', 29], ['cinta', 3.15], ['estanca70', 1.2], ['lana', 1], ['fij', 1.6]], alt: [4.3, 5.1], fuente: 'Knauf W11.es (09/2026), W113.es. Cinta, según tus tablas' },
+    { nombre: 'Tabique de doble estructura 2x48/35 a 600 · 2 placas de 13 por cara + lana', tipo: 'tabiques', lineas: [['placa13', 4], ['mont48', 4], ['canal48', 1.4], ['pasta', 0.8], ['pm25', 13], ['pm35', 29], ['cinta', 3.15], ['estanca48', 2.4], ['lana', 2], ['fij', 3.2]], mult: 2, alt: [2.55, 3.05], fuente: 'Knauf W11.es (09/2026), W115.es. Cinta, según tus tablas' },
+    { nombre: 'Tabique técnico 2x70/35 arriostrado a 600 · 2 placas de 13 por cara + lana', tipo: 'tabiques', lineas: [['placa13', 4.1], ['mont70', 4], ['canal70', 1.4], ['pasta', 0.8], ['pm25', 17], ['pm35', 29], ['cinta', 3.15], ['estanca70', 2.4], ['lana', 2], ['fij', 3.2]], mult: 2, alt: [4.95], nota: 'Incluye las cartelas. Para bloques de sanitario, Knauf pide el montante de 70 en cajón: ese refuerzo no está contado.', fuente: 'Knauf W11.es (09/2026), W116.es. Cinta, según tus tablas' },
+    { nombre: 'Tabique sencillo 48/35 en H a 600 · 1 placa de 15 por cara + lana', tipo: 'tabiques', lineas: [['placa15', 2.1], ['mont48', 4.66], ['canal48', 0.95], ['pasta', 0.81], ['pm25', 30], ['mm', 18], ['cinta', 3.15], ['estanca48', 1.72], ['lana', 1.05], ['fij', 1.6]], mult: 2, alt: [3.0], fuente: 'Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas' },
+    { nombre: 'Tabique sencillo 48/35 en H a 400 · 1 placa de 15 por cara + lana', tipo: 'tabiques', lineas: [['placa15', 2.1], ['mont48', 7], ['canal48', 0.95], ['pasta', 0.81], ['pm25', 42], ['mm', 26], ['cinta', 3.15], ['estanca48', 1.72], ['lana', 1.05], ['fij', 1.6]], mult: 2, alt: [3.35], fuente: 'Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas' },
+    { nombre: 'Tabique sencillo 70/35 en H a 600 · 1 placa de 15 por cara + lana', tipo: 'tabiques', lineas: [['placa15', 2.1], ['mont70', 4.66], ['canal70', 0.95], ['pasta', 0.81], ['pm25', 30], ['mm', 18], ['cinta', 3.15], ['estanca70', 1.72], ['lana', 1.05], ['fij', 1.6]], mult: 2, alt: [3.8], fuente: 'Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas' },
+    { nombre: 'Tabique sencillo 70/35 en H a 400 · 1 placa de 15 por cara + lana', tipo: 'tabiques', lineas: [['placa15', 2.1], ['mont70', 7], ['canal70', 0.95], ['pasta', 0.81], ['pm25', 42], ['mm', 26], ['cinta', 3.15], ['estanca70', 1.72], ['lana', 1.05], ['fij', 1.6]], mult: 2, alt: [4.2], fuente: 'Manual Técnico Pladur, tabique sencillo reforzado. Fijaciones, según tus tablas' },
+    { nombre: 'Trasdosado autoportante 48/35 a 600 · 1 placa de 15 + lana', tipo: 'trasdosados', lineas: [['placa15', 1], ['mont48', 2], ['canal48', 0.7], ['pasta', 0.2], ['pm25', 14], ['cinta', 1.7], ['estanca48', 1.2], ['lana', 1], ['fij', 2.7]], alt: [2.15, 2.55], fuente: 'Knauf W62.es (11/2026), W625.es' },
+    { nombre: 'Trasdosado autoportante 70/35 a 600 · 1 placa de 15 + lana', tipo: 'trasdosados', lineas: [['placa15', 1], ['mont70', 2], ['canal70', 0.7], ['pasta', 0.2], ['pm25', 14], ['cinta', 1.7], ['estanca70', 1.2], ['lana', 1], ['fij', 2.7]], alt: [2.7, 3.2], fuente: 'Knauf W62.es (11/2026), W625.es' },
+    { nombre: 'Trasdosado autoportante 48/35 a 600 · 2 placas de 13 + lana', tipo: 'trasdosados', lineas: [['placa13', 2], ['mont48', 2], ['canal48', 0.7], ['pasta', 0.3], ['pm25', 6], ['pm35', 14], ['cinta', 1.7], ['estanca48', 1.2], ['lana', 1], ['fij', 2.7]], alt: [2.55, 3.05], fuente: 'Knauf W62.es (11/2026), W626.es' },
+    { nombre: 'Trasdosado autoportante 70/35 a 600 · 2 placas de 13 + lana', tipo: 'trasdosados', lineas: [['placa13', 2], ['mont70', 2], ['canal70', 0.7], ['pasta', 0.3], ['pm25', 6], ['pm35', 14], ['cinta', 1.7], ['estanca70', 1.2], ['lana', 1], ['fij', 2.7]], alt: [3.2, 3.8], fuente: 'Knauf W62.es (11/2026), W626.es' },
+    { nombre: 'Trasdosado con maestra CD 60/27 y anclaje directo a 600 · 1 placa de 15', tipo: 'trasdosados', lineas: [['placa15', 1], ['cd60', 2], ['perfu30', 0.7], ['anclaje', 0.7], ['ln11', 1.5], ['pasta', 0.2], ['pm25', 14], ['cinta', 1.7], ['estanca48', 0.8], ['fij', 1.6]], nota: 'Anclado al muro cada 1,50 m como máximo.', fuente: 'Knauf W62.es (11/2026), W623.es' },
+    { nombre: 'Trasdosado T-45 con pieza polivalente a 600 · 1 placa de 15 + lana', tipo: 'trasdosados', lineas: [['placa15', 1.05], ['perfilt45', 1.55], ['clip', 1.73], ['poli', 1.03], ['pasta', 0.36], ['pm25', 15], ['mm', 5], ['cinta', 1.3], ['estanca48', 1.72], ['lana', 1.05]], nota: 'Pieza polivalente cada 1,20 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, trasdosado T-45 + PL' },
+    { nombre: 'Trasdosado T-45 con pieza polivalente a 400 · 1 placa de 15 + lana', tipo: 'trasdosados', lineas: [['placa15', 1.05], ['perfilt45', 2.72], ['clip', 1.73], ['poli', 1.7], ['pasta', 0.36], ['pm25', 21], ['mm', 6], ['cinta', 1.3], ['estanca48', 1.72], ['lana', 1.05]], nota: 'Pieza polivalente cada 1,30 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, trasdosado T-45 + PL' },
+    { nombre: 'Trasdosado T-45 con pieza polivalente a 600 · 2 placas de 13 + lana', tipo: 'trasdosados', lineas: [['placa13', 2.1], ['perfilt45', 1.55], ['clip', 1.73], ['poli', 0.91], ['pasta', 0.72], ['pm25', 8], ['pm35', 15], ['mm', 5], ['cinta', 2.6], ['estanca48', 1.72], ['lana', 1.05]], nota: 'Pieza polivalente cada 1,20 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, trasdosado T-45 + PL' },
+    { nombre: 'Trasdosado T-45 con pieza polivalente a 400 · 2 placas de 13 + lana', tipo: 'trasdosados', lineas: [['placa13', 2.1], ['perfilt45', 2.72], ['clip', 1.73], ['poli', 1.51], ['pasta', 0.72], ['pm25', 11], ['pm35', 21], ['mm', 6], ['cinta', 2.6], ['estanca48', 1.72], ['lana', 1.05]], nota: 'Pieza polivalente cada 1,30 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, trasdosado T-45 + PL' },
+    { nombre: 'Techo suspendido T-45 a 600 · 1 placa de 15', tipo: 'techos', lineas: [['placa15', 1.05], ['perfilt45', 1.75], ['clip', 0.7], ['horq', 1.75], ['empalme', 0.58], ['pasta', 0.42], ['pm25', 13], ['cinta', 1.89], ['estanca48', 0.7], ['varilla', 1.75]], nota: 'Cuelgues cada 1,00 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, techo T-45' },
+    { nombre: 'Techo suspendido T-45 a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1.05], ['perfilt45', 2.1], ['clip', 0.7], ['horq', 1.91], ['empalme', 0.7], ['pasta', 0.42], ['pm25', 15], ['cinta', 1.89], ['estanca48', 0.7], ['varilla', 1.91]], nota: 'Cuelgues cada 1,10 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, techo T-45' },
+    { nombre: 'Techo suspendido T-45 a 600 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2.1], ['perfilt45', 1.75], ['clip', 0.7], ['horq', 2.19], ['empalme', 0.58], ['pasta', 0.84], ['pm25', 7], ['pm35', 13], ['cinta', 3.78], ['estanca48', 0.7], ['varilla', 2.19]], nota: 'Cuelgues cada 0,80 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, techo T-45' },
+    { nombre: 'Techo suspendido T-45 a 500 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2.1], ['perfilt45', 2.1], ['clip', 0.7], ['horq', 2.33], ['empalme', 0.7], ['pasta', 0.84], ['pm25', 8], ['pm35', 15], ['cinta', 3.78], ['estanca48', 0.7], ['varilla', 2.33]], nota: 'Cuelgues cada 0,90 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, techo T-45' },
+    { nombre: 'Techo suspendido T-45 a 400 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2.1], ['perfilt45', 2.63], ['clip', 0.7], ['horq', 2.92], ['empalme', 0.88], ['pasta', 0.84], ['pm25', 9], ['pm35', 17], ['cinta', 3.78], ['estanca48', 0.7], ['varilla', 2.92]], nota: 'Cuelgues cada 0,90 m como máximo. Los tacos no están contados: el manual no los da.', fuente: 'Manual Técnico Pladur, techo T-45' },
+    { nombre: 'Techo de doble estructura CD 60/27 al mismo nivel a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1], ['cd60', 2.7], ['perfu30', 0.4], ['estanca48', 0.4], ['conector', 0.2], ['cruz', 1.5], ['cuelgue', 0.9], ['varilla', 0.9], ['fij', 1.6], ['pasta', 0.3], ['pm25', 15], ['cinta', 1.65]], nota: 'Cuelgues cada 0,90 m y primarios cada 1,20 m.', fuente: 'Knauf D11.es (10/2026), D113.es' },
+    { nombre: 'Techo con perfil Sierra y CD 60/27 a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1], ['cd60', 2.1], ['sierra', 1], ['perfu30', 0.32], ['canal48', 0.2], ['estanca48', 0.4], ['conector', 0.4], ['ln11', 1.2], ['varilla', 1.2], ['fij', 1.9], ['pasta', 0.3], ['pm25', 15], ['cinta', 1.65]], nota: 'Cuelgues cada 0,90 m.', fuente: 'Knauf D11.es (10/2026), D114.es' },
+    { nombre: 'Techo con perfil Sierra y CD 60/27 a 600 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2], ['cd60', 1.8], ['sierra', 1.1], ['perfu30', 0.33], ['canal48', 0.2], ['estanca48', 0.4], ['conector', 0.4], ['ln11', 1.3], ['varilla', 1.7], ['fij', 2.4], ['pasta', 0.5], ['pm25', 7], ['pm35', 12], ['cinta', 1.65]], nota: 'Cuelgues cada 0,70 m.', fuente: 'Knauf D11.es (10/2026), D114.es' },
+    { nombre: 'Techo sin cuelgues, montante 48/35 a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1], ['mont48', 1.9], ['canal4850', 0.8], ['remache', 1.8], ['fij', 1.5], ['pasta', 0.2], ['pm25', 13], ['cinta', 0.9]], luz: 2.05, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' },
+    { nombre: 'Techo sin cuelgues, montante 70/35 a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1], ['mont70', 1.9], ['canal7050', 0.8], ['remache', 1.8], ['fij', 1.5], ['pasta', 0.2], ['pm25', 13], ['cinta', 0.9]], luz: 2.6, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' },
+    { nombre: 'Techo sin cuelgues, montante 90 a 500 · 1 placa de 13', tipo: 'techos', lineas: [['placa13', 1], ['mont90', 1.9], ['canal9050', 0.8], ['remache', 1.8], ['fij', 1.5], ['pasta', 0.2], ['pm25', 13], ['cinta', 0.9]], luz: 3.0, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' },
+    { nombre: 'Techo sin cuelgues, montante doble 48/35 a 400 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2], ['mont48', 4.8], ['canal4850', 0.8], ['mm', 4], ['remache', 4.2], ['fij', 1.5], ['pasta', 0.5], ['pm25', 10], ['pm35', 18], ['cinta', 1.3]], mult: 2, luz: 2.3, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' },
+    { nombre: 'Techo sin cuelgues, montante doble 70/35 a 400 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2], ['mont70', 4.8], ['canal7050', 0.8], ['mm', 4], ['remache', 4.2], ['fij', 1.5], ['pasta', 0.5], ['pm25', 10], ['pm35', 18], ['cinta', 1.3]], mult: 2, luz: 2.9, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' },
+    { nombre: 'Techo sin cuelgues, montante doble 90 a 400 · 2 placas de 13', tipo: 'techos', lineas: [['placa13', 2], ['mont90', 4.8], ['canal9050', 0.8], ['mm', 4], ['remache', 4.2], ['fij', 1.5], ['pasta', 0.5], ['pm25', 10], ['pm35', 18], ['cinta', 1.3]], mult: 2, luz: 3.35, nota: 'Montantes de una pieza de pared a pared: no se pueden empalmar. La pared tiene que aguantar el techo. En zona húmeda, montantes a 400.', fuente: 'Knauf D13.es (11/2025), D131.es' }
 ];
 
 const tieneSistema = (nombre) => db.sistemas.some(s => s.nombre.toLowerCase() === nombre.toLowerCase());
@@ -441,6 +495,7 @@ function anadirPartida(p) {
     const margen = db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20;
     const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q, por]) => Object.assign({ matId: idDe(k), cantidad: q }, por ? { por } : {})) };
     if (p.forma) s.forma = p.forma;
+    ['mult', 'alt', 'luz'].forEach(k => { if (p[k]) s[k] = p[k]; });
     db.sistemas.push(s);
     return s;
 }
@@ -468,7 +523,7 @@ window.cerrarAvisoSistemas = () => { marcarAvisoSistemasVisto(); renderAvisoSist
 // ---------- Lista de materiales de la obra (para pedir al almacén, sin precios) ----------
 // Al medir se guarda en la línea una foto de los consumos: si luego cambias o borras el sistema, la lista no cambia.
 window.fotoSistema = (s) => ({
-    nombre: s.nombre, forma: s.tipo === 'cajones' ? s.forma : undefined,
+    nombre: s.nombre, forma: s.tipo === 'cajones' ? s.forma : undefined, mult: s.mult, alt: s.alt, luz: s.luz,
     mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0, por: l.por } : null; }).filter(Boolean)
 });
 
@@ -556,6 +611,105 @@ function piezasPara(metros, altura, largo) {
     return metros / (altura * Math.floor(largo / altura + 1e-6));
 }
 
+// ---------- Datos del sistema para contar montantes y avisar ----------
+const habitualDe = (nombre) => PARTIDA_SISTEMAS.find(p => p.nombre.toLowerCase() === String(nombre || '').toLowerCase());
+const pasoDe = (n) => { const m = / a (400|500|600)\b/i.exec(n || ''); return m ? Number(m[1]) / 1000 : 0; };
+const dato = (s, k) => s && s[k] || (habitualDe(s && s.nombre) || {})[k];
+// Altura máxima de tabique [montante normal, montantes en H]: Knauf W11.es 01/2021, págs. 3 y 4. Trasdosado suelto: W62.es 11/2026
+const ALTURAS = {
+    1: { 48: { 600: [2.6, 3], 400: [2.8, 3.35] }, 70: { 600: [3.2, 3.8], 400: [3.55, 4.2] }, 90: { 600: [3.75, 4.45], 400: [4.15, 4.9] } },
+    2: { 48: { 600: [3.05, 3.65], 400: [3.4, 4] }, 70: { 600: [3.85, 4.6], 400: [4.25, 5.05] }, 90: { 600: [4.5, 5.35], 400: [4.95, 5.9] } }
+};
+const alturaMax = (s) => {
+    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a;
+    if (/^Trasdosado autoportante 48\/35 a 400 · 1 placa de 15/i.test(n)) return [2.35, 2.8];
+    const m = /^Tabique (?:sencillo|doble) (48|70|90)\b.* a (400|600)\b.*?(\d) placas? de/i.exec(n);
+    return m && ALTURAS[m[3]] ? ALTURAS[m[3]][m[1]][m[2]] : null;
+};
+// Montantes de un paño contados uno a uno: reparto, el del final y 2 por hueco. El consumo medio se queda corto en paredes pequeñas
+function montantesContados(l, s) {
+    const paso = pasoDe(s.nombre), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
+    const k = dato(s, 'mult') || 1, luz = dato(s, 'luz');
+    if (l.tipo === 'techos') return luz ? { n: k * (Math.ceil(Math.max(a, b) / paso - 1e-6) + 1), h: Math.min(a, b) } : null; // enteros de pared a pared
+    if (!TIPOS_DE_PIE.includes(l.tipo)) return null;
+    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + 2 * (l.huecosLista || []).length), h: b };
+}
+
+// ---------- Tipo de placa: en tabiques, cada cara la suya ----------
+const PLACAS = { h1: 'hidrófuga (H1)', df: 'cortafuego (DF)', dur: 'alta dureza / acústica', multi: 'multiuso (Habito, Diamant, Omnia)' };
+const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(m.n); return m.u === 'm2' && g ? g[1] : ''; };
+const matsConPlacas = (l, s) => {
+    const a = l.placaA || '', b = l.tipo === 'tabiques' ? l.placaB || '' : a; if (!a && !b) return s.mats;
+    return s.mats.flatMap(m => {
+        const g = grosorPlaca(m); if (!g) return [m];
+        return (a === b ? [[a, 1]] : [[a, 0.5], [b, 0.5]]).map(([p, parte]) => {
+            if (!p) return Object.assign({}, m, { c: m.c * parte });
+            const n = `Placa ${PLACAS[p]} ${g} mm`, x = db.materiales.find(y => y.unidad === 'm2' && y.nombre.toLowerCase() === n.toLowerCase()), id = x ? x.id : 'placa-' + p + g;
+            return Object.assign({}, m, { id, n, c: m.c * parte, largo: (l.largos || {})[id + '|m2'] });
+        });
+    });
+};
+const textoPlacas = (l) => {
+    const a = l.placaA || '', b = l.placaB || ''; if (l.alcance === 'encintado') return '';
+    if (l.tipo !== 'tabiques' || a === b) return a ? 'placa ' + PLACAS[a] : '';
+    return [a, b].filter(Boolean).map(p => 'placa ' + PLACAS[p] + ' en una cara').join(' y ');
+};
+window.textoPlacas = textoPlacas;
+
+// Avisos de una línea: altura, luz sin cuelgues y alicatado. Solo se ven en pantalla, nunca en el PDF
+window.avisosLinea = (l) => {
+    const s = l.sistema, r = []; if (!s || l.alcance === 'encintado' || !(l.m1 > 0 && l.m2 > 0)) return r;
+    const de = (ok, val) => PARTIDA_SISTEMAS.filter(p => p.tipo === l.tipo && ok(p)).sort((x, y) => val(x) - val(y)).slice(0, 2).map(p => ({ n: p.nombre, hasta: val(p) }));
+    const una = / 1 placa de/i.test(s.nombre), lejos = pasoDe(s.nombre) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
+    const mx = l.tipo === 'tabiques' || l.tipo === 'trasdosados' ? alturaMax(s) : null;
+    if (mx && l.m2 > mx[0]) {
+        const op = de(p => { const y = alturaMax(p); return y && l.m2 <= y[0] && !(alic && / 1 placa de/.test(p.nombre) && pasoDe(p.nombre) > 0.4); }, p => alturaMax(p)[0]);
+        r.push({ t: `Mide ${fNum(l.m2)} m de alto y, según Knauf, ${l.tipo === 'trasdosados' ? 'sin anclar al muro' : 'este sistema'} llega a ${fNum(mx[0])} m.` + (l.tipo === 'trasdosados' ? ` Ánclalo cada ${fNum(mx[0])} m como máximo${op.length ? ' o cambia a:' : '.'}` : op.length ? ' Llegan:' : ' Ninguno de la lista llega: consulta al fabricante.'), op });
+    }
+    const luz = dato(s, 'luz'), ancho = Math.min(l.m1, l.m2);
+    if (l.tipo === 'techos' && luz && ancho > luz) {
+        const op = de(p => p.luz >= ancho, p => p.luz);
+        r.push({ t: `Sin cuelgues, este montante salva ${fNum(luz)} m según Knauf y aquí hay ${fNum(ancho)} m.` + (op.length ? ' Llegan:' : ' Ninguno llega: cuélgalo del forjado.'), op });
+    }
+    if (alic) {
+        const n4 = habitualDe(s.nombre.replace(/ a 600\b/i, ' a 400'));
+        if (una && lejos) r.push({ t: 'Va alicatado: con una placa por cara, Knauf pide montantes a 400.', op: n4 ? [{ n: n4.nombre }] : [] });
+        r.push({ t: 'Knauf limita el azulejo a 30 × 30 cm y menos de 30 kg/m². Si es mayor, consulta al fabricante.', op: [] });
+    }
+    return r;
+};
+const llevaPlaca = (l) => !!l.sistema && l.alcance !== 'encintado' && l.sistema.mats.some(grosorPlaca);
+window.htmlFichaLinea = (l) => {
+    const av = avisosLinea(l).map(a => `<div class="aviso-l"><span>⚠ ${esc(a.t)}</span>${a.op.map(o => `<button onclick="cambiarSistemaLinea(${l.id}, ${PARTIDA_SISTEMAS.findIndex(p => p.nombre === o.n)})">${esc(o.n)}${o.hasta ? `<small>hasta ${fNum(o.hasta)} m</small>` : ''}</button>`).join('')}</div>`).join('');
+    return (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${l.tipo === 'tabiques' ? 'Tipo de placa y alicatado' : 'Tipo de placa'}</button>` : '') + av;
+};
+// Cambia el sistema de una línea ya medida. El precio lo pone siempre el usuario: no se toca
+window.cambiarSistemaLinea = (id, i) => {
+    const l = obraEnCurso.lineas.find(x => x.id === id), p = PARTIDA_SISTEMAS[i]; if (!l || !p) return;
+    const s = db.sistemas.find(x => x.tipo === p.tipo && x.nombre.toLowerCase() === p.nombre.toLowerCase()) || anadirPartida(p), viejo = l.sistema.nombre;
+    if (String(l.tarea).toUpperCase() === viejo.toUpperCase()) { l.tarea = s.nombre.toUpperCase(); l.nombre = `${(CONFIG_MEDIDAS[l.tipo] || {}).i || ''} ${l.tarea}${l.zona ? ' - ' + l.zona : ''}`; }
+    l.sistema = fotoSistema(s); limpiarPlacas(l);
+    asegurarGuardado(); guardarBorrador(); renderMedidas();
+    alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);
+};
+// La multiuso solo está en 13 mm
+const limpiarPlacas = (l) => { if (l.sistema.mats.some(m => grosorPlaca(m) === '15')) ['placaA', 'placaB'].forEach(k => { if (l[k] === 'multi') delete l[k]; }); };
+let lineaPlacas = null;
+window.abrirPlacas = (id) => {
+    const l = obraEnCurso.lineas.find(x => x.id === id); if (!l) return; lineaPlacas = id;
+    const de15 = l.sistema.mats.some(m => grosorPlaca(m) === '15'), dos = l.tipo === 'tabiques';
+    const sel = (k, t) => `<label class="field"><span>${t}</span><select class="input" onchange="cambiarPlaca('${k}', this.value)"><option value="">Estándar</option>${Object.keys(PLACAS).filter(p => p !== 'multi' || !de15).map(p => `<option value="${p}" ${l[k] === p ? 'selected' : ''}>${PLACAS[p][0].toUpperCase() + PLACAS[p].slice(1)}</option>`).join('')}</select></label>`;
+    document.getElementById('hoja-placas-cont').innerHTML = sel('placaA', dos ? 'Placa, cara 1' : 'Placa') + (dos ? sel('placaB', 'Placa, cara 2') +
+        `<label class="field check-l"><input type="checkbox" ${l.alicatado ? 'checked' : ''} onchange="cambiarPlaca('alicatado', this.checked)"><span>Va alicatado</span></label>` : '');
+    document.getElementById('hoja-placas').classList.remove('hidden');
+};
+window.cambiarPlaca = (k, v) => {
+    const l = obraEnCurso.lineas.find(x => x.id === lineaPlacas); if (!l) return;
+    if (v) l[k] = v; else delete l[k];
+    guardarBorrador();
+};
+window.cerrarPlacas = () => { document.getElementById('hoja-placas').classList.add('hidden'); lineaPlacas = null; renderMedidas(); };
+
 const extraLista = () => Number(db.ajustes.extraLista) || 0;
 
 // Materiales que entran según lo que se hace en la línea
@@ -569,11 +723,13 @@ function calcListaObra(lineas, extra) {
         if (!tipoSistemaValido(l.tipo)) return; // horas y extras no llevan materiales
         const s = sistemaDeLinea(l);
         if (!s || !s.mats.length) { sin.push(l); return; }
-        s.mats.forEach(m => {
+        matsConPlacas(l, s).forEach(m => {
             if (!entraMaterial(l, m, hayCantoneras)) return;
             const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
             const q = m.c * baseMedida(m.por, l);
-            x.q += q; x.usos.push({ q, h: alturaDe(l) });
+            const mt = /^montante/i.test(m.n) ? montantesContados(l, s) : null;
+            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : 0 });
+            if (mt && l.tipo === 'techos') x.enteros = true;
             if (m.largo) x.largo = m.largo; // largo elegido a mano
             mapa.set(k, x);
         });
@@ -594,7 +750,12 @@ function calcListaObra(lineas, extra) {
         const alt = f.dePie ? Math.max(...x.usos.map(o => o.h)) : 0;
         r.largo = f.largos.includes(x.largo) ? x.largo
             : alt > 0 ? f.prop.find(L => L >= alt) || f.prop[f.prop.length - 1] : f.defecto || f.prop[0];
-        r.piezas = arriba(x.usos.reduce((a, o) => a + piezasPara(o.q / f.ancho, f.dePie ? o.h : 0, r.largo), 0));
+        const porConsumo = (o, L) => piezasPara(o.q / f.ancho, f.dePie ? o.h : 0, L);
+        // Contados uno a uno o por consumo medio: vale el que pida más
+        const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), o.n && o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : 0), 0));
+        if (x.enteros && !f.largos.includes(x.largo)) r.largo = f.largos.filter(L => L >= alt).sort((a, b) => piezas(a) * a - piezas(b) * b || a - b)[0] || r.largo;
+        r.piezas = piezas(r.largo);
+        if (x.usos.some(o => o.n)) { r.contados = x.usos.reduce((a, o) => a + o.n, 0); r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0)); }
         return r;
     }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
     return { mats, sin };
@@ -630,7 +791,7 @@ window.htmlMaterialesObra = () => {
 // Pone sistema a una línea ya medida (o de un presupuesto antiguo) sin tocar su precio
 window.asignarSistema = (id) => {
     const l = obraEnCurso.lineas.find(x => x.id === id); if (!l) return;
-    elegirSistema(l.tipo, (s) => { if (!s) return; l.sistema = fotoSistema(s); guardarBorrador(); renderMedidas(); });
+    elegirSistema(l.tipo, (s) => { if (!s) return; l.sistema = fotoSistema(s); limpiarPlacas(l); guardarBorrador(); renderMedidas(); });
 };
 
 const numES = (n) => n.toLocaleString('es-ES');
@@ -643,7 +804,8 @@ window.cambiarLargo = (k, v) => {
     const L = Number(v);
     obraEnCurso.lineas.forEach(l => {
         const s = tipoSistemaValido(l.tipo) ? sistemaDeLinea(l) : null;
-        if (!s || !s.mats.some(m => m.id + '|' + m.u === k)) return;
+        if (!s) return;
+        if (!s.mats.some(m => m.id + '|' + m.u === k)) { if (matsConPlacas(l, s).some(m => m.id + '|' + m.u === k)) l.largos = Object.assign({}, l.largos, { [k]: L }); return; }
         l.sistema = JSON.parse(JSON.stringify(s));
         l.sistema.mats.forEach(m => { if (m.id + '|' + m.u === k) m.largo = L; });
     });

@@ -200,7 +200,7 @@ window.pedirCliente = () => new Promise(ok => abrirHojaObra(ok));
 // Primero cierra lo que haya abierto encima; después vuelve a la pantalla de antes; en Inicio, sale de la app.
 // Se guardan tantos pasos en el historial como niveles hay abiertos, siempre a raíz de un toque (Chrome ignora los demás).
 const CIERRES = [['modal-calc', () => cerrarCalc()], ['modal-guardar', () => document.getElementById('guardar-volver').click()], ['hoja-obra', () => cerrarHojaObra()],
-    ['hoja-material', () => cerrarHojaMaterial()], ['hoja-pick-material', () => cerrarPickMaterial()], ['hoja-lista-obra', () => cerrarListaObra()], ['hoja-elegir-sistema', () => elegirSistemaCancelar()]];
+    ['hoja-material', () => cerrarHojaMaterial()], ['hoja-pick-material', () => cerrarPickMaterial()], ['hoja-lista-obra', () => cerrarListaObra()], ['hoja-placas', () => cerrarPlacas()], ['hoja-elegir-sistema', () => elegirSistemaCancelar()]];
 const abierto = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
 const encima = () => CIERRES.filter(([id]) => abierto(id));
 const pantallaVisible = () => { const p = document.querySelector('[id^="pantalla-"]:not(.hidden)'); return p ? p.id.slice(9) : 'inicio'; };
