@@ -3,8 +3,11 @@
 'use strict';
 
 const CLAVE_MEDIDOR = 'presupro_medidor';
-let medidor = { uni: 'm', modo: 'm2', filas: [] }; // fila: {id, est, a, b} · hueco: {id, est, a, b, de: id de la pared}
+// fila: {id, k, est, a, b, ts} · k: 'm2' paredes, 'techo' o 'ml' · ts: tramos seguidos que suman a · hueco: {…, de: id de la pared}
+let medidor = { uni: 'm', modo: 'm2', filas: [], tramos: [] };
 try { const g = JSON.parse(localStorage.getItem(CLAVE_MEDIDOR)); if (g && Array.isArray(g.filas)) medidor = g; } catch (e) { }
+if (!Array.isArray(medidor.tramos)) medidor.tramos = [];
+medidor.filas.forEach(f => { if (!f.k) f.k = medidor.modo; });
 let medidorDesde = 'inicio', colaMedidor = null;
 const guardarMedidor = () => { try { localStorage.setItem(CLAVE_MEDIDOR, JSON.stringify(medidor)); } catch (e) { } };
 const elM = (k) => document.getElementById('med-' + k);
@@ -14,8 +17,12 @@ function leerMedida(t) {
     const n = parseFloat(String(t || '').replace(/[^\d.,]/g, '').replace(',', '.'));
     return n > 0 ? redondear(medidor.uni === 'cm' ? n / 100 : n) : 0;
 }
-const esM2 = () => medidor.modo === 'm2';
-const paredes = () => medidor.filas.filter(f => !f.de);
+// Con el botón + del campo o escribiendo «1,20+3+0,50»
+const leerTramos = (t) => String(t || '').split('+').map(leerMedida).filter(n => n > 0);
+const sumaTramos = (l) => redondear(l.reduce((x, y) => x + y, 0));
+const esM2 = () => medidor.modo !== 'ml', esTecho = () => medidor.modo === 'techo';
+// Paredes, techo y metros lineales conviven: se ve y se pasa al presupuesto lo de la pestaña elegida
+const paredes = () => medidor.filas.filter(f => !f.de && f.k === medidor.modo);
 const huecosDe = (ids) => medidor.filas.filter(f => f.de && ids.includes(f.de));
 
 // Una línea de presupuesto por estancia y alto: los largos se suman
@@ -23,7 +30,7 @@ function gruposMedidor() {
     const mapa = new Map();
     paredes().forEach(f => {
         const k = f.est.toUpperCase() + '|' + (esM2() ? f.b : ''), g = mapa.get(k) || { est: f.est, b: esM2() ? f.b : null, largos: [], ids: [] };
-        g.largos.push(f.a); g.ids.push(f.id); mapa.set(k, g);
+        g.largos.push(...(f.ts || [f.a])); g.ids.push(f.id); mapa.set(k, g);
     });
     return [...mapa.values()].map(g => {
         g.largo = redondear(g.largos.reduce((x, y) => x + y, 0));
@@ -40,15 +47,29 @@ window.volverDeMedidor = () => { if (medidorDesde === 'trabajo') { irAPantalla('
 
 function renderMedidor() {
     const m2 = esM2(), seg = (t, k, ops) => `<div class="seg" role="group" aria-label="${t}">${ops.map(([v, n]) => `<button class="${medidor[k] === v ? 'on' : ''}" aria-pressed="${medidor[k] === v}" onclick="opcionMedidor('${k}','${v}')">${n}</button>`).join('')}</div>`;
-    elM('opciones').innerHTML = seg('Qué mides', 'modo', [['m2', 'm² (largo × alto)'], ['ml', 'ml (solo largo)']]) + seg('Unidad', 'uni', [['m', 'Metros'], ['cm', 'Centímetros']]);
-    elM('lab-a').textContent = 'Largo (' + medidor.uni + ')'; elM('lab-b').textContent = 'Alto o ancho (' + medidor.uni + ')';
+    elM('opciones').innerHTML = seg('Qué mides', 'modo', [['m2', 'Paredes'], ['techo', 'Techo'], ['ml', 'Solo ml']]) + seg('Unidad', 'uni', [['m', 'Metros'], ['cm', 'Centímetros']]);
+    elM('lab-a').textContent = 'Largo (' + medidor.uni + ')'; elM('lab-b').textContent = (esTecho() ? 'Ancho' : 'Alto') + ' (' + medidor.uni + ')';
+    elM('anadir').textContent = esTecho() ? 'Añadir techo' : m2 ? 'Añadir pared' : 'Añadir medida';
+    renderTramos();
     elM('caja-b').classList.toggle('hidden', !m2);
-    elM('hueco').classList.toggle('hidden', !m2 || !paredes().length);
+    elM('hueco').classList.toggle('hidden', medidor.modo !== 'm2' || !paredes().length);
     renderListaMedidor();
 }
+// Tramos que se van sumando antes de poner el alto: 1,20 + 3,00 + 0,50 = 4,70
+function renderTramos() {
+    const t = medidor.tramos;
+    elM('tramos').innerHTML = !t.length ? '' : t.map((n, i) => `<button type="button" class="tramo" aria-label="Quitar ${fNum(n)}" onclick="quitarTramo(${i})">${fNum(n)}${ICON.close}</button>`).join('<span>+</span>') + `<b>= ${fNum(sumaTramos(t))} m</b>`;
+}
+window.sumarTramo = () => {
+    const n = leerTramos(elM('a').value); elM('a').focus();
+    if (!n.length) return avisoMedidor('Escribe el tramo y pulsa +.');
+    medidor.tramos.push(...n); elM('a').value = ''; avisoMedidor(''); guardarMedidor(); renderTramos();
+};
+window.quitarTramo = (i) => { medidor.tramos.splice(i, 1); guardarMedidor(); renderTramos(); };
+
 function renderListaMedidor() {
     const m2 = esM2(), u = m2 ? 'm²' : 'ml', gr = gruposMedidor(), total = redondear(gr.reduce((a, g) => a + g.total, 0));
-    const fila = (f) => `<div class="med-fila ${f.de ? 'es-hueco' : ''}"><span>${f.de ? 'Hueco ' : ''}${fNum(f.a)}${m2 ? ' × ' + fNum(f.b) : ''}</span><b>${f.de ? '− ' : ''}${fNum(m2 ? f.a * f.b : f.a)} ${u}</b><button class="mini del" aria-label="Borrar ${fNum(f.a)}" onclick="borrarMedida(${f.id})">${ICON.close}</button></div>`;
+    const fila = (f) => `<div class="med-fila ${f.de ? 'es-hueco' : ''}"><span>${f.de ? 'Hueco ' : ''}${f.ts ? `<small>${f.ts.map(fNum).join(' + ')} =</small> ` : ''}${fNum(f.a)}${m2 ? ' × ' + fNum(f.b) : ''}</span><b>${f.de ? '− ' : ''}${fNum(m2 ? f.a * f.b : f.a)} ${u}</b><button class="mini del" aria-label="Borrar ${fNum(f.a)}" onclick="borrarMedida(${f.id})">${ICON.close}</button></div>`;
     const ests = [...new Set(paredes().map(f => f.est.toUpperCase()))];
     elM('lista').innerHTML = ests.map(e => {
         const suyas = paredes().filter(f => f.est.toUpperCase() === e), t = redondear(gr.filter(g => g.est.toUpperCase() === e).reduce((a, g) => a + g.total, 0));
@@ -56,41 +77,42 @@ function renderListaMedidor() {
     }).join('');
     const n = paredes().length;
     elM('total').innerHTML = !n ? '' : `<div class="total-card"><div class="ruler thin" aria-hidden="true"></div>
-        <div class="kv"><span>${n === 1 ? '1 medida' : n + ' medidas'}</span><span>${m2 ? 'una cara' : ''}</span></div><p class="med-total">${fNum(total)} ${u}</p></div>`;
+        <div class="kv"><span>${n === 1 ? '1 medida' : n + ' medidas'}</span><span>${medidor.modo === 'm2' ? 'una cara' : ''}</span></div><p class="med-total">${fNum(total)} ${u}</p></div>`;
     elM('acciones').innerHTML = !n ? '' : (medidorDesde === 'trabajo' ? htmlPasar() : '<button class="btn btn-primary" onclick="nuevoPresupuesto(true)">Hacer un presupuesto con esto</button><p class="small">Si la obra ya está empezada, ábrela y entra aquí desde ella. La medición se queda guardada.</p>') +
-        '<button class="btn btn-light" onclick="enviarMedicion()">Enviar la medición por WhatsApp</button><button class="btn-link-danger" onclick="vaciarMedidor()">Borrar todo y empezar de nuevo</button>';
+        '<button class="btn btn-light" onclick="enviarMedicion()">Enviar la medición por WhatsApp</button><button class="btn-link-danger" onclick="vaciarMedidor()">Borrar estas medidas</button>';
 }
 function htmlPasar() {
-    const m = obraEnCurso.modo || {}, hayHuecos = medidor.filas.some(f => f.de), enc = m.alcance === 'encintado';
-    const tipos = esM2() ? ['techos', 'tabiques', 'trasdosados', 'camaras', 'tabicas'].filter(t => !hayHuecos || CONFIG_MEDIDAS[t].huecos) : ['tabiques', 'trasdosados', 'cajones', 'cantoneras', 'camaras', 'tabicas'];
+    const m = obraEnCurso.modo || {}, hayHuecos = huecosDe(paredes().map(f => f.id)).length > 0, enc = m.alcance === 'encintado';
+    const tipos = esTecho() ? ['techos'] : esM2() ? ['tabiques', 'trasdosados', 'camaras', 'tabicas'].filter(t => !hayHuecos || CONFIG_MEDIDAS[t].huecos) : ['tabiques', 'trasdosados', 'cajones', 'cantoneras', 'camaras', 'tabicas'];
     const modo = [enc ? 'solo encintado' : m.alcance === 'montaje' ? 'solo montaje' : 'montaje y encintado', enc ? m.acabado : '', m.soloMO ? 'solo mano de obra' : ''].filter(Boolean).join(' · ');
     return `<p class="sub">Pasar al presupuesto como</p><div class="tiles">${tipos.map(t => `<button class="tile" onclick="pasarMedicion('${t}')"><span class="ico">${dibujo(t)}</span>${CONFIG_MEDIDAS[t].n}</button>`).join('')}</div>
-        <p class="small">Va como: ${esc(modo)}. Se cambia en la pantalla de la obra.${hayHuecos ? ' Techos y tabicas no salen porque no descuentan huecos.' : ''}</p>`;
+        <p class="small">Va como: ${esc(modo)}. Se cambia en la pantalla de la obra.${hayHuecos ? ' Tabica no sale porque no descuenta huecos.' : ''}</p>`;
 }
 
 const avisoMedidor = (t) => { elM('aviso').textContent = t; };
 window.opcionMedidor = (k, v) => {
     if (medidor[k] === v) return;
-    if (k === 'modo' && medidor.filas.length && !confirm('Hay medidas apuntadas. ¿Borrarlas y empezar otra medición?')) return;
-    if (k === 'modo') medidor.filas = [];
+    if (medidor.tramos.length && k === 'modo') medidor.tramos = [];
     medidor[k] = v; elM('a').value = ''; elM('b').value = ''; avisoMedidor('');
     guardarMedidor(); renderMedidor();
 };
 window.anadirMedida = (hueco) => {
-    const a = leerMedida(elM('a').value), b = esM2() ? leerMedida(elM('b').value) : null;
+    if (hueco && medidor.tramos.length) return avisoMedidor('Tienes tramos sin añadir. Añade primero esa pared.');
+    const ts = medidor.tramos.concat(leerTramos(elM('a').value)), a = sumaTramos(ts), b = esM2() ? leerMedida(elM('b').value) : null;
     if (!a) { avisoMedidor('Escribe el largo.'); elM('a').focus(); return; }
-    if (esM2() && !b) { if (elM('b').value.trim()) avisoMedidor('Revisa el alto.'); elM('b').focus(); return; }
+    if (esM2() && !b) { if (elM('b').value.trim()) avisoMedidor(esTecho() ? 'Revisa el ancho.' : 'Revisa el alto.'); else avisoMedidor(esTecho() ? 'Falta el ancho.' : 'Falta el alto.'); elM('b').focus(); return; }
     const pared = paredes().slice(-1)[0];
     if (hueco) {
         const libre = pared.a * pared.b - huecosDe([pared.id]).reduce((x, h) => x + h.a * h.b, 0);
         if (a * b >= libre) return avisoMedidor(`El hueco no cabe en la última pared (${fNum(pared.a)} × ${fNum(pared.b)}).`);
     }
-    const f = { id: Date.now(), est: hueco ? pared.est : elM('est').value.trim(), a, b };
+    const f = { id: Date.now(), k: medidor.modo, est: hueco ? pared.est : elM('est').value.trim(), a, b };
     while (medidor.filas.some(x => x.id === f.id)) f.id++;
-    if (hueco) f.de = pared.id;
+    if (hueco) f.de = pared.id; else if (ts.length > 1) f.ts = ts;
+    medidor.tramos = [];
     medidor.filas.push(f); guardarMedidor();
-    avisoMedidor(medidor.uni === 'm' && Math.max(a, b || 0) >= 50 ? `Has apuntado ${fNum(Math.max(a, b || 0))} metros. Si eran centímetros, bórrala y cambia la unidad.` : '');
-    elM('a').value = '';
+    avisoMedidor(medidor.uni === 'm' && Math.max(...ts, b || 0) >= 50 ? `Has apuntado ${fNum(Math.max(...ts, b || 0))} metros. Si eran centímetros, bórrala y cambia la unidad.` : '');
+    elM('a').value = ''; if (esTecho()) elM('b').value = ''; // cada techo tiene su ancho; el alto de las paredes se mantiene
     if (hueco) elM('b').value = String(medidor.uni === 'cm' ? redondear(pared.b * 100) : pared.b).replace('.', ','); // vuelve el alto de la pared
     renderMedidor(); elM('a').focus();
 };
@@ -99,20 +121,27 @@ window.borrarMedida = (id) => {
     guardarMedidor(); renderMedidor();
 };
 window.vaciarMedidor = () => {
-    if (!confirm('¿Borrar toda la medición?')) return;
-    medidor.filas = []; guardarMedidor(); avisoMedidor(''); elM('est').value = ''; elM('a').value = ''; elM('b').value = ''; renderMedidor();
+    if (!confirm('¿Borrar estas medidas?')) return;
+    medidor.filas = medidor.filas.filter(f => f.k !== medidor.modo); medidor.tramos = []; guardarMedidor(); avisoMedidor(''); elM('est').value = ''; elM('a').value = ''; elM('b').value = ''; renderMedidor();
 };
 
+// Va todo lo medido: paredes, techos y metros lineales, cada cosa con su total
 window.textoMedicion = () => {
-    const u = esM2() ? 'm²' : 'ml', gr = gruposMedidor(), out = ['*Medición* ' + fechaES(hoyISO())];
-    [...new Set(paredes().map(f => f.est.toUpperCase()))].forEach(e => {
-        out.push('', '*' + (e || 'SIN ESTANCIA') + '*');
-        paredes().filter(f => f.est.toUpperCase() === e).forEach(f => {
-            out.push('- ' + fNum(f.a) + (esM2() ? ' × ' + fNum(f.b) + ' = ' + fNum(f.a * f.b) : '') + ' ' + u);
-            huecosDe([f.id]).forEach(h => out.push('  hueco ' + fNum(h.a) + ' × ' + fNum(h.b) + ' = −' + fNum(h.a * h.b) + ' ' + u));
+    const out = ['*Medición* ' + fechaES(hoyISO())], antes = medidor.modo;
+    [['m2', 'PAREDES (una cara)'], ['techo', 'TECHOS'], ['ml', 'METROS LINEALES']].forEach(([k, titulo]) => {
+        medidor.modo = k; const u = esM2() ? 'm²' : 'ml'; if (!paredes().length) return;
+        out.push('', '*' + titulo + '*');
+        [...new Set(paredes().map(f => f.est.toUpperCase()))].forEach(e => {
+            if (e) out.push(e);
+            paredes().filter(f => f.est.toUpperCase() === e).forEach(f => {
+                out.push('- ' + (f.ts ? (esM2() ? '(' : '') + f.ts.map(fNum).join(' + ') + (esM2() ? ')' : ' = ' + fNum(f.a)) : fNum(f.a)) + (esM2() ? ' × ' + fNum(f.b) + ' = ' + fNum(f.a * f.b) : '') + ' ' + u);
+                huecosDe([f.id]).forEach(h => out.push('  hueco ' + fNum(h.a) + ' × ' + fNum(h.b) + ' = −' + fNum(h.a * h.b) + ' ' + u));
+            });
         });
+        out.push('*Total: ' + fNum(redondear(gruposMedidor().reduce((a, g) => a + g.total, 0))) + ' ' + u + '*');
     });
-    return out.concat('', '*Total: ' + fNum(redondear(gr.reduce((a, g) => a + g.total, 0))) + ' ' + u + '*').join('\n');
+    medidor.modo = antes;
+    return out.join('\n');
 };
 window.enviarMedicion = () => { window.open('https://wa.me/?text=' + encodeURIComponent(textoMedicion()), '_blank'); };
 

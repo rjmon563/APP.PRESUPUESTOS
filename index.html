@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PresuPro</title>
-    <meta name="presupro-version" content="31">
+    <meta name="presupro-version" content="32">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b3a6e">
     <link rel="icon" type="image/png" href="icon-192.png">
@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="styles.css?v=31">
+    <link rel="stylesheet" href="styles.css?v=32">
 </head>
 <body class="con-tabbar">
 
@@ -128,10 +128,12 @@
             <label class="field"><span>Estancia (opcional)</span><input id="med-est" type="text" placeholder="Salón"></label>
             <div class="med-campos">
                 <label class="field"><span id="med-lab-a">Largo</span><input id="med-a" type="text" inputmode="decimal" enterkeyhint="next" onfocus="this.select()"></label>
+                <button type="button" class="med-mas" aria-label="Sumar otro tramo" onclick="sumarTramo()">+</button>
                 <label id="med-caja-b" class="field"><span id="med-lab-b">Alto o ancho</span><input id="med-b" type="text" inputmode="decimal" enterkeyhint="done" onfocus="this.select()"></label>
             </div>
+            <div id="med-tramos" class="tramos" aria-live="polite"></div>
             <p id="med-aviso" class="med-aviso" role="alert"></p>
-            <button type="submit" class="btn btn-primary">Añadir medida</button>
+            <button id="med-anadir" type="submit" class="btn btn-primary">Añadir pared</button>
             <button id="med-hueco" type="button" class="btn btn-light hidden" onclick="anadirMedida(true)">Restar como hueco de la última pared</button>
         </form>
         <div id="med-lista"></div>
@@ -378,11 +380,11 @@
         <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
     </nav>
 
-    <script src="app.js?v=31"></script>
-    <script src="partes.js?v=31"></script>
-    <script src="sistemas.js?v=31"></script>
-    <script src="uso.js?v=31"></script>
-    <script src="medidor.js?v=31"></script>
-    <script src="inicio.js?v=31"></script>
+    <script src="app.js?v=32"></script>
+    <script src="partes.js?v=32"></script>
+    <script src="sistemas.js?v=32"></script>
+    <script src="uso.js?v=32"></script>
+    <script src="medidor.js?v=32"></script>
+    <script src="inicio.js?v=32"></script>
 </body>
 </html>
