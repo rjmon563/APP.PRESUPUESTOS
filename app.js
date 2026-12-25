@@ -159,7 +159,7 @@ function renderModo() {
     c.innerHTML = `<details class="modo" ${modoAbierto ? 'open' : ''} ontoggle="modoAbierto = this.open"><summary><span><small>Vas a medir</small>${resumen}</span><b class="mo-c">Cambiar</b><b class="mo-l">Listo</b></summary>` + fila('Qué hacéis', 'alcance', [['', 'Montaje y encintado'], ['montaje', 'Solo montaje'], ['encintado', 'Solo encintado']]) +
         (m.alcance === 'encintado' ? fila('Acabado', 'acabado', [['', 'Sin Q'], ['Q1', 'Q1'], ['Q2', 'Q2'], ['Q3-UNE', 'Q3 UNE'], ['Q3-EURO', 'Q3 EURO'], ['Q4', 'Q4']]) +
             (TXT_ACABADO[m.acabado] ? `<p class="modo-n">${TXT_ACABADO[m.acabado]}</p>` : '') +
-            (m.acabado === 'Q4' ? fila('Grosor del enlucido', 'q4', [['0.5', '0,5 mm'], ['', '1 mm'], ['2', '2 mm']]) + '<p class="modo-n">Un cubo de 20 kg da, por cara, unos 23, 12 o 6 m².</p>' : '') +
+            (m.acabado === 'Q4' ? fila('Grosor del enlucido', 'q4', [['', '0,5 mm'], ['1', '1 mm'], ['2', '2 mm']]) + '<p class="modo-n">Un cubo de 20 kg da, por cara, unos 23, 12 o 6 m².</p>' : '') +
             fila('Tabiques', 'caras', [['', 'Las 2 caras'], ['una', 'Solo 1 cara'], ['pared', 'Por m² de pared']]) +
             '<p class="modo-n">Cajones: por metro lineal. Tabicas: hasta 0,60 m de alto, por metro lineal; más altas, por m². Trasdosados y techos: por m² de una cara.</p>' : '') +
         fila('Puertas y ventanas', 'crit', [['', 'Quitar enteras'], ['une', 'UNE 5 y 8 m²'], ['tramos', 'Tramos 4 y 8 m²'], ['no', 'No quitar']]) +
