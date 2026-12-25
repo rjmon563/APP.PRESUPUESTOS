@@ -35,6 +35,7 @@ function gruposMedidor() {
     return [...mapa.values()].map(g => {
         g.largo = redondear(g.largos.reduce((x, y) => x + y, 0));
         g.huecos = huecosDe(g.ids).map(h => redondear(h.a * h.b));
+        g.huecosMed = huecosDe(g.ids).map(h => ({ a: h.a, t: h.b >= 1.9 ? 'p' : 'v' })); // alto de puerta o de ventana
         g.bruto = g.b ? redondear(g.largo * g.b) : g.largo;
         g.total = redondear(g.bruto - g.huecos.reduce((x, y) => x + y, 0));
         return g;
@@ -159,6 +160,7 @@ function meterMedida(lista) {
 }
 function rellenarGrupo(c) {
     const g = c.grupos[c.i], pasos = confCalc().pasos;
+    if (g.huecosMed && g.huecosMed.length) calcEstado.huecosMed = g.huecosMed;
     meterMedida(g.largos);
     if (pasos === 2 && g.b) {
         meterMedida([g.b]);

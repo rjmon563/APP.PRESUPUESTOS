@@ -23,6 +23,7 @@ function prepararLienzo() {
 }
 
 window.abrirFirmaPresu = () => {
+    if (!manoObraLista(presuVer, 'la firma')) return;
     const p = presuVer, c = clienteActual, t = totalesDePresupuesto(p), cond = db.ajustes.condiciones || ''; firmandoP = p;
     elF('titulo').textContent = `Presupuesto nº ${p.numero}`;
     elF('texto').innerHTML = `<p><b>${esc(p.nombreObra)}</b><br>${esc(c.nombre)} · ${esc(p.fecha)}</p>` +

@@ -388,6 +388,8 @@ a.btn { color: inherit; text-decoration: none; }
 .btn-placa { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 0 2px; color: var(--navy); font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 .aviso-l { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px 12px; background: #fff3c4; border: 1px solid #e8cf6e; border-radius: 10px; font-size: 15px; }
 .aviso-l button { min-height: 46px; padding: 8px 12px; text-align: left; background: #fff; border: 1.5px solid var(--navy); border-radius: 10px; color: var(--navy); font-weight: 700; font-size: 15px; }
+.aviso-mo { background: #fde8e6; border-color: #c8544b; } .falta-mo, .total-falta { color: #a83a32; font-weight: 700; } .total-falta { margin: 12px 0; padding: 12px; background: #fde8e6; border: 1px solid #c8544b; border-radius: 10px; }
+.hueco-l { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
 .aviso-l button small { display: block; color: var(--muted); font-weight: 600; }
 .check-l { display: flex; align-items: center; gap: 12px; min-height: 48px; } .check-l input { width: 26px; height: 26px; flex: none; } .check-l span { margin: 0; }
 .grupo-sis { margin: 10px 0 0; font-weight: 700; color: var(--navy); }

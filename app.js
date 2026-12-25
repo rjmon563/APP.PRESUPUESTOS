@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '37';
+const VERSION = '38';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -342,7 +342,9 @@ window.teclear = (n) => {
             actualizarDisplay();
             return;
         }
-        if (res <= 0 && !enHuecos) {
+        const falta = calcEstado.modo === 'precio' ? calcEstado.falta : null; // sistema con materiales pero sin mano de obra
+        if (falta && res > 0 && res <= falta.mat && !confirm(`${fNum(res)} €/${confCalc().u} no pasa del material, que ya son ${fNum(falta.mat)}. Tu mano de obra no estaría cobrada.\n\n¿Es correcto ese precio?`)) { actualizarDisplay(); return; }
+        if (res <= 0 && !enHuecos && !falta) {
             calcEstado.aviso = calcEstado.modo === 'precio' ? 'Escribe el precio antes de pulsar OK.' : 'Escribe la medida antes de pulsar OK.';
             actualizarDisplay();
             return;
@@ -353,7 +355,7 @@ window.teclear = (n) => {
         if (calcEstado.modo === 'medida') {
             const conf = confCalc();
             if (calcEstado.paso < conf.pasos) {
-                if (calcEstado.paso === 1) calcEstado.v1 = res; else calcEstado.fondo = res;
+                if (calcEstado.paso === 1) { calcEstado.v1 = res; calcEstado.tramosLargo = sumandos; } else calcEstado.fondo = res;
                 calcEstado.paso++;
                 calcEstado.memoria = valorPrevio(calcEstado.paso === 2 ? calcEstado.previo.m2 : calcEstado.previo.alto);
                 calcEstado.fresco = calcEstado.memoria !== '';
@@ -384,7 +386,13 @@ window.teclear = (n) => {
                 // Sistemas cuyo consumo depende de las medidas (cajones, tabicas): el precio por m² se calcula ahora
                 if (calcEstado.precioPorMedidas) {
                     const s = db.sistemas.find(x => x.id === calcEstado.precioPorMedidas);
-                    if (s) calcEstado.previo.precio = calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros }).precio;
+                    if (s && !calcEstado.sisSinMO) calcEstado.previo.precio = calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros }).precio;
+                }
+                // Sin mano de obra no se propone el precio del sistema. Uno que ya usaste vale solo si pasa del material
+                if (calcEstado.sisSinMO) {
+                    const s = db.sistemas.find(x => x.id === calcEstado.sisSinMO), c = s && calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros });
+                    if (c && !c.faltan) calcEstado.falta = { mat: c.precio, margen: c.margen };
+                    if (calcEstado.falta && !(calcEstado.previo.precio > calcEstado.falta.mat)) calcEstado.previo.precio = null;
                 }
                 calcEstado.memoria = valorPrevio(calcEstado.previo.precio);
                 calcEstado.fresco = calcEstado.memoria !== '';
@@ -400,13 +408,20 @@ window.teclear = (n) => {
             };
             while (!calcEstado.editandoId && obraEnCurso.lineas.some(x => x.id === l.id)) l.id++; // varias líneas en el mismo instante
             Object.assign(l, calcEstado.mod);
+            if (calcEstado.falta) { if (!(res > 0)) l.faltaMO = calcEstado.falta; else if (res <= calcEstado.falta.mat) l.moOK = true; }
             if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
             if ((calcEstado.huecosLista || []).length) l.huecosLista = calcEstado.huecosLista;
+            const med = calcEstado.huecosMed; if (med && med.length && (!l.huecosLista || l.huecosLista.length === med.length)) l.huecosMed = med;
+            if ((calcEstado.tramosLargo || []).length > 1) l.tramos = calcEstado.tramosLargo;
             if (calcEstado.sistema) l.sistema = calcEstado.sistema; // materiales por m² para la lista de materiales
             if (calcEstado.editandoId) {
                 const idx = obraEnCurso.lineas.findIndex(x => x.id === calcEstado.editandoId);
                 if (idx >= 0) ['placaA', 'placaB', 'alicatado', 'largos'].forEach(k => { if (obraEnCurso.lineas[idx][k]) l[k] = obraEnCurso.lineas[idx][k]; });
+                const vieja = idx >= 0 ? obraEnCurso.lineas[idx] : {}; // mismos huecos y mismo largo: siguen valiendo sus medidas
+                if (vieja.huecosMed && JSON.stringify(vieja.huecosLista) === JSON.stringify(l.huecosLista)) l.huecosMed = vieja.huecosMed;
+                if (vieja.tramos && !l.tramos && vieja.m1 === l.m1) l.tramos = vieja.tramos;
+                if (vieja.moOK && vieja.precio === l.precio) l.moOK = true;
                 if (idx >= 0) obraEnCurso.lineas[idx] = l; else obraEnCurso.lineas.push(l);
             } else { obraEnCurso.lineas.push(l); }
             if (calcEstado.deSistema && !calcEstado.editandoId) uso('linea_sistema');
@@ -463,7 +478,8 @@ function actualizarDisplay() {
     let visual = esc(calcEstado.memoria || '0');
     let textoHistorial = calcEstado.acumulado > 0 ? `<span class="calc-acc">Acumulado ${fNum(calcEstado.acumulado)} +</span>` : '';
     const textoPista = (calcEstado.modo === 'precio' && !calcEstado.editandoId) ? (calcEstado.deSistema ? 'Precio de tu sistema. Pulsa OK para mantenerlo.' : 'Último precio que usaste. Pulsa OK para mantenerlo.') : 'Valor anterior. Pulsa OK para mantenerlo.';
-    let pista = calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
+    const f = calcEstado.modo === 'precio' && calcEstado.falta;
+    let pista = f && !calcEstado.fresco ? `<span class="calc-hint" style="color:#ffc20e;font-weight:700">Falta tu mano de obra: solo el material son ${fNum(f.mat)} €/${confCalc().u}. Escribe tu precio completo, o pulsa OK y queda pendiente, sin sumar.</span>` : calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
     if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + (TXT_HUECOS[(calcEstado.mod || {}).crit] ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
     let aviso = calcEstado.aviso ? `<span class="calc-hint" style="color:#ff8a7a;font-weight:700">${esc(calcEstado.aviso)}</span>` : '';
     document.getElementById('calc-display').innerHTML = textoHistorial + visual + pista + aviso;
@@ -500,8 +516,9 @@ window.prepararMedida = (t, sis, pre) => {
     const tareaMay = tarea.trim().toUpperCase();
     // Sin todos los precios, el sistema sirve para los materiales y el precio se pone a mano
     const cSis = sis && sis.lineas && typeof calcSistema === 'function' ? calcSistema(sis) : null;
-    const precioSis = cSis && !cSis.faltan && !clave ? /* el del sistema es con material, montaje y encintado */ cSis.precio : null;
-    calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) || (mod.alcance === 'encintado' ? precioRecordado(t, 'ENCINTADO DE JUNTAS', clave) : null) }, deSistema: precioSis > 0, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && sis.mats ? sis : sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
+    const sinMO = !!cSis && !cSis.faltan && !clave && cSis.mat > 0 && !(cSis.mo > 0);
+    const precioSis = cSis && !cSis.faltan && !clave && !sinMO ? /* el del sistema es con material, montaje y encintado */ cSis.precio : null;
+    calcEstado = { mod, tipo: t, paso: 1, v1: 0, v2: null, memoria: '', acumulado: 0, zona: zona.toUpperCase(), tarea: tareaMay, modo: 'medida', editandoId: null, historialSuma: [], previo: { precio: precioSis > 0 ? precioSis : precioRecordado(t, tareaMay, clave) || (mod.alcance === 'encintado' ? precioRecordado(t, 'ENCINTADO DE JUNTAS', clave) : null) }, deSistema: precioSis > 0, sisSinMO: sinMO ? sis.id : null, precioPorMedidas: precioSis > 0 && dependeDeMedidas(sis) ? sis.id : null, sistema: sis && sis.mats ? sis : sis && typeof fotoSistema === 'function' ? fotoSistema(sis) : null, fresco: false };
     abrirCalculadora();
     if (pre) { pre.sis = sis || null; pre.tarea = tareaMay; pre.alAbrir(); }
 };
@@ -519,7 +536,8 @@ window.editarLinea = (id) => {
     calcEstado = {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
-        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, huecosLista: l.huecosLista || null, precio: l.precio }, fresco: true,
+        modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, huecosLista: l.huecosLista || null, precio: l.precio || null }, fresco: true,
+        falta: l.faltaMO || null, sisSinMO: l.faltaMO && typeof sistemaGuardado === 'function' ? (sistemaGuardado(l) || {}).id || null : null,
         sistema: conSis, mod: modoDeLinea(l)
     };
     abrirCalculadora();
@@ -690,14 +708,15 @@ window.renderMedidas = () => {
         const u = l.unidad || unidadDe(l.tipo);
         return `<div class="line">
             <b>${esc(tituloLinea(l))}</b>
-            <span class="amount">${fNum(l.subtotal)} €</span>
-            <small>${l.zona ? esc(l.zona) + ' · ' : ''}${fNum(l.cantidad)}&nbsp;${u} × ${fNum(l.precio)}&nbsp;€/${u}${l.huecos ? ` · descontados ${fNum(l.huecos)}&nbsp;m² de huecos` : ''}${notasLinea(l) ? `<br>${esc(notasLinea(l))}` : ''}</small>
+            <span class="amount">${l.faltaMO ? 'Pendiente' : fNum(l.subtotal) + ' €'}</span>
+            <small>${l.zona ? esc(l.zona) + ' · ' : ''}${fNum(l.cantidad)}&nbsp;${u} ${l.faltaMO ? '' : `× ${fNum(l.precio)}&nbsp;€/${u}`}${l.huecos ? ` · descontados ${fNum(l.huecos)}&nbsp;m² de huecos` : ''}${notasLinea(l) ? `<br>${esc(notasLinea(l))}` : ''}</small>
             <div class="line-actions">
                 <button onclick="editarLinea(${l.id})" class="mini" aria-label="Editar línea">${ICON.edit}</button>
                 <button onclick="borrarLinea(${l.id})" class="mini del" aria-label="Eliminar línea">${ICON.close}</button>
             </div>${typeof htmlFichaLinea === 'function' ? htmlFichaLinea(l) : ''}
         </div>`;
     }).join('') +
+        (typeof htmlFaltaMO === 'function' ? htmlFaltaMO(obraEnCurso.lineas) : '') +
         (t.subtotal > 0 ? `<div class="total-card">
             <div class="ruler thin" aria-hidden="true"></div>
             <div class="kv"><span>Suma de partidas</span><span>${fNum(t.subtotal)} €</span></div>
@@ -889,6 +908,7 @@ function cargarScript(src) {
 }
 
 async function generarPDF(presu, cli) {
+    if (typeof manoObraLista === 'function' && !manoObraLista(presu, 'el PDF')) return 'cancelado';
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
     const firmaUrl = await imagenFirma(presu);
     if (presu.firma && !firmaUrl && !confirm('No encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return 'cancelado';

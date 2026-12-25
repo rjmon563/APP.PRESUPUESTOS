@@ -698,13 +698,36 @@ const alturaMax = (s) => {
     const m = /^Tabique (?:sencillo|doble) (48|70|90)\b.* a (400|600)\b.*?(\d) placas? de/i.exec(n);
     return m && ALTURAS[m[3]] ? ALTURAS[m[3]][m[1]][m[2]] : null;
 };
+// Refuerzo de cada hueco, ajustable en la lista de materiales: montantes por hueco y lo que dobla el canal a cada lado del dintel
+const ajusteHueco = () => { const a = db.ajustes, n = Number(a.huecoMont), v = Number(a.huecoVuelta); return { mont: a.huecoMont != null && n >= 0 ? n : 2, vuelta: a.huecoVuelta != null && v >= 0 ? v : 0.2 }; };
+const cuentaHuecos = (l) => TIPOS_DE_PIE.includes(l.tipo) && l.alcance !== 'encintado' && !!l.sistema && l.sistema.mats.some(m => /^(montante|canal)/i.test(m.n));
+// Huecos con su ancho y tipo. Si solo se saben los m², se toma el lado del cuadrado y se cuenta dintel y antepecho: que sobre y no falte
+const medidasHuecos = (l) => {
+    const med = l.huecosMed || [], li = l.huecosLista || [];
+    return Array.from({ length: Math.max(li.length, med.length) }, (_, i) => med[i] && med[i].a > 0 ? { a: med[i].a, t: med[i].t } : { a: Math.sqrt(li[i] || 1), t: (med[i] || {}).t, est: true });
+};
+// Canal y perimetral por largo real. Devuelve null si no hay medidas o la pieza no va por el borde
+function canalReal(l, s, n) {
+    const a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!(a > 0 && b > 0)) return null;
+    const perfilBorde = /^(angular|perfil (l|u|ud)\b|canal.*(clip|perimetral))/i.test(n), canal = /^canal\b/i.test(n);
+    if (l.tipo === 'techos') {
+        if (dato(s, 'luz')) return canal ? { recto: 2 * Math.max(a, b), din: 0 } : null; // sin cuelgues: canal en las dos paredes donde apoyan los montantes
+        if (!perfilBorde) return null;
+        const t = (l.tramos || []).length > 1 && Math.abs(l.tramos.reduce((x, y) => x + y, 0) - a) < 0.02 ? l.tramos : [a]; // varios techos sumados: cada uno con su perímetro
+        return { recto: t.reduce((x, y) => x + 2 * (y + b), 0), din: 0 };
+    }
+    if (!TIPOS_DE_PIE.includes(l.tipo) || !(canal || perfilBorde)) return null;
+    const k = /\b2x\d/i.test(s.nombre) ? 2 : 1, aj = ajusteHueco();
+    const din = canal && !perfilBorde ? k * medidasHuecos(l).reduce((x, h) => x + (h.est && !h.t || h.t === 'v' ? 2 : 1) * (h.a + 2 * aj.vuelta), 0) : 0;
+    return { recto: 2 * k * a, din };
+}
 // Montantes de un paño contados uno a uno: reparto, el del final y 2 por hueco. El consumo medio se queda corto en paredes pequeñas
 function montantesContados(l, s) {
     const paso = pasoDe(s.nombre), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
     const k = dato(s, 'mult') || 1, luz = dato(s, 'luz');
     if (l.tipo === 'techos') return luz ? { n: k * (Math.ceil(Math.max(a, b) / paso - 1e-6) + 1), h: Math.min(a, b) } : null; // enteros de pared a pared
     if (!TIPOS_DE_PIE.includes(l.tipo)) return null;
-    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + 2 * (l.huecosLista || []).length), h: b };
+    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + ajusteHueco().mont * medidasHuecos(l).length), h: b };
 }
 
 // ---------- Tipo de placa: en tabiques, cada cara la suya ----------
@@ -755,7 +778,9 @@ window.avisosLinea = (l) => {
 const llevaPlaca = (l) => !!l.sistema && l.alcance !== 'encintado' && l.sistema.mats.some(grosorPlaca);
 window.htmlFichaLinea = (l) => {
     const av = avisosLinea(l).map(a => `<div class="aviso-l"><span>⚠ ${esc(a.t)}</span>${a.op.map(o => `<button onclick="cambiarSistemaLinea(${l.id}, ${PARTIDA_SISTEMAS.findIndex(p => p.nombre === o.n)})">${esc(o.n)}${o.hasta ? `<small>hasta ${fNum(o.hasta)} m</small>` : ''}</button>`).join('')}</div>`).join('');
-    return (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${l.tipo === 'tabiques' ? 'Tipo de placa y alicatado' : 'Tipo de placa'}</button>` : '') + av;
+    const sinAncho = cuentaHuecos(l) ? medidasHuecos(l).filter(h => h.est).length : 0;
+    const avH = sinAncho ? `<div class="aviso-l"><span>${sinAncho === 1 ? 'Un hueco sin ancho' : sinAncho + ' huecos sin ancho'}: el canal del dintel va calculado a ojo, por arriba.</span><button onclick="abrirPlacas(${l.id})">Poner el ancho</button></div>` : '';
+    return htmlFaltaLinea(l) + (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${['Tipo de placa', cuentaHuecos(l) && medidasHuecos(l).length ? 'huecos' : '', l.tipo === 'tabiques' ? 'alicatado' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}</button>` : '') + av + avH;
 };
 // Cambia el sistema de una línea ya medida. El precio lo pone siempre el usuario: no se toca
 window.cambiarSistemaLinea = (id, i) => {
@@ -763,8 +788,9 @@ window.cambiarSistemaLinea = (id, i) => {
     const s = db.sistemas.find(x => x.tipo === p.tipo && x.nombre.toLowerCase() === p.nombre.toLowerCase()) || anadirPartida(p), viejo = l.sistema.nombre;
     if (String(l.tarea).toUpperCase() === viejo.toUpperCase()) { l.tarea = s.nombre.toUpperCase(); l.nombre = `${(CONFIG_MEDIDAS[l.tipo] || {}).i || ''} ${l.tarea}${l.zona ? ' - ' + l.zona : ''}`; }
     l.sistema = fotoSistema(s); limpiarPlacas(l);
+    if (l.faltaMO) { const c = calcSistema(s, l); if (!c.faltan) { l.faltaMO = { mat: c.precio, margen: c.margen }; } }
     asegurarGuardado(); guardarBorrador(); renderMedidas();
-    alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);
+    if (!l.faltaMO) alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);
 };
 // La multiuso solo está en 13 mm
 const limpiarPlacas = (l) => { if (l.sistema.mats.some(m => grosorPlaca(m) === '15')) ['placaA', 'placaB'].forEach(k => { if (l[k] === 'multi') delete l[k]; }); };
@@ -774,13 +800,20 @@ window.abrirPlacas = (id) => {
     const de15 = l.sistema.mats.some(m => grosorPlaca(m) === '15'), dos = l.tipo === 'tabiques';
     const sel = (k, t) => `<label class="field"><span>${t}</span><select class="input" onchange="cambiarPlaca('${k}', this.value)"><option value="">Estándar</option>${Object.keys(PLACAS).filter(p => p !== 'multi' || !de15).map(p => `<option value="${p}" ${l[k] === p ? 'selected' : ''}>${PLACAS[p][0].toUpperCase() + PLACAS[p].slice(1)}</option>`).join('')}</select></label>`;
     document.getElementById('hoja-placas-cont').innerHTML = sel('placaA', dos ? 'Placa, cara 1' : 'Placa') + (dos ? sel('placaB', 'Placa, cara 2') +
-        `<label class="field check-l"><input type="checkbox" ${l.alicatado ? 'checked' : ''} onchange="cambiarPlaca('alicatado', this.checked)"><span>Va alicatado</span></label>` : '');
+        `<label class="field check-l"><input type="checkbox" ${l.alicatado ? 'checked' : ''} onchange="cambiarPlaca('alicatado', this.checked)"><span>Va alicatado</span></label>` : '') +
+        (cuentaHuecos(l) && medidasHuecos(l).length ? '<p class="modo-t">Puertas y ventanas</p><p class="small">Para contar el canal: dintel en todas y antepecho en las ventanas. No cambia los m² que cobras.</p>' + medidasHuecos(l).map((h, i) => `<div class="hueco-l"><span>${(l.huecosLista || [])[i] ? fNum(l.huecosLista[i]) + ' m²' : 'Hueco ' + (i + 1)}</span><select class="input" aria-label="Tipo del hueco ${i + 1}" onchange="cambiarHueco(${i}, 't', this.value)"><option value="p" ${h.t === 'p' ? 'selected' : ''}>Puerta</option><option value="v" ${h.t === 'v' ? 'selected' : ''}>Ventana</option></select><input class="input" inputmode="decimal" aria-label="Ancho del hueco ${i + 1} en metros" placeholder="Ancho (m)" value="${h.est ? '' : aTexto(h.a)}" onchange="cambiarHueco(${i}, 'a', this.value)"></div>`).join('') : '');
     document.getElementById('hoja-placas').classList.remove('hidden');
 };
 window.cambiarPlaca = (k, v) => {
     const l = obraEnCurso.lineas.find(x => x.id === lineaPlacas); if (!l) return;
     if (v) l[k] = v; else delete l[k];
     guardarBorrador();
+};
+window.cambiarHueco = (i, k, v) => {
+    const l = obraEnCurso.lineas.find(x => x.id === lineaPlacas); if (!l) return;
+    const m = medidasHuecos(l).map(h => ({ a: h.est ? 0 : h.a, t: h.t || 'p' }));
+    if (k === 't') m[i].t = v; else { const n = numDec(v); m[i].a = n > 0 && n <= 12 ? n : 0; }
+    l.huecosMed = m; guardarBorrador();
 };
 window.cerrarPlacas = () => { document.getElementById('hoja-placas').classList.add('hidden'); lineaPlacas = null; renderMedidas(); };
 
@@ -822,6 +855,8 @@ function pesoLista(mats) {
 }
 const txtPeso = (mats) => { const p = pesoLista(mats); return p.kg ? `Peso aproximado: ${numES(p.kg)} kg. No cuenta ${['tornillos ni piezas pequeñas'].concat(p.sin.map(n => n.toLowerCase())).join(', ni ')}.` : ''; };
 
+const textoCanal = (c) => [`${fNum(c.recto)} m ${c.techo ? 'de borde' : 'de suelo y techo'}`, c.din ? `${fNum(c.din)} m de dinteles y antepechos` : '', c.medio > 0.1 ? `${fNum(c.medio)} m más por consumo medio` : ''].filter(Boolean).join(' + ');
+
 function calcListaObra(lineas, extra) {
     const mapa = new Map(), sin = [], hayCantoneras = (lineas || []).some(l => l.tipo === 'cantoneras');
     (lineas || []).forEach(l => {
@@ -831,7 +866,9 @@ function calcListaObra(lineas, extra) {
         matsDeLinea(l, s).forEach(m => {
             if (!entraMaterial(l, m, hayCantoneras)) return;
             const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
-            const q = m.c * baseMedida(m.por, l);
+            const medio = m.c * baseMedida(m.por, l), cr = m.u === 'ml' && !m.por ? canalReal(l, s, m.n) : null;
+            const q = cr ? Math.max(medio, cr.recto + cr.din) : medio; // por largo real o por consumo medio: vale el que pida más
+            if (cr) { const c = x.canal || (x.canal = { recto: 0, din: 0, medio: 0, techo: l.tipo === 'techos' }); c.recto += cr.recto; c.din += cr.din; c.medio += Math.max(0, q - cr.recto - cr.din); }
             const mt = /^montante/i.test(m.n) ? montantesContados(l, s) : null;
             x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : 0 });
             if (mt && l.tipo === 'techos') x.enteros = true;
@@ -843,6 +880,7 @@ function calcListaObra(lineas, extra) {
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
         const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100) }, f = formatoDe(x.n, x.u);
+        if (x.canal) r.como = textoCanal(x.canal);
         if (!f) return r;
         if (f.lana) {
             r.lana = x.largo || lanaPorNombre(x.n);
@@ -947,7 +985,7 @@ function calcular(){
   } else {
     l.m2=H; var bruta=M2||redondear(L*H), quitar=crit==="no"?0:sumaHuecos(lista,crit);
     if(lista.length&&lista.reduce(function(a,b){return a+b;},0)>=bruta&&bruta>0) av="Los huecos ocupan toda la pared: revisa las medidas.";
-    l.cantidad=redondear(bruta-quitar); if(quitar) l.huecos=quitar; if(lista.length) l.huecosLista=lista;
+    l.cantidad=redondear(bruta-quitar); if(quitar) l.huecos=quitar; if(lista.length){ l.huecosLista=lista; l.huecosMed=hs.map(function(q){ return {a:q.a,t:q.n==="Puerta"?"p":"v"}; }); }
     como=(M2?"":fNum(L)+" × "+fNum(H)+" = ")+fNum(bruta)+" m²"+(lista.length?(quitar?" − "+fNum(quitar)+" m² de huecos":" (los huecos no se descuentan)"):"");
     if(t==="tabicas"&&enc&&Math.min(L,H)<=0.6){ l.porMl=true; l.cantidad=Math.max(L,H); u="ml"; como="Tabica de "+fNum(Math.min(L,H))+" m de alto: hasta 0,60 se cobra por ml → "+fNum(l.cantidad)+" ml"; }
     if(t==="tabiques"&&enc){ l.cantidad=redondear(l.cantidad*2); l.caras="dos"; como="("+como+") × 2 caras"; }
@@ -963,7 +1001,7 @@ function calcular(){
   var sx=enc||cant?{}:sisDe(t).find(function(x){return x.nombre===elegido[t];}), k2=sx.mult||1, paso=pasoDe(l.sistema.nombre), nota="";
   r.mats.forEach(function(m){ if(!m.contados) return; m.cont=m.contados;
     if(sx.luz) nota="Montantes enteros de "+fNum(Math.min(L,H))+" m, en el sentido corto: "+m.cont+".";
-    else if(m.piezas>m.medio){ var hu=2*k2*hs.length; nota="Montantes contados en esta pared: "+(m.cont-hu)+" de reparto"+(hu?" + "+hu+" de los huecos":"")+". Por consumo medio saldrían "+m.medio+"."; }
+    else if(m.piezas>m.medio){ var hu=ajusteHueco().mont*k2*hs.length; nota="Montantes contados en esta pared: "+(m.cont-hu)+" de reparto"+(hu?" + "+hu+" de los huecos":"")+". Por consumo medio saldrían "+m.medio+"."; }
     else delete m.cont; });
   // Altura, luz y alicatado
   var ojo=[], mx=(t==="tabiques"||t==="trasdosados")&&!enc&&!av?altMax(l.sistema.nombre):null, una=/ 1 placa /.test(l.sistema.nombre);
@@ -982,7 +1020,7 @@ function calcular(){
 }
 // De dónde sale cada cantidad: consumo × medida
 function sale(m){
-  if(m.cont) return m.cont+" montantes contados uno a uno";
+  if(m.cont) return m.cont+" montantes contados uno a uno"; if(m.como) return m.como;
   var x=matsDeLinea(E.res.l,E.res.l.sistema).find(function(y){ return y.n===m.n&&y.u===m.u; }), ex=Math.min(100,val("extra")), mlc=E.tipo==="cantoneras"||E.res.u==="ml"; if(!x||!x.c||!m.neto) return "";
   var base=m.neto/(1+ex/100)/x.c, u=x.por==="ml"||(mlc&&!x.por)?"ml":x.por?"m":"m²";
   var car=E.tipo==="tabiques"&&!x.por&&/^(cinta de|pasta)/i.test(x.n)?2:1; if(car===2){ base*=2; u="m² de cara"; }
