@@ -1,42 +1,27 @@
-// Primero la red (para recibir siempre la última versión), pero sin esperar de más:
-// si la red tarda más de ESPERA_RED ms o no hay cobertura, se usa la copia guardada.
-const CACHE_NAME = "presupro-v38";
-const ESPERA_RED = 3500;
-const FILES = ["./", "./index.html", "./app.js",
-  "./styles.css", "./partes.js", "./sistemas.js", "./uso.js", "./medidor.js", "./inicio.js", "./firma.js", "./manifest.json", "./icon-192.png", "./icon-512.png"];
-// Librerías de PDF: pesadas, se guardan aparte para que, si fallan, no impidan guardar lo demás
-const LIBS = ["./libs/html2pdf.bundle.min.js", "./libs/jspdf.umd.min.js"];
+// Web pública (raíz). Sustituye al service worker de la aplicación, que hasta la versión 38 vivía aquí.
+// Guarda solo la web, para que un icono antiguo abra también sin cobertura. La aplicación tiene el suyo en app/.
+const CACHE = "presupro-web-v39", ESPERA = 3500;
+const BASE = new URL("./", self.location).pathname;
+const PROPIAS = [BASE, BASE + "index.html", BASE + "icon-192.png"];
 
 self.addEventListener("install", e => {
   self.skipWaiting();
-  e.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(FILES).catch(() => {});
-    await Promise.all(LIBS.map(u => cache.add(u).catch(() => {})));
-  })());
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all([BASE, BASE + "icon-192.png"].map(u => fetch(u, { cache: "no-cache" }).then(r => r.ok && c.put(u, r)).catch(() => {})))));
 });
-
+// Fuera las copias de la aplicación vieja («presupro-v…») y de webs anteriores. Las de app/ («presupro-app-…») no se tocan
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^presupro-(v|web-)/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-
-async function redPrimero(e) {
-  const req = e.request;
-  const cache = await caches.open(CACHE_NAME);
-  // ignoreSearch: la página pide app.js?v=N y lo precargado es app.js
-  const copia = await cache.match(req, { ignoreSearch: true });
-  const red = fetch(req, { cache: "no-cache" }).then(res => {
-    if (res.ok) cache.put(req, res.clone());
-    return res;
-  });
-  e.waitUntil(red.catch(() => {})); // si se responde con la copia, la actualización termina en segundo plano
+async function webPrimeroRed(e, ruta) {
+  const cache = await caches.open(CACHE), clave = ruta === BASE + "index.html" ? BASE : ruta, copia = await cache.match(clave);
+  const red = fetch(e.request, { cache: "no-cache" }).then(r => { if (r.ok) cache.put(clave, r.clone()); return r; });
+  e.waitUntil(red.catch(() => {}));
   if (!copia) return red;
-  const limite = new Promise(r => setTimeout(() => r(copia), ESPERA_RED));
-  return Promise.race([red.catch(() => copia), limite]);
+  return Promise.race([red.catch(() => copia), new Promise(ok => setTimeout(() => ok(copia), ESPERA))]);
 }
-
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
-  if (new URL(e.request.url).origin !== location.origin) return; // fuentes y demás van por su cuenta
-  e.respondWith(redPrimero(e));
+  const u = new URL(e.request.url);
+  if (u.origin !== location.origin || !PROPIAS.includes(u.pathname)) return; // app/ y lo demás, sin intervenir
+  e.respondWith(webPrimeroRed(e, u.pathname));
 });

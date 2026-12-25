@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>PresuPro</title>
+    <meta name="presupro-version" content="39">
+    <meta name="robots" content="noindex">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0b3a6e">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
+    <link rel="stylesheet" href="styles.css?v=39">
+</head>
+<body class="con-tabbar">
+
+    <!-- Inicio -->
+    <div id="pantalla-inicio" class="screen">
+        <header class="appbar">
+            <h1 class="brand">Presu<span>Pro</span></h1>
+        </header>
+        <div class="ruler" aria-hidden="true"></div>
+        <div class="accs">
+            <button class="acc acc-1" onclick="nuevoPresupuesto()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>Nuevo presupuesto</button>
+            <button class="acc acc-2" onclick="abrirMedidor('inicio')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M8 16l-1.5-1.5M11 13l-1.5-1.5M14 10l-1.5-1.5"/></svg>Medir</button>
+        </div>
+        <div id="aviso-borrador"></div>
+        <div id="aviso-copia"></div>
+        <div id="aviso-sistemas"></div>
+        <div id="inicio-espera"></div>
+        <h2 id="inicio-titulo" class="h-sec">Presupuestos</h2>
+        <label id="buscar-presus-box" class="search hidden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="buscar-presus" type="search" placeholder="Obra, cliente o número" aria-label="Buscar presupuesto" autocomplete="off" oninput="renderListaInicio()">
+        </label>
+        <div id="inicio-filtros" class="filtros" role="group" aria-label="Filtrar por estado"></div>
+        <div id="lista-presus"></div>
+        <a class="btn-link enlace-web" href="../">Ver la web y la calculadora</a>
+    </div>
+
+    <!-- Un presupuesto: estado, siguiente paso e historial -->
+    <div id="pantalla-presupuesto" class="hidden screen screen-pad">
+        <button class="back" onclick="volverDePresupuesto()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
+        <div id="presu-cont"></div>
+    </div>
+
+    <!-- Clientes -->
+    <div id="pantalla-clientes" class="hidden screen screen-pad">
+        <h2 class="h-screen">Clientes</h2>
+        <button id="fab-cliente" class="btn btn-primary btn-ico hidden" style="margin-bottom:18px" onclick="nuevoCliente()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nuevo cliente
+        </button>
+        <label id="buscar-clientes-box" class="search hidden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="buscar-clientes" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" autocomplete="off" oninput="renderListaClientes()">
+        </label>
+        <div id="lista-clientes"></div>
+    </div>
+
+    <!-- Agenda -->
+    <div id="pantalla-calendario" class="hidden screen screen-pad">
+        <button class="back" onclick="irAPantalla('ajustes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Mi empresa</button>
+        <h2 class="h-screen">Agenda de obra</h2>
+        <div class="cal-nav">
+            <button onclick="cambiarMes(-1)" aria-label="Mes anterior">◀</button>
+            <div id="mes-actual">Mes</div>
+            <button onclick="cambiarMes(1)" aria-label="Mes siguiente">▶</button>
+        </div>
+        <div id="calendario-grid"></div>
+        <div id="detalle-dia" class="day-detail hidden">
+            <p id="fecha-seleccionada"></p>
+            <textarea id="nota-dia" placeholder="¿Qué hay que hacer ese día?" oninput="guardarEventoDia()"></textarea>
+        </div>
+    </div>
+
+    <!-- Nuevo cliente -->
+    <div id="pantalla-nuevo-cliente" class="hidden screen screen-pad">
+        <button class="back" onclick="cancelarFormularioCliente()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
+        <h2 class="h-screen" id="titulo-form-cliente">Nuevo cliente</h2>
+        <label class="field"><span>Nombre del cliente</span><input id="cli-nombre" type="text" autocomplete="off"></label>
+        <label class="field"><span>CIF / NIF</span><input id="cli-cif" type="text" autocomplete="off"></label>
+        <label class="field"><span>Teléfono</span><input id="cli-tel" type="tel" autocomplete="off"></label>
+        <label class="field"><span>Dirección</span><input id="cli-dir" type="text" autocomplete="off"></label>
+        <label class="field"><span>Código postal</span><input id="cli-cp" type="text" inputmode="numeric" autocomplete="off"></label>
+        <button class="btn btn-primary" id="btn-guardar-cliente" onclick="guardarDatosCliente()">Guardar cliente</button>
+    </div>
+
+    <!-- Mis sistemas -->
+    <div id="pantalla-sistemas" class="hidden screen screen-pad">
+        <h2 class="h-screen">Mis sistemas</h2>
+        <p class="small-p">Un sistema es una composición (p. ej. un tabique) con los materiales que lleva por m², tu mano de obra y tu margen. Al medir lo eliges y el precio sale solo.</p>
+        <div id="sistemas-lista"></div>
+        <p class="sub">Precios</p>
+        <button class="row-link" onclick="irAPantalla('materiales')">
+            <span class="row-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg></span>
+            <span class="row-txt"><b>Mis materiales y precios</b><small>Tarifa y descuento de cada material</small></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+    </div>
+
+    <!-- Mis materiales -->
+    <div id="pantalla-materiales" class="hidden screen screen-pad">
+        <button class="back" onclick="irAPantalla('sistemas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Sistemas</button>
+        <h2 class="h-screen">Mis materiales</h2>
+        <label class="field"><span>Descuento general sobre tarifa (%)</span><input id="mat-dto" type="text" inputmode="decimal" oninput="cambiarDtoGeneral(this.value)"></label>
+        <p class="small-p">Lo que ves a la derecha es el precio neto (tarifa menos descuento). Cuando cambie un precio, tócalo y corrígelo: todos tus sistemas se actualizan.</p>
+        <label class="field"><input id="mat-buscar" type="text" placeholder="Buscar material…" oninput="filtrarMateriales()"></label>
+        <div id="materiales-lista"></div>
+        <button class="btn btn-primary" style="margin-top:14px" onclick="nuevoMaterial()">+ Nuevo material</button>
+    </div>
+
+    <!-- Editar un sistema -->
+    <div id="pantalla-sistema" class="hidden screen screen-pad" style="padding-bottom:60px">
+        <button class="back" onclick="irAPantalla('sistemas')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Sistemas</button>
+        <h2 id="sistema-titulo" class="h-screen">Sistema</h2>
+        <div id="sistema-form"></div>
+    </div>
+
+    <!-- Medidor a pie de obra -->
+    <div id="pantalla-medidor" class="hidden screen screen-pad" style="padding-bottom:60px">
+        <button class="back" onclick="volverDeMedidor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
+        <h2 class="h-screen">Medir</h2>
+        <div id="med-opciones"></div>
+        <form onsubmit="event.preventDefault(); anadirMedida(false)" autocomplete="off">
+            <label class="field"><span>Estancia (opcional)</span><input id="med-est" type="text" placeholder="Salón"></label>
+            <div class="med-campos">
+                <label class="field"><span id="med-lab-a">Largo</span><input id="med-a" type="text" inputmode="decimal" enterkeyhint="next" onfocus="this.select()"></label>
+                <button type="button" class="med-mas" aria-label="Sumar otro tramo" onclick="sumarTramo()">+</button>
+                <label id="med-caja-b" class="field"><span id="med-lab-b">Alto o ancho</span><input id="med-b" type="text" inputmode="decimal" enterkeyhint="done" onfocus="this.select()"></label>
+            </div>
+            <div id="med-tramos" class="tramos" aria-live="polite"></div>
+            <p id="med-aviso" class="med-aviso" role="alert"></p>
+            <button id="med-anadir" type="submit" class="btn btn-primary">Añadir pared</button>
+            <button id="med-hueco" type="button" class="btn btn-light hidden" onclick="anadirMedida(true)">Restar como hueco de la última pared</button>
+        </form>
+        <div id="med-lista"></div>
+        <div id="med-total"></div>
+        <div id="med-acciones"></div>
+    </div>
+
+    <!-- Mis datos -->
+    <div id="pantalla-ajustes" class="hidden screen screen-pad">
+        <h2 class="h-screen">Mi empresa</h2>
+        <button class="row-link" style="margin-bottom:18px" onclick="irAPantalla('calendario')">
+            <span class="row-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></span>
+            <span class="row-txt"><b>Agenda de obra</b><small>Tus notas por día</small></span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <p class="sub" style="margin-top:0">Tus datos fiscales (salen en los PDF)</p>
+        <div class="logo-emp">
+            <div id="logo-vista" class="logo-vista"></div>
+            <div class="logo-btns">
+                <button id="btn-logo" class="btn btn-light" onclick="document.getElementById('logo-file').click()">Subir logo</button>
+                <button id="btn-logo-quitar" class="btn btn-light hidden" onclick="quitarLogo()">Quitar</button>
+            </div>
+            <input type="file" id="logo-file" class="hidden" accept="image/*" onchange="subirLogo(event)">
+        </div>
+        <label class="field"><span>Tu nombre o empresa</span><input id="config-nombre" type="text"></label>
+        <label class="field"><span>Tu CIF</span><input id="config-cif" type="text"></label>
+        <label class="field"><span>Teléfono</span><input id="config-tel" type="tel"></label>
+        <label class="field"><span>Email</span><input id="config-email" type="email"></label>
+        <label class="field"><span>Dirección</span><input id="config-dir" type="text"></label>
+        <div class="row2">
+            <label class="field"><span>CP</span><input id="config-cp" type="text" inputmode="numeric"></label>
+            <label class="field"><span>Ciudad</span><input id="config-ciudad" type="text"></label>
+        </div>
+        <label class="field"><span>Prefijo de los partes (opcional, p. ej. BCN)</span><input id="config-prefParte" type="text"></label>
+        <label class="field"><span>Siguiente nº de presupuesto</span><input id="config-nPresu" type="number" inputmode="numeric"></label>
+        <label class="field"><span>Condiciones (salen al pie del PDF)</span><textarea id="config-condiciones" rows="4"></textarea></label>
+        <button class="btn btn-primary" onclick="guardarAjustes()">Guardar configuración</button>
+
+        <div class="group">
+            <h3>Resumen de presupuestos</h3>
+            <div id="resumen-iva-lista"></div>
+        </div>
+
+        <div class="group">
+            <h3>Copia de seguridad</h3>
+            <div class="two-btn">
+                <button class="btn btn-light" onclick="exportarDatos()">Exportar</button>
+                <button class="btn btn-light" onclick="document.getElementById('import-file').click()">Importar</button>
+            </div>
+            <p id="info-copia" class="small center"></p>
+        <a class="btn-link enlace-web" href="../">Ver la web y la calculadora</a>
+            <p id="version" class="small center"></p>
+            <input type="file" id="import-file" class="hidden" accept=".json" onchange="importarDatos(event)">
+        </div>
+
+        <div class="group">
+            <h3>Uso anónimo</h3>
+            <p class="small" style="margin-top:0">Para saber si la app sirve, se cuentan avisos anónimos: abrir la app, crear un presupuesto, un parte… Nunca se envían tus clientes, precios, textos ni fotos.</p>
+            <div class="kv"><span>Estado</span><span id="uso-estado"></span></div>
+            <button id="uso-boton" class="btn btn-light" style="margin-top:10px" onclick="alternarUso()">Desactivar</button>
+            <p id="uso-codigo" class="small center"></p>
+        </div>
+
+        <div class="group">
+            <h3>Tu opinión</h3>
+            <p class="small">¿Algo te falla, te sobra o te falta? Cuéntamelo y la mejoro.</p>
+            <button id="btn-opinion-ajustes" class="btn btn-dark" onclick="enviarOpinion()">Enviar opinión por WhatsApp</button>
+        </div>
+    </div>
+
+    <!-- Ficha del cliente -->
+    <div id="pantalla-expediente" class="hidden screen screen-pad">
+        <button class="back" onclick="irAPantalla('clientes')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Clientes</button>
+        <div id="ficha-cliente-detalle"></div>
+        <div class="new-presu">
+            <b>Nuevo presupuesto</b>
+            <input id="input-nombre-obra" class="input" type="text" placeholder="Nombre de la obra">
+            <button class="btn btn-dark" onclick="confirmarNombreObra()">Empezar medición</button>
+        </div>
+    </div>
+
+    <!-- Parte de trabajo -->
+    <div id="pantalla-parte" class="hidden screen screen-pad" style="padding-bottom:60px">
+        <button class="back" onclick="cerrarParte()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
+        <h2 class="h-screen">Parte de trabajo</h2>
+        <div class="client-head" style="padding:14px 18px"><h2 id="parte-cliente" style="font-size:24px"></h2></div>
+        <div class="row2b">
+            <label class="field"><span>Nº de parte</span><input id="parte-num" type="text" oninput="editarCampoParte('numero', this.value)"></label>
+            <label class="field"><span>Fecha</span><input id="parte-fecha" type="date" onchange="editarCampoParte('fecha', this.value)"></label>
+        </div>
+        <label class="field"><span>Obra o dirección</span><input id="parte-obra" type="text" oninput="editarCampoParte('obra', this.value)"></label>
+        <p class="sub">Trabajos realizados</p>
+        <div id="parte-presu-box" class="field hidden"><select id="parte-presu" class="input" onchange="cargarDesdePresupuesto(this.value)" aria-label="Traer trabajos de un presupuesto"></select></div>
+        <div id="parte-lineas"></div>
+        <button class="btn btn-light" onclick="anadirLineaParte()">Añadir trabajo</button>
+        <label class="field" style="margin-top:16px"><span>Observaciones</span><textarea id="parte-obs" rows="3" oninput="editarCampoParte('obs', this.value)"></textarea></label>
+        <p class="sub">Fotos de los trabajos</p>
+        <div id="parte-fotos" class="fotos-grid"></div>
+        <div class="two-btn" style="margin-top:10px">
+            <button class="btn btn-light" onclick="document.getElementById('parte-cam').click()">Hacer foto</button>
+            <button class="btn btn-light" onclick="document.getElementById('parte-gal').click()">Elegir de la galería</button>
+        </div>
+        <input type="file" id="parte-cam" class="hidden" accept="image/*" capture="environment" onchange="anadirFotosParte(this.files); this.value=''">
+        <input type="file" id="parte-gal" class="hidden" accept="image/*" multiple onchange="anadirFotosParte(this.files); this.value=''">
+        <p class="sub">Conforme del cliente</p>
+        <div class="firma-box"><canvas id="firma-canvas" aria-label="Firma del cliente"></canvas></div>
+        <button class="btn-link" onclick="limpiarFirma()">Borrar firma</button>
+        <label class="field"><span>Nombre de quien firma</span><input id="parte-firmante" type="text" oninput="editarCampoParte('firmante', this.value)"></label>
+        <p id="parte-estado" class="small center" style="min-height:20px"></p>
+        <button id="parte-pdf" class="btn btn-primary" onclick="generarPartePDF()">PDF y enviar</button>
+    </div>
+
+    <!-- Obra en curso -->
+    <div id="pantalla-trabajo" class="hidden screen screen-pad" style="padding-bottom:120px">
+        <div class="work-head">
+            <div>
+                <h2 id="titulo-obra-actual" class="work-title" onclick="renombrarObra()" title="Toca para cambiar el nombre"></h2>
+                <input type="date" id="fecha-obra" class="work-date" onchange="cambiarFechaObra(this.value)">
+                <div id="aviso-edicion" class="work-edit"></div>
+            </div>
+            <div class="work-actions">
+                <button class="btn-pdf" onclick="guardarObraCompleta()">PDF</button>
+                <button class="icon-btn" aria-label="Cerrar" onclick="irAPantalla('inicio')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="seg" role="group" aria-label="IVA">
+            <button id="btn-iva-21" class="iva-btn on" onclick="cambiarIVA(21)">IVA 21%</button>
+            <button id="btn-iva-10" class="iva-btn" onclick="cambiarIVA(10)">IVA 10%</button>
+            <button id="btn-iva-0" class="iva-btn" onclick="cambiarIVA(0)">Sin IVA</button>
+        </div>
+        <div id="lista-medidas-obra"></div>
+        <div id="modo-trabajo"></div>
+        <button class="btn btn-dark btn-ico btn-medir" onclick="abrirMedidor('trabajo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M8 16l-1.5-1.5M11 13l-1.5-1.5M14 10l-1.5-1.5"/></svg>Medir con metro o láser</button>
+        <div id="botones-trabajo" class="tiles"></div>
+    </div>
+
+    <!-- Nuevo presupuesto, o poner el cliente al final -->
+    <div id="hoja-obra" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hobra-titulo">
+        <div class="sheet">
+            <h3 id="hobra-titulo">Nuevo presupuesto</h3>
+            <label class="field"><span>Nombre de la obra</span><input id="hobra-nombre" type="text" placeholder="Opcional" autocomplete="off"></label>
+            <label class="field"><span>Cliente</span><select id="hobra-cliente" class="input" onchange="cambiaClienteHoja()"></select></label>
+            <label id="hobra-caja-nuevo" class="field hidden"><span>Nombre del cliente nuevo</span><input id="hobra-cli-nuevo" type="text" autocomplete="off"></label>
+            <p id="hobra-aviso" class="med-aviso" role="alert"></p>
+            <button id="hobra-ok" class="btn btn-primary" onclick="aceptarHojaObra()">Empezar a medir</button>
+            <button class="btn btn-light" onclick="cerrarHojaObra()">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Guardar un presupuesto que ya existía -->
+    <div id="modal-guardar" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="guardar-titulo">
+        <div class="sheet">
+            <h3 id="guardar-titulo">Guardar presupuesto</h3>
+            <p id="guardar-texto"></p>
+            <button id="guardar-sobrescribir" class="btn btn-primary"></button>
+            <button id="guardar-nuevo" class="btn btn-dark"></button>
+            <button id="guardar-volver" class="btn btn-light">Volver sin guardar</button>
+        </div>
+    </div>
+
+    <!-- Material: crear o editar -->
+    <div id="hoja-material" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hoja-material-titulo">
+        <div class="sheet tall">
+            <h3 id="hoja-material-titulo">Material</h3>
+            <label class="field"><span>Nombre</span><input id="mat-nombre" type="text" placeholder="p. ej. Placa estándar 13 mm"></label>
+            <div class="row2b">
+                <label class="field"><span>Unidad</span><select id="mat-unidad" class="input"></select></label>
+                <label class="field"><span>Precio de tarifa (€)</span><input id="mat-pvp" type="text" inputmode="decimal"></label>
+            </div>
+            <label class="field"><span>Descuento propio (%), vacío = el general</span><input id="mat-dto-propio" type="text" inputmode="decimal"></label>
+            <p id="mat-aviso" class="small-p" style="color:var(--danger);font-weight:700"></p>
+            <button class="btn btn-primary" onclick="guardarMaterial()">Guardar</button>
+            <button class="btn btn-light" onclick="cerrarHojaMaterial()">Cancelar</button>
+            <button id="mat-borrar" class="btn-link-danger" onclick="borrarMaterial()">Borrar material</button>
+        </div>
+    </div>
+
+    <!-- Sistema: elegir un material -->
+    <div id="hoja-pick-material" class="hidden sheet-bg" role="dialog" aria-modal="true">
+        <div class="sheet tall">
+            <h3>Añadir material</h3>
+            <input id="pick-mat-buscar" class="input" type="text" placeholder="Buscar…" oninput="listaPickMaterial()">
+            <div id="pick-mat-lista" style="display:grid;gap:8px"></div>
+            <button class="btn btn-dark" onclick="sisNuevoMaterial()">+ Crear material nuevo</button>
+            <button class="btn btn-light" onclick="cerrarPickMaterial()">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Lista de materiales de la obra -->
+    <div id="hoja-lista-obra" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="lista-obra-titulo">
+        <div class="sheet tall">
+            <h3 id="lista-obra-titulo">Lista de materiales</h3>
+            <label class="field"><span>Añadir de más (%)</span><input id="lista-obra-extra" type="text" inputmode="decimal" placeholder="0" oninput="cambiarExtraLista(this.value)"></label>
+            <div id="lista-obra-huecos" class="row2b hidden"><label class="field"><span>Montantes por hueco</span><input id="lista-obra-mont" type="text" inputmode="numeric" oninput="cambiarRefuerzo('huecoMont', this.value)"></label><label class="field"><span>Doblez del dintel, cada lado (cm)</span><input id="lista-obra-vuelta" type="text" inputmode="decimal" oninput="cambiarRefuerzo('huecoVuelta', this.value)"></label></div>
+            <div id="lista-obra-cont" class="group"></div>
+            <button id="lista-obra-wa" class="btn btn-primary" onclick="enviarListaObra()">Enviar por WhatsApp</button>
+            <button id="lista-obra-copiar" class="btn btn-dark" onclick="copiarListaObra()">Copiar texto</button>
+            <button class="btn btn-light" onclick="cerrarListaObra()">Cerrar</button>
+        </div>
+    </div>
+
+    <!-- Firma del cliente -->
+    <div id="hoja-firma" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hfirma-titulo">
+        <div class="sheet tall">
+            <h3 id="hfirma-titulo">Presupuesto</h3>
+            <div id="hfirma-texto" class="group"></div>
+            <p id="hfirma-acepto"></p>
+            <label class="field"><span>Nombre de quien firma</span><input id="hfirma-nombre" class="input" type="text" autocomplete="off"></label>
+            <div class="firma-box"><canvas id="hfirma-lienzo" aria-label="Firma aquí con el dedo"></canvas></div>
+            <button class="btn-link" onclick="borrarTrazo()">Borrar y firmar otra vez</button>
+            <p id="hfirma-aviso" class="small" role="alert"></p>
+            <button class="btn btn-primary" onclick="guardarFirmaPresu()">Aceptar y firmar</button>
+            <button class="btn btn-light" onclick="cerrarFirmaPresu()">Volver sin firmar</button>
+        </div>
+    </div>
+
+    <!-- Tipo de placa de una línea -->
+    <div id="hoja-placas" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hoja-placas-t">
+        <div class="sheet tall">
+            <h3 id="hoja-placas-t">Placa y huecos</h3>
+            <p>Cambia la lista de materiales y sale escrito en el presupuesto. El precio no cambia: ajústalo tú.</p>
+            <div id="hoja-placas-cont"></div>
+            <button class="btn btn-primary" onclick="cerrarPlacas()">Hecho</button>
+        </div>
+    </div>
+
+    <!-- Medir: elegir sistema -->
+    <div id="hoja-elegir-sistema" class="hidden sheet-bg" role="dialog" aria-modal="true">
+        <div class="sheet tall">
+            <h3>¿Qué sistema?</h3>
+            <p>Con el sistema salen los materiales que hacen falta. El precio lo puedes cambiar al medir.</p>
+            <div id="elegir-sis-lista" style="display:grid;gap:8px"></div>
+            <button class="btn btn-light" onclick="elegirSistemaOtro()">Sin sistema: no calcula materiales</button>
+            <button class="btn-link" onclick="elegirSistemaCancelar()">Cancelar</button>
+        </div>
+    </div>
+
+    <!-- Calculadora -->
+    <div id="modal-calc" class="hidden calc">
+        <div class="ruler" aria-hidden="true"></div>
+        <div class="calc-top">
+            <p id="calc-titulo" class="calc-title">Medida</p>
+            <div id="calc-display" class="calc-display">0</div>
+        </div>
+        <div class="keys">
+            <button class="key" onclick="teclear('7')">7</button>
+            <button class="key" onclick="teclear('8')">8</button>
+            <button class="key" onclick="teclear('9')">9</button>
+            <button class="key del" onclick="teclear('DEL')" aria-label="Borrar">C</button>
+            <button class="key" onclick="teclear('4')">4</button>
+            <button class="key" onclick="teclear('5')">5</button>
+            <button class="key" onclick="teclear('6')">6</button>
+            <button class="key op" onclick="teclear('+')" aria-label="Sumar tramo">+</button>
+            <button class="key" onclick="teclear('1')">1</button>
+            <button class="key" onclick="teclear('2')">2</button>
+            <button class="key" onclick="teclear('3')">3</button>
+            <button class="key exit" onclick="cerrarCalc()">Salir</button>
+            <button class="key" onclick="teclear('0')">0</button>
+            <button class="key" onclick="teclear('.')">,</button>
+            <button class="key ok" onclick="teclear('OK')">OK</button>
+        </div>
+    </div>
+
+    <!-- Barra de secciones (abajo, siempre a mano con el pulgar) -->
+    <nav id="tabbar" class="tabbar" aria-label="Secciones">
+        <button data-tab="inicio" aria-current="page" onclick="irAPantalla('inicio')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg></span>Inicio</button>
+        <button data-tab="clientes" onclick="irAPantalla('clientes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Clientes</button>
+        <button data-tab="sistemas" onclick="irAPantalla('sistemas')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>Sistemas</button>
+        <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
+    </nav>
+
+    <script src="app.js?v=39"></script>
+    <script src="partes.js?v=39"></script>
+    <script src="sistemas.js?v=39"></script>
+    <script src="uso.js?v=39"></script>
+    <script src="medidor.js?v=39"></script>
+    <script src="inicio.js?v=39"></script>
+    <script src="firma.js?v=39"></script>
+</body>
+</html>
