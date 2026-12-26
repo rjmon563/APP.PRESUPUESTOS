@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '40';
+const VERSION = '41';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -1129,11 +1129,19 @@ window.subirLogo = (event) => {
 };
 window.quitarLogo = () => { if (!confirm('¿Quitar el logo de tus PDF?')) return; delete db.ajustes.logo; asegurarGuardado(); renderLogo(); };
 
+// Todas las fotos y firmas, o null si no se pueden leer. Se intenta dos veces, la segunda abriendo de nuevo el almacén
+async function leerMedios() {
+    for (let i = 0; i < 2; i++) try { return await medios.todo(); } catch (e) { medios._db = null; }
+    return null;
+}
+// Sin fotos no se pone «_medios»: así, al importarla, se quedan las que haya en el móvil
+const blobCopia = (m) => new Blob([JSON.stringify(Object.assign({}, db, m ? { _medios: m } : {}))], { type: 'application/json' });
+
 window.exportarDatos = async () => {
-    const nombre = `PRESUPRO_BACKUP_${hoyISO()}.json`;
-    let datosMedios = {};
-    try { if (typeof medios !== 'undefined') datosMedios = await medios.todo(); } catch (e) { }
-    const blob = new Blob([JSON.stringify(Object.assign({}, db, { _medios: datosMedios }))], { type: 'application/json' });
+    const datosMedios = await leerMedios(), completa = !!datosMedios;
+    if (!completa && !confirm('No se han podido leer las fotos y las firmas.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar mientras tanto una copia SIN fotos ni firmas? No contará como copia hecha.')) return;
+    const nombre = `PRESUPRO_BACKUP_${completa ? '' : 'SIN_FOTOS_'}${hoyISO()}.json`;
+    const blob = blobCopia(datosMedios);
     let hecho = false;
     try {
         const file = new File([blob], nombre, { type: 'application/json' });
@@ -1143,6 +1151,7 @@ window.exportarDatos = async () => {
         }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     if (!hecho) descargarBlob(blob, nombre);
+    if (!completa) return; // el aviso de copia pendiente sigue saliendo
     db.ajustes.ultimaCopia = Date.now();
     asegurarGuardado();
     renderAvisoCopia();
@@ -1167,10 +1176,10 @@ window.importarDatos = async (event) => {
     event.target.value = '';
     if (!copiaValida(json)) return alert('Ese archivo no es una copia de PresuPro o está dañado. No se ha cambiado nada.');
     const nuevos = json._medios || null; delete json._medios;
-    let actuales; try { actuales = await medios.todo(); } catch (e) { actuales = null; }
+    const actuales = await leerMedios();
     const hay = db.clientes.length || db.materiales.length || db.sistemas.length || Object.keys(db.agenda).length;
-    if (!confirm(`Copia: ${contarDatos(json, Object.keys(nuevos || {}).length)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, Object.keys(actuales || {}).length)}.${hay ? '\n\nAntes se descargará una copia de lo actual, por si acaso.' : ''}\n\n¿Importar?`)) return;
-    if (hay) descargarBlob(new Blob([JSON.stringify(Object.assign({}, db, { _medios: actuales || {} }))], { type: 'application/json' }), `PRESUPRO_ANTES_DE_IMPORTAR_${hoyISO()}.json`);
+    if (!confirm(`Copia: ${contarDatos(json, Object.keys(nuevos || {}).length)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, Object.keys(actuales || {}).length)}.${nuevos ? '' : '\n\nEsta copia no lleva fotos ni firmas: se quedan las de este móvil.'}${hay ? '\n\nAntes se descargará una copia de lo actual, por si acaso.' + (actuales ? '' : ' Irá SIN fotos ni firmas, porque no se han podido leer.') : ''}\n\n¿Importar?`)) return;
+    if (hay) descargarBlob(blobCopia(actuales), `PRESUPRO_ANTES_DE_IMPORTAR_${actuales ? '' : 'SIN_FOTOS_'}${hoyISO()}.json`);
     json.ajustes = Object.assign({}, AJUSTES_DEFECTO, json.ajustes || {}); if (!json.agenda) json.agenda = {}; if (!json.materiales) json.materiales = []; if (!json.sistemas) json.sistemas = [];
     try {
         if (nuevos) await medios.anadir(nuevos); // 1) fotos nuevas, sin tocar las que hay
@@ -1180,7 +1189,7 @@ window.importarDatos = async (event) => {
         try { if (nuevos && actuales) { await medios.anadir(actuales); await medios.conservar(Object.keys(actuales)); } } catch (e2) { }
         return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
     }
-    if (nuevos) await medios.conservar(Object.keys(nuevos)); // 3) ahora sí se quitan las fotos viejas
+    if (nuevos && actuales) try { await medios.conservar(Object.keys(nuevos)); } catch (e) { } // 3) ahora sí se quitan las fotos viejas, si están a salvo en la copia de antes
     db = json;
     try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, Object.keys(nuevos || {}).length)); } catch (e) { }
     location.reload();

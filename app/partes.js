@@ -11,7 +11,7 @@ const medios = {
         if (!this._db) this._db = new Promise((res, rej) => {
             const r = indexedDB.open('presupro_medios', 1);
             r.onupgradeneeded = () => r.result.createObjectStore('kv');
-            r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+            r.onsuccess = () => res(r.result); r.onerror = () => { this._db = null; rej(r.error); }; // si falla, la próxima vez se vuelve a intentar
         });
         return this._db;
     },
@@ -30,10 +30,10 @@ const medios = {
     },
     async todo() {
         const d = await this.abrir();
-        return new Promise(res => {
+        return new Promise((res, rej) => {
             const out = {}; const q = d.transaction('kv').objectStore('kv').openCursor();
             q.onsuccess = e => { const c = e.target.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); };
-            q.onerror = () => res(out);
+            q.onerror = () => rej(q.error); // a medias no vale: quien lo pide tiene que saberlo
         });
     },
     // Todo en una sola operación: o entran todas o ninguna
