@@ -202,6 +202,17 @@ details.tune .fields{padding-bottom:1rem}
 .guide .g-num{width:40px;height:40px;border-radius:50%;background:var(--yellow);color:#201a00;display:grid;place-items:center;font-weight:900}
 .guide p{color:var(--muted)}
 .guide ul{margin:0;padding-left:1.15rem;display:grid;gap:.35rem}
+.guide{align-self:start}.guide summary{display:flex;align-items:center;gap:.8rem;min-height:44px;cursor:pointer;list-style:none}.guide summary::-webkit-details-marker{display:none}.guide .g-num{flex:none}.guide h3{font-size:1.4rem}.guide[open] ul{margin-top:.6rem}.guide>p{margin-top:.7rem}
+/* Secciones de consulta: cerradas hasta que se tocan */
+#calculadora,#sistemas,#catalogo,#guias{background:var(--paper);border:0;padding-block:.5rem}#calculadora{padding-top:2.4rem}#guias{padding-bottom:2.4rem}
+.plega{background:#fff;border:1px solid var(--line);border-radius:14px}
+.plega>summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:76px;padding:1rem 1.3rem;cursor:pointer;list-style:none}.plega>summary::-webkit-details-marker{display:none}
+.plega>summary>span:first-child{display:grid;gap:.25rem;min-width:0}.plega>summary h2{font-size:1.9rem;color:var(--navy)}.plega>summary p{color:var(--muted)}
+.abre{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:44px;padding:0 1rem;border-radius:10px;border:2px solid var(--navy);color:var(--navy);font-weight:800}.abre::before{content:"Abrir"}.plega[open]>summary .abre::before{content:"Cerrar"}
+.plega-in{padding:.4rem 1.3rem 1.3rem}
+.plega-calc{background:var(--navy);border-color:var(--navy)}.plega-calc>summary{min-height:112px}.plega-calc>summary h2{color:#fff;font-size:2.4rem}.plega-calc>summary p{color:#dbe6f1}.plega-calc .abre{background:var(--yellow);border-color:var(--yellow);color:#201a00}
+.plega-calc>.plega-in{padding:0}.plega-calc .calculator{border-radius:0 0 13px 13px;box-shadow:none}
+.app-grid{grid-template-columns:1fr}.app-grid>.tune .phone{max-width:480px;margin:0 auto 1rem}@media (min-width:821px){.chain{grid-template-columns:1fr 1fr}}
 .source-note{margin-top:1rem;border:1px dashed #b9c7d3;border-radius:14px;padding:1rem 1.15rem;background:#fbfcfd;font-weight:650}
 
 /* Aplicación */
@@ -250,6 +261,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
   .app-grid{grid-template-columns:1fr}
 }
 @media (max-width:620px){
+  .plega>summary{padding:.85rem 1rem;gap:.7rem}.plega>summary h2{font-size:1.55rem}.plega>summary p{font-size:.95rem}.plega-calc>summary h2{font-size:1.8rem}.plega-in{padding:.3rem .8rem 1rem}.abre{min-width:76px;padding:0 .7rem}.guide{padding:.8rem 1rem}
   body{font-size:16px}
   .wrap{width:calc(100% - 24px)}
   .calc-grid{grid-template-columns:1fr 1fr}
@@ -367,7 +379,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 
 <section class="section alt" id="calculadora">
   <div class="wrap">
-    <div class="section-head"><h2>Calcula tu pared, techo o cajón</h2><p>Hecha por un instalador, con los consumos de 58 sistemas. Sin registro.</p></div>
+    <details class="plega plega-calc"><summary><span><h2>Calcula tu pared, techo o cajón</h2><p>Tabiques, trasdosados, techos, cajones y más. Sin registro.</p></span><span class="abre" aria-hidden="true"></span></summary><div class="plega-in">
     <div class="calculator">
       <div class="calc-top"><h3 id="calcTitle">Calculadora</h3></div>
       <div class="calc-body">
@@ -408,33 +420,31 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
         </div>
       </div>
     </div>
+    </div></details>
   </div>
   <a class="mini" id="mini" href="#resultado"></a>
 </section>
 
 <section class="section" id="sistemas"><div class="wrap">
-  <div class="section-head"><h2>Tablas de sistemas</h2><p>Lo que gasta cada sistema por m². Son las mismas tablas que usa la aplicación.</p></div>
+  <details class="plega"><summary><span><h2>Tablas de sistemas</h2><p>Lo que gasta cada sistema por m². Son las mismas tablas que usa la aplicación.</p></span><span class="abre" aria-hidden="true"></span></summary><div class="plega-in">
   <div class="tabs" id="sis-tabs"></div><div id="sis-lista" class="sis-lista"></div>
+</div></details>
 </div></section>
 
 <section class="section alt" id="catalogo"><div class="wrap">
-  <div class="section-head"><h2>Medidas de placas y perfiles, y su nombre en cada marca</h2><p>Para consultar: largos, qué trae cada caja, saco o rollo, y cómo se llama en Pladur, Knauf y Placo. Aquí no se vende nada.</p></div>
+  <details class="plega"><summary><span><h2>Medidas de placas y perfiles</h2><p>Largos, qué trae cada caja, saco o rollo, y cómo se llama en Pladur, Knauf y Placo. Aquí no se vende nada.</p></span><span class="abre" aria-hidden="true"></span></summary><div class="plega-in">
   <div class="tabs" id="cat-tabs"></div>
   <div class="field" style="max-width:420px;margin-bottom:1rem"><label for="cat-q">Buscar</label><input id="cat-q" type="search" placeholder="hidrófuga, 70, varilla…"></div>
   <div id="cat-tabla"></div>
   <p class="small" style="margin-top:1rem">Pladur, Knauf y Placo son marcas de sus propietarios. Las equivalencias son orientativas: comprueba siempre la ficha del fabricante.</p>
+</div></details>
 </div></section>
 <!-- GUÍAS -->
 <section class="section" id="guias">
   <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">Guías cortas</p>
-      <h2>Antes de pedir material, revisa esto</h2>
-      <p>Explicaciones propias y directas para medir mejor, elegir sistema y no volver al almacén por una cuenta incompleta.</p>
-    </div>
+    <details class="plega"><summary><span><h2>Guías: antes de pedir material</h2><p>Medir huecos, elegir paso y placa, qué pedir y los acabados de Q1 a Q4.</p></span><span class="abre" aria-hidden="true"></span></summary><div class="plega-in">
     <div class="guides">
-      <article class="guide">
-        <span class="g-num">1</span><h3>Cómo medir huecos</h3>
+      <details class="guide"><summary><span class="g-num">1</span><h3>Cómo medir huecos</h3></summary>
         <p>El hueco se descuenta de la placa, pero no siempre ahorra estructura.</p>
         <ul>
           <li>Mide ancho y alto reales del hueco terminado que vas a dejar.</li>
@@ -442,9 +452,8 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>La calculadora cuenta dos montantes, el dintel y el antepecho de cada hueco. Si refuerzas más, súmalo.</li>
           <li>En puertas, recuerda cortar el canal inferior.</li>
         </ul>
-      </article>
-      <article class="guide">
-        <span class="g-num">2</span><h3>Paso de 400 o 600 mm</h3>
+      </details>
+      <details class="guide"><summary><span class="g-num">2</span><h3>Paso de 400 o 600 mm</h3></summary>
         <p>El paso cambia rigidez, perfiles y tornillos; no es solo “más o menos montantes”.</p>
         <ul>
           <li>600 mm encaja con placa de 1,20 m y paños habituales.</li>
@@ -452,9 +461,8 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>Al cambiar el paso, revisa también altura y capas.</li>
           <li>La decisión final sale de la hoja técnica del sistema.</li>
         </ul>
-      </article>
-      <article class="guide">
-        <span class="g-num">3</span><h3>Placa estándar o hidrófuga</h3>
+      </details>
+      <details class="guide"><summary><span class="g-num">3</span><h3>Placa estándar o hidrófuga</h3></summary>
         <p>Elige por la estancia y por el sistema completo, no solo por el color de la placa.</p>
         <ul>
           <li>Estándar para zonas secas y uso general.</li>
@@ -462,9 +470,8 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>Revisa pasta, tornillos y remates compatibles.</li>
           <li>No mezcles soluciones sin comprobar el conjunto.</li>
         </ul>
-      </article>
-      <article class="guide">
-        <span class="g-num">4</span><h3>Errores que hacen volver al almacén</h3>
+      </details>
+      <details class="guide"><summary><span class="g-num">4</span><h3>Errores que hacen volver al almacén</h3></summary>
         <p>Casi nunca falta “una placa”: falta el formato completo de compra.</p>
         <ul>
           <li>Contar m² sin caras, capas ni desperdicio.</li>
@@ -472,9 +479,8 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>Pedir tornillos sueltos en la cuenta y no por caja.</li>
           <li>No revisar si el montante de 3 m resuelve la altura.</li>
         </ul>
-      </article>
-      <article class="guide">
-        <span class="g-num">5</span><h3>Qué pedir en formato de compra</h3>
+      </details>
+      <details class="guide"><summary><span class="g-num">5</span><h3>Qué pedir en formato de compra</h3></summary>
         <p>La lista útil para el almacén redondea a envase, sin esconder la cantidad técnica.</p>
         <ul>
           <li>Placas y perfiles por unidades, con su largo.</li>
@@ -482,19 +488,19 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>Banda estanca y lana por rollo o paquete.</li>
           <li>Guarda la cantidad técnica para justificar el redondeo.</li>
         </ul>
-      </article>
-      <article class="guide">
-        <span class="g-num">6</span><h3>Encintado Q1-Q4</h3>
+      </details>
+      <details class="guide"><summary><span class="g-num">6</span><h3>Encintado Q1-Q4</h3></summary>
         <p>El nivel dice qué se hace y qué no. Ponlo siempre en el presupuesto.</p>
         <ul>
           <li>Se cobra por cada cara del tabique; trasdosado y techo, una.</li>
           <li>Cajones y cantoneras, por metro lineal.</li>
           <li>Tabicas: hasta 0,60 m de alto por ml; más altas, por m².</li>
         </ul>
-      </article>
+      </details>
     </div>
     <details class="tune" style="margin-top:1rem"><summary>Qué incluye cada acabado, de Q1 a Q4</summary><table class="tabla" style="margin-bottom:1rem"><tbody id="tab-acab"></tbody></table></details>
-  </div>
+  </div></details>
+</div>
 </section>
 
 <!-- APLICACIÓN -->
@@ -513,7 +519,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
         <li><span class="step">4</span><div><strong>Parte firmado</strong><p>Al terminar, el trabajo queda cerrado con el parte firmado y la medición que lo originó.</p></div></li>
       </ol>
 
-      <div class="phone" aria-label="Maqueta visual de la aplicación">
+      <details class="tune"><summary>Ver un presupuesto de ejemplo</summary><div class="phone" aria-label="Maqueta visual de la aplicación">
         <div class="phone-screen">
           <div class="phone-head">
             <strong>Presupuesto</strong>
@@ -544,7 +550,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           </div>
           <p class="small">Es una muestra con la medida de arriba. El trabajo se guarda en la aplicación.</p>
         </div>
-      </div>
+      </div></details>
     </div>
   </div>
 </section>
@@ -552,10 +558,10 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 <!-- ESTADO -->
 <section class="section" id="estado"><div class="wrap">
   <div class="section-head"><p class="eyebrow">Antes de probarla</p><h2>Está en pruebas, y es gratis para probadores</h2><p>La hago yo, instalador de pladur, y la voy corrigiendo. Si algo no te cuadra, escríbeme y lo miro.</p></div>
-  <div class="guides">
-    <article class="guide"><h3>Tus datos, en tu móvil</h3><p>Clientes, presupuestos, precios y firmas se guardan en el móvil de cada uno. No se suben a internet y yo no los veo. La aplicación solo cuenta cuántas veces se usa, sin nombres, y se puede apagar en «Mi empresa».</p></article>
-    <article class="guide"><h3>Haz copia de seguridad</h3><p>Si pierdes el móvil, borras el icono o limpias los datos del navegador, se pierde lo guardado. En «Mi empresa» puedes exportar una copia y guardarla donde quieras.</p></article>
-    <article class="guide"><h3>El cálculo es orientativo</h3><p>Sirve para pedir material y preparar el presupuesto. Antes de comprar, revisa el sistema y la hoja técnica del fabricante.</p></article>
+  <div class="faq">
+    <details><summary>Tus datos, en tu móvil</summary><p>Clientes, presupuestos, precios y firmas se guardan en el móvil de cada uno. No se suben a internet y yo no los veo. La aplicación solo cuenta cuántas veces se usa, sin nombres, y se puede apagar en «Mi empresa».</p></details>
+    <details><summary>Haz copia de seguridad</summary><p>Si pierdes el móvil, borras el icono o limpias los datos del navegador, se pierde lo guardado. En «Mi empresa» puedes exportar una copia y guardarla donde quieras.</p></details>
+    <details><summary>El cálculo es orientativo</summary><p>Sirve para pedir material y preparar el presupuesto. Antes de comprar, revisa el sistema y la hoja técnica del fabricante.</p></details>
   </div>
   <div class="hero-ctas" style="margin-top:1.4rem"><a class="btn btn-primary" href="app/">Entrar a la aplicación</a><a class="btn btn-ghost" href="#calculadora">Calcular materiales</a><a class="btn btn-ghost" href="mailto:bcninteriors@gmail.com">Escribirme</a></div>
 </div></section>
@@ -1114,6 +1120,18 @@ $("lana").innerHTML='<option value="0">Elige tipo y grosor</option>'+LANAS.map(f
 $("tab-acab").innerHTML=Object.keys(DATOS.acabados).map(function(k){ return '<tr><td><b>'+k.replace("-"," ")+'</b></td><td>'+DATOS.acabados[k]+'</td></tr>'; }).join("");
 pintarTipos(); pintarForm(); calcular(); pintarSistemas(); pintarCatalogo();
 if("IntersectionObserver" in globalThis) new IntersectionObserver(function(e){ $("mini").classList.toggle("ver",e[0].isIntersecting); },{rootMargin:"-30% 0px -30% 0px"}).observe($("form"));
+})();
+</script>
+<script>
+// Las secciones plegadas se abren solas al ir a ellas: menú, botones, «Calcular con este sistema» o un enlace directo
+(function(){
+  var destino=function(h){ var e=h&&h.length>1&&document.getElementById(h.slice(1)); if(!e) return null; var d=e.querySelector('.plega')||e.closest('.plega'); if(d) d.open=true; return e; };
+  document.addEventListener('click',function(ev){
+    if(ev.target.closest('[data-usar]')) return destino('#calculadora');
+    var a=ev.target.closest('a[href^="#"]'); if(a) destino(a.getAttribute('href'));
+  },true);
+  addEventListener('hashchange',function(){ destino(location.hash); });
+  if(location.hash){ var e=destino(location.hash); if(e) requestAnimationFrame(function(){ e.scrollIntoView(); }); }
 })();
 </script>
 <script>
