@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#07294f">
 <title>Pladur: calculadora de materiales y presupuestos para instaladores · PresuPro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,41 +59,50 @@ p{margin:0}
 .notice{background:var(--navy-2); color:#fff; font-size:.9rem; font-weight:650}
 .notice .wrap{display:flex; flex-wrap:wrap; gap:.35rem 1rem; align-items:center; justify-content:center; padding-block:.42rem; text-align:center}
 .notice strong{color:var(--yellow)}
-.topbar{position:sticky; top:0; z-index:50; background:rgba(255,255,255,.96); border-bottom:1px solid var(--line); backdrop-filter:blur(8px)}
+.topbar{position:sticky; top:0; z-index:50; background:var(--navy-2); border-bottom:1px solid #2c5280}
 .topbar .wrap{display:flex; align-items:center; gap:1rem; padding-block:.65rem}
-.brand{display:flex; align-items:center; gap:.65rem; color:var(--navy); text-decoration:none; min-height:44px}
+.brand{display:flex; align-items:center; gap:.65rem; color:#fff; text-decoration:none; min-height:44px}
 .brand-mark{width:42px;height:42px;border-radius:11px;background:var(--navy);display:grid;place-items:center;flex:none}
 .brand-mark svg{width:42px;height:42px}
 .brand-name{font-family:"Barlow Condensed",sans-serif;font-size:1.75rem;font-weight:700;line-height:1}
 .brand-sub{display:block;font-family:"Barlow",sans-serif;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 nav.main{margin-left:auto;display:flex;flex-wrap:wrap;gap:.25rem;justify-content:flex-end}
-nav.main a{color:var(--ink);text-decoration:none;font-weight:700;padding:.62rem .72rem;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
-nav.main a:hover{background:var(--plaster);color:var(--navy)}
+nav.main a{color:#fff;text-decoration:none;font-weight:700;padding:.62rem .72rem;border-radius:10px;min-height:44px;display:inline-flex;align-items:center}
+nav.main a:hover{background:var(--navy)}
+.brand-name em{font-style:normal;color:var(--yellow)}
+.topbar .entrar{background:transparent;border-color:var(--yellow);color:var(--yellow);box-shadow:none}
+.topbar :focus-visible,.hero :focus-visible{outline-color:#fff}
+.menu{display:none}.menu summary{display:flex;align-items:center;min-height:44px;padding:0 .7rem;color:#fff;font-weight:700;cursor:pointer;list-style:none}.menu summary::-webkit-details-marker{display:none}
+.menu div{position:absolute;left:0;right:0;top:100%;background:var(--navy-2);border-block:1px solid #2c5280;padding:.4rem 16px .8rem}.menu a{display:flex;align-items:center;min-height:48px;color:#fff;font-weight:700;text-decoration:none}
 
 /* Portada */
-.hero{background:linear-gradient(180deg,#fff 0%,#eef3f8 100%);border-bottom:1px solid var(--line);overflow:hidden}
-.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:2.4rem;align-items:center;padding-block:3.2rem 2.6rem}
-.hero-copy{display:grid;gap:1.15rem}
-.hero h1 .hl{background:linear-gradient(transparent 62%,var(--yellow) 62%);padding-inline:.08em}
-.hero-lead{font-size:1.18rem;color:#354655;max-width:38rem}
+.hero{background:var(--navy-2);color:#fff;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:3.2rem;align-items:center;padding-block:3rem 3.2rem}
+.hero-copy{display:grid;gap:1.35rem}
+.hero h1{font-size:clamp(3rem,7.2vw,5.75rem);line-height:.96}
+.hero h1 .hl{display:block;color:var(--yellow)}
+.hero-lead{font-size:1.2rem;color:#dbe6f1;max-width:30rem}
+.hero .hero-ctas{align-items:center;gap:.8rem 1.2rem}
+.hero .btn-primary{min-width:270px;box-shadow:none}
+.pruebas{color:#dbe6f1}
 .hero-ctas{display:flex;flex-wrap:wrap;gap:.8rem}
-.proofs{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;list-style:none;padding:0;margin:.3rem 0 0}
-.proofs li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.8rem .85rem;font-weight:700;font-size:.95rem;display:flex;gap:.55rem;align-items:flex-start}
-.proofs svg{width:21px;height:21px;color:var(--green);flex:none;margin-top:.12rem}
-.author{display:flex;gap:1rem;align-items:center;background:#fff;border:1px solid var(--line);border-radius:16px;padding:1rem;box-shadow:0 8px 24px rgba(11,58,110,.08)}
-.avatar{width:64px;height:64px;border-radius:50%;background:var(--navy);color:#fff;display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.7rem;font-weight:700;border:4px solid var(--yellow);flex:none}
-.author strong{font-size:1.08rem}
-.hero-visual{background:var(--navy);border-radius:24px;padding:1.1rem;box-shadow:var(--shadow);color:#fff}
-.hero-visual-head{display:flex;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:.8rem}
-.hero-visual-head strong{font-family:"Barlow Condensed",sans-serif;font-size:1.45rem}
+.author{display:flex;gap:1rem;align-items:center;border-top:1px solid #2c5280;padding-top:1.35rem;max-width:31rem}
+.avatar{width:64px;height:64px;border-radius:50%;background:#fff;color:var(--navy-2);display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:1.75rem;font-weight:700;flex:none}
+.author strong{font-size:1.15rem}
+.author .small{color:#dbe6f1;font-size:1rem}
+.pedido{background:#fff;color:var(--ink);border-radius:10px;padding:1.5rem 1.5rem 1rem}
+.pedido-head{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;border-bottom:4px solid var(--navy);padding-bottom:.6rem}
+.pedido-head h2{font-size:2rem;color:var(--navy)}
+.pedido-head span,.pedido>p{color:#4d5b68;font-weight:600}
+.pedido svg{display:block;width:100%;height:auto;margin:1.1rem 0 .6rem}
+.pedido dl{margin:.6rem 0 0}
+.pedido dl div{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-top:1px solid var(--line);padding:.55rem 0}
+.pedido dt{font-size:1.2rem;font-weight:600}
+.pedido dd{margin:0;font:700 2.6rem/1 "Barlow Condensed",sans-serif}
+.cinta{background:var(--yellow)}.cinta .wrap{overflow:hidden}.cinta svg{display:block;width:100%;min-width:820px;height:auto}
 .pill{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.28rem .7rem;font-size:.85rem;font-weight:800;background:var(--yellow);color:#201a00}
 .pill.soft{background:var(--plaster);color:var(--navy)}
 .pill.green{background:var(--green-soft);color:var(--green)}
-.blueprint{background:#f7fafc;border-radius:16px;padding:.7rem}
-.blueprint svg{display:block;width:100%;height:auto}
-.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.85rem}
-.chips span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:.35rem .75rem;font-weight:700;font-size:.92rem}
-.chips b{color:var(--yellow)}
 
 /* Secciones */
 .section{padding-block:3.4rem}
@@ -238,7 +247,6 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
   nav.main{margin-left:0;justify-content:flex-start}
   nav.main a{padding:.5rem .55rem;min-height:40px}
   .hero-grid{grid-template-columns:1fr;padding-block:2.2rem}
-  .proofs{grid-template-columns:1fr}
   .app-grid{grid-template-columns:1fr}
 }
 @media (max-width:620px){
@@ -255,7 +263,6 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
   .guides{grid-template-columns:1fr}
   .state-grid{grid-template-columns:1fr 1fr}
   .hero-ctas .btn,.result-actions .btn{flex:1 1 100%}
-  .author{align-items:flex-start}
   .controls,.result{padding:1rem}
   .calc-top{padding:1rem}
 }
@@ -271,7 +278,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 @media print{
   .topbar,.notice,.hero-ctas,.result-actions{display:none}
   body{background:#fff}
-  .calculator,.hero-visual,.phone{box-shadow:none}
+  .calculator,.phone{box-shadow:none}
 }
 
 .tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}.tipo{min-height:74px;display:grid;justify-items:center;align-content:center;gap:.25rem;border:1.5px solid var(--line);background:#fff;border-radius:12px;font-weight:750;font-size:.9rem;color:var(--ink);padding:.3rem}.tipo svg{width:26px;height:26px;color:var(--navy)}.tipo[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}.tipo[aria-pressed="true"] svg{color:var(--yellow)}
@@ -283,13 +290,13 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 .tabs{display:flex;gap:.5rem;overflow-x:auto;padding:3px 3px .8rem;margin:-3px -3px 0}.tab{flex:none;min-height:46px;padding:0 1rem;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-weight:750;color:var(--ink)}.tab span{color:var(--muted)}.tab[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}.tab[aria-pressed="true"] span{color:#c9dbed}
 .sis-lista{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;align-items:start}.sis{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 1rem}.sis summary{min-height:58px;display:flex;align-items:center;font-weight:750;color:var(--navy);cursor:pointer;line-height:1.3;padding:.6rem 0}.sis .usar{margin:1rem 0;width:100%}#resultado{scroll-margin-top:84px}.lab-row{display:flex;justify-content:space-between;align-items:center;gap:.6rem}.enlace{background:none;border:0;min-height:44px;padding:0 .2rem;color:var(--navy);font-weight:750;text-decoration:underline;text-underline-offset:3px;cursor:pointer}#ver-sale{margin-top:.3rem}.tabla .sale{display:none;color:var(--navy)}.con-sale .sale{display:block}#ojo:empty{display:none}#ojo{display:grid;gap:.6rem}.ojo{background:#fff6d6;border:1.5px solid var(--yellow);border-radius:14px;padding:.85rem 1rem;line-height:1.45}.cambia{display:block;width:100%;text-align:left;margin-top:.6rem;min-height:48px;padding:.5rem .8rem;border:1.5px solid var(--navy);border-radius:11px;background:#fff;color:var(--navy);font-weight:750}.cambia span{color:var(--muted);font-weight:600;white-space:nowrap}.mini{display:none}
 @media (max-width:1020px){.mini{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;padding:.9rem 1.1rem;border-radius:14px;background:var(--navy-2);color:#fff;text-decoration:none;text-align:center;box-shadow:0 8px 24px rgba(7,41,79,.35)}.mini.ver{display:block}.mini b{color:var(--yellow)}}
-@media (max-width:820px){.sis-lista{grid-template-columns:1fr}.topbar .wrap{flex-direction:row;align-items:center}.brand-sub,.proofs{display:none}nav.main{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav.main a{white-space:nowrap}section{scroll-margin-top:74px}.section{padding-block:2.2rem}.guides{gap:.7rem}}
+@media (max-width:820px){.sis-lista{grid-template-columns:1fr}.topbar .wrap{flex-direction:row;align-items:center}section{scroll-margin-top:74px}.section{padding-block:2.2rem}.guides{gap:.7rem}}
 @media (max-width:620px){.tipos{grid-template-columns:repeat(3,minmax(0,1fr))}.seg{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}.ancha thead{display:none}.ancha tr{display:block;padding:.7rem 0;border-bottom:1px solid var(--line)}.ancha td{display:flex;gap:.8rem;justify-content:space-between;border:0;padding:.15rem 0;text-align:right}.ancha td::before{content:attr(data-c);color:var(--muted);text-align:left;flex:none}.ancha td:first-child{text-align:left}.ancha td:first-child::before{display:none}}
 
-.entrar{flex:none;padding-inline:1rem}.pruebas{font-size:1rem;color:var(--ink)}footer a{color:#fff}
+.entrar{flex:none;padding-inline:1rem}footer a{color:#fff}
 .mis-datos[hidden]{display:none}.mis-datos{background:var(--navy);color:#fff}.mis-datos .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;padding-block:.8rem}.mis-datos strong{font-size:1.15rem}
-@media (min-width:821px) and (max-width:1120px){.brand-sub{display:none}nav.main a{padding-inline:.45rem}}
-@media (max-width:820px){.topbar .wrap{flex-wrap:wrap;gap:.2rem .6rem}.entrar{margin-left:auto;min-height:44px;padding:.4rem .65rem;order:2;font-size:.92rem}.topbar .brand{gap:.45rem}.brand-name{font-size:1.45rem}.brand-mark,.brand-mark svg{width:36px;height:36px}nav.main{order:3;flex:1 0 100%;margin:0}section{scroll-margin-top:122px}#resultado{scroll-margin-top:132px}.mis-datos .btn{flex:1 1 100%}}
+@media (min-width:821px) and (max-width:1120px){nav.main a{padding-inline:.45rem}}
+@media (max-width:820px){.topbar .wrap{gap:.4rem}.menu{display:block;margin-left:auto}.entrar{min-height:44px;padding:.3rem 1rem}.topbar .brand{gap:.45rem}.brand-name{font-size:1.45rem}.brand-mark,.brand-mark svg{width:36px;height:36px}nav.main{display:none}section{scroll-margin-top:74px}#resultado{scroll-margin-top:84px}.mis-datos .btn{flex:1 1 100%}}
 @media print{.mis-datos{display:none}}
 </style>
 </head>
@@ -301,7 +308,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
   <div class="wrap">
     <a class="brand" href="#inicio" aria-label="PresuPro, ir al inicio">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 512 512"><path d="M218 134H276A76 76 0 0 1 276 286H218" fill="none" stroke="#fff" stroke-width="62"/><rect x="136" y="103" width="82" height="306" fill="#ffc20e"/><g fill="#0e2238"><rect x="136" y="136" width="26" height="10"/><rect x="136" y="174" width="44" height="10"/><rect x="136" y="213" width="26" height="10"/><rect x="136" y="251" width="44" height="10"/><rect x="136" y="289" width="26" height="10"/><rect x="136" y="327" width="44" height="10"/><rect x="136" y="366" width="26" height="10"/></g></svg></span>
-      <span><span class="brand-name">PresuPro</span><span class="brand-sub">Pladur · medir y presupuestar</span></span>
+      <span class="brand-name">Presu<em>Pro</em></span>
     </a>
     <nav class="main" aria-label="Secciones">
       <a href="#calculadora">Calculadora</a>
@@ -311,7 +318,8 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
       <a href="#aplicacion">La aplicación</a>
       <a href="#preguntas">Preguntas</a>
     </nav>
-    <a class="btn btn-primary entrar" href="app/">Entrar a la aplicación</a>
+    <details class="menu"><summary>Menú</summary><div onclick="this.parentNode.open=false"><a href="#calculadora">Calculadora</a><a href="#sistemas">Sistemas</a><a href="#catalogo">Medidas</a><a href="#guias">Guías</a><a href="#aplicacion">La aplicación</a><a href="#preguntas">Preguntas</a></div></details>
+    <a class="btn btn-primary entrar" href="app/" aria-label="Entrar a la aplicación">Entrar</a>
   </div>
 </header>
 <div class="mis-datos" id="mis-datos" role="status" hidden><div class="wrap"><strong>Ya tienes datos en este <span id="mis-datos-donde">móvil</span></strong><a class="btn btn-primary" href="app/">Entrar a mi aplicación</a></div></div>
@@ -321,22 +329,12 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
 <section class="hero" id="inicio">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">Para instaladores de pladur</p>
-      <h1>Mide el pladur una vez. Saca <span class="hl">materiales, presupuesto</span> y parte firmado</h1>
-      <p class="hero-lead">Tabiques, trasdosados, techos y los remates que de verdad aparecen en obra. Descuenta huecos, mira el paño dibujado y convierte la cuenta en placas, barras, cajas, sacos y rollos para el almacén.</p>
+      <h1>Mide el pladur y <span class="hl">saca el material</span></h1>
+      <p class="hero-lead">Descuenta los huecos y te da placas, perfiles, tornillos y pasta, listos para pedir al almacén.</p>
       <div class="hero-ctas">
-        <a class="btn btn-primary" href="#calculadora">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h14v18H5z" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-          Calcular materiales
-        </a>
-        <a class="btn btn-ghost" href="app/">Entrar a la aplicación</a>
+        <a class="btn btn-primary" href="#calculadora">Calcular materiales</a>
+        <p class="pruebas">Gratis y sin registro.</p>
       </div>
-      <p class="pruebas"><b>En pruebas.</b> Gratis para quien la prueba. La calculadora no pide registro.</p>
-      <ul class="proofs">
-        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Sin registro en las calculadoras</li>
-        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Criterio de instalador, no solo una fórmula</li>
-        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Resultado en formato de compra</li>
-      </ul>
       <div class="author">
         <div class="avatar" aria-hidden="true">AC</div>
         <div>
@@ -346,40 +344,25 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
       </div>
     </div>
 
-    <div class="hero-visual" aria-label="Ejemplo visual de un tabique medido">
-      <div class="hero-visual-head">
-        <strong>Ejemplo: tabique de 5,00 × 2,60 m</strong>
-        <span class="pill">1 puerta descontada</span>
-      </div>
-      <div class="blueprint">
-        <svg viewBox="0 0 640 360" role="img" aria-label="Dibujo de un tabique con placas, montantes y hueco de puerta">
-          <rect x="45" y="35" width="550" height="270" fill="#eef4fa" stroke="#0b3a6e" stroke-width="3"/>
-          <g stroke="#9db8cf" stroke-width="2">
-            <path d="M177 35v270M309 35v270M441 35v270M573 35v270"/>
-          </g>
-          <g stroke="#0b3a6e" stroke-width="5" opacity=".82">
-            <path d="M45 35v270M111 35v270M243 35v270M375 35v270M507 35v270M595 35v270"/>
-          </g>
-          <rect x="45" y="28" width="550" height="10" fill="#0b3a6e"/>
-          <rect x="45" y="302" width="96" height="10" fill="#0b3a6e"/>
-          <rect x="231" y="302" width="364" height="10" fill="#0b3a6e"/>
-          <rect x="141" y="92" width="90" height="213" fill="#fff" stroke="#a83a32" stroke-width="3" stroke-dasharray="8 6"/>
-          <text x="186" y="202" text-anchor="middle" font-size="17" font-weight="700" fill="#a83a32">PUERTA</text>
-          <g font-size="20" font-weight="800" fill="#0b3a6e" text-anchor="middle">
-            <text x="92" y="72">1</text><text x="260" y="72">2</text><text x="392" y="72">3</text><text x="524" y="72">4</text>
-          </g>
-          <path d="M45 335h550M45 326v18M595 326v18" stroke="#5d6b78" stroke-width="2"/>
-          <text x="320" y="356" text-anchor="middle" font-size="18" font-weight="700" fill="#354655">5,00 m</text>
-        </svg>
-      </div>
-      <div class="chips">
-        <span><b>11,32 m²</b> netos</span>
-        <span><b>8</b> placas</span>
-        <span><b>12</b> montantes</span>
-        <span><b>1</b> caja de tornillos</span>
-      </div>
+    <div class="pedido">
+      <div class="pedido-head"><h2>Para el almacén</h2><span>Ejemplo</span></div>
+      <svg viewBox="0 0 500 296" role="img" aria-label="Tabique de 5,00 por 2,60 metros con cuatro placas numeradas y una puerta descontada">
+        <rect x="50" y="6" width="440" height="229" fill="#e9edf1"/>
+        <path d="M103 6V235M208 6V235M314 6V235M420 6V235" stroke="#0b3a6e" stroke-width="2"/>
+        <path d="M125 54H197V235H125Z" fill="#fff"/>
+        <path d="M125 235H50V6H490V235H197V54H125Z" fill="none" stroke="#0b3a6e" stroke-width="5"/>
+        <path d="M50 262H222M318 262H490M50 252V272M490 252V272M24 6V74M24 168V235M14 6H34M14 235H34" fill="none" stroke="#4d5b68" stroke-width="1.8"/>
+        <g font-family="Barlow Condensed,sans-serif" font-weight="700" text-anchor="middle"><g fill="#0b3a6e" font-size="36"><text x="77" y="133">1</text><text x="261" y="133">2</text><text x="367" y="133">3</text><text x="455" y="133">4</text></g><text x="161" y="155" font-size="22" fill="#a83a32">puerta</text><g fill="#17212b" font-size="28"><text x="270" y="272">5,00 m</text><text transform="translate(34 121) rotate(-90)">2,60 m</text></g></g>
+      </svg>
+      <p>11,32&nbsp;m² netos, puerta descontada</p>
+      <dl>
+        <div><dt>Placas</dt><dd>8</dd></div>
+        <div><dt>Montantes</dt><dd>12</dd></div>
+        <div><dt>Caja de tornillos</dt><dd>1</dd></div>
+      </dl>
     </div>
   </div>
+  <div class="cinta" aria-hidden="true"><div class="wrap"><svg viewBox="0 0 1140 56"><path d="M32.4 0V12M54.8 0V12M77.2 0V12M99.6 0V12M122.0 0V20M144.4 0V12M166.8 0V12M189.2 0V12M211.6 0V12M256.4 0V12M278.8 0V12M301.2 0V12M323.6 0V12M346.0 0V20M368.4 0V12M390.8 0V12M413.2 0V12M435.6 0V12M480.4 0V12M502.8 0V12M525.2 0V12M547.6 0V12M570.0 0V20M592.4 0V12M614.8 0V12M637.2 0V12M659.6 0V12M704.4 0V12M726.8 0V12M749.2 0V12M771.6 0V12M794.0 0V20M816.4 0V12M838.8 0V12M861.2 0V12M883.6 0V12M928.4 0V12M950.8 0V12M973.2 0V12M995.6 0V12M1018.0 0V20M1040.4 0V12M1062.8 0V12M1085.2 0V12M1107.6 0V12" stroke="#07294f" stroke-width="2"/><path d="M10 0V48M234 0V48M458 0V48M682 0V48M906 0V48M1130 0V48" stroke="#07294f" stroke-width="4"/><g fill="#07294f" font-family="Barlow Condensed,sans-serif" font-weight="700" font-size="29"><text x="19" y="42">0</text><text x="243" y="42">1 m</text><text x="467" y="42">2 m</text><text x="691" y="42">3 m</text><text x="915" y="42">4 m</text><text x="1121" y="42" text-anchor="end">5 m</text></g></svg></div></div>
 </section>
 
 <section class="section alt" id="calculadora">
@@ -487,14 +470,14 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <li>Contar m² sin caras, capas ni desperdicio.</li>
           <li>Olvidar jambas, dinteles, cantoneras y banda acústica.</li>
           <li>Pedir tornillos sueltos en la cuenta y no por caja.</li>
-          <li>No revisar si la barra de 3 m resuelve la altura.</li>
+          <li>No revisar si el montante de 3 m resuelve la altura.</li>
         </ul>
       </article>
       <article class="guide">
         <span class="g-num">5</span><h3>Qué pedir en formato de compra</h3>
         <p>La lista útil para el almacén redondea a envase, sin esconder la cantidad técnica.</p>
         <ul>
-          <li>Placas por unidad y perfiles por barras de 3 m.</li>
+          <li>Placas y perfiles por unidades, con su largo.</li>
           <li>Tornillos por caja, pasta por saco y cinta por rollo.</li>
           <li>Banda estanca y lana por rollo o paquete.</li>
           <li>Guarda la cantidad técnica para justificar el redondeo.</li>
@@ -539,7 +522,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
           <div class="budget-card">
             <div class="row"><span class="small">Trabajo de ejemplo</span><span class="pill green" id="statePill">Borrador</span></div>
             <strong id="budgetTitle">Tabique · montaje y encintado Q3</strong>
-            <span class="small" id="budgetMeta">11,32 m² netos · 8 placas · 11 montantes</span>
+            <span class="small" id="budgetMeta">11,32 m² netos · 8 placas · 12 montantes</span>
             <div class="row" style="align-items:end">
               <span class="small">Con tu precio, sin IVA</span>
               <span class="total" id="budgetTotal">316,93 €</span>
@@ -602,7 +585,7 @@ footer .warn{border:1px solid rgba(255,194,14,.55);background:rgba(255,194,14,.1
   <div class="wrap">
     <strong>PresuPro</strong>
     <p class="warn">Cálculo orientativo: revisa el sistema y la hoja técnica del fabricante antes de comprar material o presupuestar.</p>
-    <p><a href="#calculadora">Calcular materiales</a> · <a href="app/">Entrar a la aplicación</a></p>
+    <p><a href="#calculadora">Calcular materiales</a></p>
     <p>En pruebas. Gratis para probadores.</p>
     <p>Antonio Chacón, instalador de pladur. <a href="mailto:bcninteriors@gmail.com">bcninteriors@gmail.com</a></p>
   </div>
@@ -674,7 +657,7 @@ function largosPropuestosPlaca(n) {
 }
 
 function formatoDe(n, u) {
-    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'barra', varios: 'barras' }, extra);
+    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'unidad', varios: 'unidades' }, extra);
     const envase = (cant, uno, varios) => ({ cant, uno, varios });
     let m;
     if (u === 'm2' && /^lana/i.test(n)) return { lana: true };
