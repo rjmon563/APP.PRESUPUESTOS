@@ -652,7 +652,7 @@ function largosPropuestosPlaca(n) {
 }
 
 function formatoDe(n, u) {
-    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'barra', varios: 'barras' }, extra);
+    const pieza = (largos, extra) => Object.assign({ largos, prop: largos, ancho: 1, dePie: false, uno: 'unidad', varios: 'unidades' }, extra);
     const envase = (cant, uno, varios) => ({ cant, uno, varios });
     let m;
     if (u === 'm2' && /^lana/i.test(n)) return { lana: true };
