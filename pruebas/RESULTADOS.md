@@ -1,24 +1,34 @@
-# Resultados de las pruebas, versión 50
+# Resultados de las pruebas, versión 51
 
-- Fecha: 27/12/2026 17:46
-- Casos: **364 bien, 0 mal**
+- Fecha: 27/12/2026 18:13
+- Casos: **456 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 036db650984ed24595c16f0601497a69ec646eb02732233333bbe6409dc5f034
-- `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
-- `app/index.html` 94f82f311f93d3ba0d17fbd8545f672ed417ffdbb3959e8461785227f1743b9e
-- `app/inicio.js` a0e5c8031278625b4bd5ad5f4cef7260a710a3419717e70a413a6cc9b5379235
+- `app/app.js` 712519d573319d5c81d9c535e6d11a0b5ceb93db8dfbb194b18a8dfb93b819db
+- `app/cifra.js` a90b88d0be4417b0ffd1667b94275cccd62e4ad566307b7273c7d6d2413e0dfd
+- `app/enlace.js` 59110395e07b91089aac4f0303a03872e36585f8b829cb1344a64472fce5abbf
+- `app/firma.js` 6353610ce675affcbc33cb06508ea18a902b0f3bb0bd9dd9f6f25abc0589aa0b
+- `app/index.html` bfa7b638feed16bbdc5b8a0dee5f52d87285c9fd319e95c85233e91f92ee0bd2
+- `app/inicio.js` 26b74ebd613f9bf22a58ee787d5bb38fbe2cef719abe5d7f6546f6d4e7965225
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` c28c9f041ae56f40f031c82da813663f12d983b6f689bf7e3f05d801ec482c3d
+- `app/service-worker.js` 42e23d79f4b6494653959eb01dfadccc17f6295766c9695f9b084b3320154162
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
-- `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
+- `app/styles.css` cdef9dac96a1be1c188f78792f61e4a5f81683e22df219e070ed726e008e99da
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
+- `firmar/ejemplo.js` 7ba5cbc69bbe4ae8d35ec3c6e87274ba263b813399f8038061015b602814fc53
+- `firmar/firmar.css` 2ab19ee91dbb63a1392f618c3af9dd80a506337b38e8cda40b824ff111c0cbc5
+- `firmar/firmar.js` 35b5cb9076dbe72b87d1b9d37b31a1d959e87777bca5bfde8e3710e2ab98318e
+- `firmar/index.html` 3a3a9cfdfc8c718a1190146e97b2061762c8a368e4e8002ac2b4df20761b3d21
 - `index.html` 8c02a3b6cb0059529d48b5140a0c34101d0d0951610ff15fa7bc50a74056716d
+- `servidor/firma/LEEME.md` 3035f88ec5ec543846bda67d9ff54ca3c02dd4468a990564eae56e4297da9a72
+- `servidor/firma/esquema.sql` e9a99befe6e13bf73541de4af34e5f8fe064afd6e8a374f007ce204fcf6415aa
+- `servidor/firma/worker.js` 4a886223a2d589dc7cc807da309a1d10fadb8f8889d34535f415aef376cc9b7b
+- `servidor/firma/wrangler.toml` 5d3f7be34f0527d3d8fc77bb7dedddee814fb19863a32978ea57c5db62dc0dfa
 
 ## v43_puntos_1_a_4.py
 
@@ -428,3 +438,100 @@
 - BIEN: 3 el botón dice «Lo ha aceptado por mensaje»
 - BIEN: 3   queda aceptado y en el historial, con la fecha
 - BIEN: 3 los demás botones de aceptado apuntan lo de siempre El cliente lo acepta
+
+## v51_firma_por_enlace.py
+
+92 casos. Errores de consola: []
+
+- BIEN: A sin activar: no sale «Enviar para firmar» y no se crea nada
+- BIEN: A en Mi empresa dice que está sin activar y deja probar el ejemplo Firma por enlace
+- BIEN: A ejemplo: se firma entero, sin mandar nada fuera
+- BIEN: A un enlace real con el servicio apagado: mensaje claro
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#qhz4CSqpum5slM1Rl5Br8M6kAZ0RtM3LuXJ_qBGCXQI
+- BIEN: B el servidor no guarda el código ni nada legible
+- BIEN: B caduca en 14 días
+- BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
+- BIEN: B el cliente ve empresa, número, total y fecha, sin registro BCN PRUEBA
+- BIEN: B el detalle se despliega ahí mismo
+- BIEN: B sin nombre no envía Escribe tu nombre y apellidos.
+- BIEN: B sin firma no envía Falta tu firma en el recuadro.
+- BIEN: B un toque suelto no cuenta como firma
+- BIEN: B un roce corto tampoco La firma es demasiado corta. Bórrala y firma otra vez.
+- BIEN: B «Borrar firma» la quita y vuelve la pista
+- BIEN: B «Deshacer último trazo» quita solo el último
+- BIEN: B sin marcar «Acepto» no envía Marca la casilla para aceptar el presupuesto.
+- BIEN: B nada de eso ha llegado al servidor
+- BIEN: B la casilla dice número e importe Acepto el presupuesto nº 1 por 242,00 €, IVA incluido
+- BIEN: B firma: gracias, con número, total, nombre y hora Gracias, presupuesto firmado
+- BIEN: B enlace válido: firma una vez
+- BIEN: B el cliente guarda su copia en PDF
+- BIEN: C a la empresa le llega: aceptado, firmado por enlace, nombre, hora, total y huella
+- BIEN: C la hora es la del servidor
+- BIEN: C es la misma huella que vio el cliente
+- BIEN: C avisa una vez
+- BIEN: C la copia final de la empresa lleva la firma, el nombre y la huella
+- BIEN: C y se descarga
+- BIEN: C no hay ningún botón para editar la firma
+- BIEN: D el mismo enlace, otra vez: ya firmado y sin recuadro Este presupuesto ya está firmado
+- BIEN: D un segundo envío forzado no cambia nada
+- BIEN: D recoger otra vez no duplica nada
+- BIEN: E enlace reenviado y firmado desde dos móviles: vale el primero y el segundo lo sabe Este presupuesto ya está firmado
+- BIEN: E caduca mientras lo tenía abierto: no firma Este enlace ha caducado
+- BIEN: E caducado al abrir: mensaje claro y sin datos Este enlace ha caducado
+- BIEN: E la empresa ve que caducó y sigue sin aceptar
+- BIEN: E a los 7 días de caducar se ha borrado del servidor Este enlace no existe o ya se ha borrado
+- BIEN: E anular borra el contenido en el servidor
+- BIEN: E anulado con la página abierta: no firma y lo dice Este enlace ya no vale
+- BIEN: E y se puede crear otro
+- BIEN: E el nuevo es distinto
+- BIEN: F modificar con el enlace abierto: avisa antes de guardar
+- BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 18:27 | Modificado después de enviarlo: hay que pedir la aceptación otra v
+- BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
+- BIEN: F si cambia el cliente, el enlace se anula
+- BIEN: F si cambia la empresa, el enlace se anula
+- BIEN: F si cambia las condiciones, el enlace se anula
+- BIEN: F cambiar solo el extra no anula el enlace ni avisa
+- BIEN: F sin conexión, la anulación queda pendiente y sale al volver 1
+- BIEN: G no lo acepta: respuesta enviada y sin firmar Respuesta enviada
+- BIEN: G llega con el comentario, al historial y sin marcarlo aceptado
+- BIEN: G el enlace ya no firma
+- BIEN: G y se puede mandar otro
+- BIEN: G el comentario es opcional
+- BIEN: H firmado: cambiar solo el extra no invalida ni avisa
+- BIEN: H firmado y modificado: avisa, y si digo que no, no cambia nada
+- BIEN: H si confirmo: ni firmado ni aceptado, y el historial dice que hay que pedirla otra vez
+- BIEN: H y el enlace viejo ya no enseña nada
+- BIEN: H duplicar un firmado no arrastra firma ni enlace
+- BIEN: H anular la aceptación: vuelve a borrador, con historial y listo para otro enlace
+- BIEN: H borrar el presupuesto borra lo del servidor
+- BIEN: H recogida, a los 30 días se borra del servidor
+- BIEN: H   y en PresuPro sigue firmado
+- BIEN: I sin conexión: lo dice, la firma sigue y no da las gracias No se ha podido confirmar el envío. Tu firma sigue aquí: comprueba la conexión y pulsa otr
+- BIEN: I al volver la conexión, firma con otro toque
+- BIEN: I llega pero se pierde la contestación: repetir no la duplica y acaba bien No se ha podido confirmar el envío. Tu firma sigue aquí: comprueba la conex
+- BIEN: I una firma de otro papel no se da por buena
+- BIEN: I una firma sin nombre no se da por buena
+- BIEN: I una firma sin imagen no se da por buena
+- BIEN: I un código inventado no enseña nada
+- BIEN: I sin código: mensaje claro
+- BIEN: I sin la clave buena no se crea ningún enlace
+- BIEN: J a 320 px: el recuadro es ancho y no tapa los botones
+- BIEN: J   al firmar la página no se mueve
+- BIEN: J   y se firma
+- BIEN: J a 375 px: el recuadro es ancho y no tapa los botones
+- BIEN: J   al firmar la página no se mueve
+- BIEN: J   y se firma
+- BIEN: J a 1280 px: el recuadro es ancho y no tapa los botones
+- BIEN: J   al firmar la página no se mueve
+- BIEN: J   y se firma
+- BIEN: K aceptado sin firma y modificado: avisa, y si digo que no, no cambia
+- BIEN: K   si confirmo, vuelve a borrador y hay que pedirlo otra vez
+- BIEN: K   cambiar solo el extra no avisa ni cambia el estado
+- BIEN: K enviado sin firma y modificado: avisa, y si digo que no, no cambia
+- BIEN: K   si confirmo, vuelve a borrador y hay que pedirlo otra vez
+- BIEN: K   cambiar solo el extra no avisa ni cambia el estado
+- BIEN: K un borrador se cambia como siempre
+- BIEN: L copia con enlace: el bueno entra y el mal formado se quita
+- BIEN: L la clave de firma no va en los datos que se exportan
+- BIEN: L tras cerrar y abrir, el enlace sigue

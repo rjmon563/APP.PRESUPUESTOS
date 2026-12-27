@@ -69,6 +69,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .fab { position: fixed; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); width: 66px; height: 66px; border-radius: 18px; background: var(--tape); color: var(--ink); font: 600 40px/1 var(--display); box-shadow: 0 5px 0 var(--tape-deep), 0 10px 22px rgba(14,34,56,.25); display: grid; place-items: center; }
 .fab:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--tape-deep); }
 
+.enlace-f > .btn { margin-top: 10px; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin-bottom: 16px; background: #fff3c4; border: 1px solid #e8cf6e; border-radius: 12px; font-size: 15px; font-weight: 600; }
 .notice button { flex-shrink: 0; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; }
 

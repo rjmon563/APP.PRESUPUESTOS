@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '50';
+const VERSION = '51';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -301,6 +301,7 @@ function asegurarGuardado(aviso) {
     const txt = JSON.stringify(db);
     try {
         localStorage.setItem('presupro_v3', txt); ultimoTexto = txt; pendienteTxt = null; marcarGuardado('datos', true);
+        if (typeof revisarEnlacesLuego === 'function') revisarEnlacesLuego(); // un enlace para firmar que ya no corresponde al papel se anula
         if (porBorrar.length) { const citados = new Set(mediosCitados(db)); porBorrar.splice(0).forEach(k => { if (!citados.has(k)) medios.del(k); }); }
         return true;
     } catch (e) {
@@ -1054,11 +1055,16 @@ async function guardarObraYPDF() {
     };
     let presu;
     // Un presupuesto firmado no se cambia por debajo: si cambia algo, la firma se quita y vuelve a borrador
-    const pierdeFirma = existente && existente.firma && contenidoFirmado(existente, clienteActual) !== contenidoFirmado(Object.assign({ numero: existente.numero }, datos), clienteActual);
+    const cambia = existente && contenidoFirmado(existente, clienteActual) !== contenidoFirmado(Object.assign({ numero: existente.numero }, datos), clienteActual);
+    const pierdeFirma = cambia && existente.firma, enlaceAbierto = cambia && existente.enlace && existente.enlace.estado === 'pendiente';
+    // Lo enviado o aceptado sin firma tampoco sigue como estaba si cambia lo que lee el cliente
+    const pierdeEstado = cambia && !existente.firma && ['enviado', 'aceptado'].includes(estadoDe(existente));
     if (pierdeFirma && !confirm(`El presupuesto nº ${existente.numero} está firmado por ${existente.firma.nombre}. Si guardas los cambios, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Guardar los cambios?`)) return;
+    if ((pierdeEstado || enlaceAbierto) && !confirm(`${pierdeEstado ? (estadoDe(existente) === 'aceptado' ? `El cliente ya había aceptado el presupuesto nº ${existente.numero}. Lo que aceptó no vale para lo que has cambiado.` : `El presupuesto nº ${existente.numero} ya se lo habías enviado al cliente. Lo que tiene no es lo que has cambiado.`) + ' Si guardas, vuelve a borrador y hay que enviárselo y pedirle que lo acepte otra vez.' : `El presupuesto nº ${existente.numero} tiene un enlace para firmar.`}${enlaceAbierto ? ' El enlace que tiene dejará de valer.' : ''}\n\n¿Guardar los cambios?`)) return;
     if (existente) {
         presu = Object.assign(existente, datos);
-        if (pierdeFirma) { retirarFirma(presu); ponerEstado(presu, 'borrador', 'Modificado: se quita la firma'); }
+        if (pierdeFirma) { retirarFirma(presu); ponerEstado(presu, 'borrador', 'Modificado: se quita la firma. Hay que pedirla otra vez'); }
+        else if (pierdeEstado) ponerEstado(presu, 'borrador', `Modificado después de ${estadoDe(presu) === 'aceptado' ? 'aceptarlo' : 'enviarlo'}: hay que pedir la aceptación otra vez`);
         else apuntarHist(presu, 'Modificado');
     }
     else {
@@ -1159,7 +1165,7 @@ function htmlPresupuesto(p, cli, firmaUrl) {
 
         <table style="width:100%;margin-top:${firmaUrl ? 14 : 36}px;">${firmaUrl ? `<tr><td></td><td></td><td style="height:78px;vertical-align:bottom;text-align:center;"><img src="${firmaUrl}" style="width:${Math.round(Math.min(250, 72 * p.firma.ratio))}px;height:${Math.round(Math.min(250, 72 * p.firma.ratio) / p.firma.ratio)}px;"></td></tr>` : ''}<tr>
             <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Firma empresa</td><td></td>
-            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado el ${fechaHora(p.firma.f)}` : ''}</td>`}
+            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado ${p.firma.enlace ? 'por enlace ' : ''}el ${fechaHora(p.firma.f)}${p.firma.enlace ? `<br><span style="font-size:7px;">Huella: ${esc(p.firma.enlace.h.slice(0, 32))} ${esc(p.firma.enlace.h.slice(32))}</span>` : ''}` : ''}</td>`}
         </tr></table>
     </div>`;
 }
@@ -1285,7 +1291,7 @@ const CAMPOS_AJUSTES = ['nombre', 'cif', 'tel', 'email', 'dir', 'cp', 'ciudad', 
 let ajustesLeidos = {}; // lo que había al abrir «Mi empresa»: solo se guarda lo que se cambia
 function cargarAjustesEnFormulario() {
     CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) { el.value = db.ajustes[c] || ''; ajustesLeidos[c] = el.value; } });
-    renderLogo();
+    renderLogo(); if (typeof pintarFirmaEnlace === 'function') pintarFirmaEnlace();
     document.getElementById('config-extra').value = ajustesLeidos.extra = aTexto(db.ajustes.extraLista || 0);
     document.getElementById('config-nPresu').value = ajustesLeidos.nPresu = numeroPresuSiguiente();
     const ver = document.getElementById('version'); if (ver) ver.innerText = 'Versión ' + VERSION;
@@ -1328,6 +1334,7 @@ window.borrarCliente = (id) => {
     const fotos = pt.reduce((a, p) => a + (p.fotos || []).length, 0), firmas = pt.filter(p => p.firma).length + ps.filter(p => p.firma).length;
     const arrastra = [ps.length && pl(ps.length, 'presupuesto', 'presupuestos'), pt.length && pl(pt.length, 'parte', 'partes'), fotos && pl(fotos, 'foto', 'fotos'), firmas && pl(firmas, 'firma', 'firmas')].filter(Boolean);
     if (!confirm(`¿Borrar a ${c.nombre}?\n\n${arrastra.length ? `Se ${arrastra.length === 1 && /^1 /.test(arrastra[0]) ? 'borra' : 'borran'} también ${y(arrastra)}.` : 'No tiene presupuestos ni partes.'}\n\nNo se puede recuperar.`)) return;
+    if (typeof anularEnlaces === 'function') anularEnlaces(ps);
     limpiarMediosCliente(c); // las fotos y firmas solo se quitan si el guardado va bien
     db.clientes = db.clientes.filter(x => x.id !== id);
     if (guardarTodo()) irAPantalla('clientes');
@@ -1548,6 +1555,9 @@ function revisarDetalle(j, graves, avisos) {
             if (!fecha(p.fechaISO, true) || !fecha(p.fecha) || !fecha(p.estadoF, true)) fechasMal.push(nº);
             if (p.enteros != null && !(Array.isArray(p.enteros) && p.enteros.every(k => typeof k === 'string' && /^[\w-]{1,60}\|\w{1,4}$/.test(k)))) { pon(ajustesMal, 'materiales que se cobran enteros'); delete p.enteros; }
             if (!op(p.extra, 0, 100)) { pon(ajustesMal, 'material de más del presupuesto ' + nº); delete p.extra; }
+            const txE = (x) => typeof x === 'string' && /^[\w-]{43}$/.test(x), hx = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x), e = p.enlace;
+            if (e != null && !(esObj(e) && txE(e.id) && (e.d == null || txE(e.d)) && cad(e.comentario) && fecha(e.f, true) && (e.estado === 'pendiente' ? txE(e.c) && txE(e.d) && hx(e.h) && cad(e.papel) && en(e.caduca, 0, 1e14) && en(e.total, 0, MAX_E) : ['firmado', 'rechazado', 'anulado', 'caducado', 'viejo', 'error'].includes(e.estado)))) { pon(ajustesMal, 'enlace para firmar del presupuesto ' + nº); delete p.enlace; }
+            if (esObj(p.firma) && p.firma.enlace != null && !(esObj(p.firma.enlace) && hx(p.firma.enlace.h) && en(p.firma.enlace.total, 0, MAX_E))) { pon(ajustesMal, 'datos de la firma por enlace del presupuesto ' + nº); delete p.firma.enlace; }
             if (p.estado != null && !ESTADOS[p.estado]) { estadosMal.push(nº); delete p.estado; }
             if (p.hist != null && !(Array.isArray(p.hist) && p.hist.every(h => esObj(h) && cad(h.t) && cad(h.f)))) { pon(fechasMal, nº); delete p.hist; }
             p.lineas.forEach(l => {

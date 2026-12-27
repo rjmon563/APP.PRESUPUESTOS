@@ -101,7 +101,9 @@ window.revisarFirmaAbierta = () => {
 };
 window.quitarFirmaPresu = () => {
     if (!confirm('¿Quitar la firma de este presupuesto? No se puede recuperar.')) return;
-    retirarFirma(presuVer); apuntarHist(presuVer, 'Firma quitada'); guardarYPintar();
+    const porEnlace = presuVer.firma && presuVer.firma.enlace;
+    retirarFirma(presuVer); if (porEnlace) ponerEstado(presuVer, 'borrador', 'Se anula la firma por enlace: hay que pedirla otra vez'); else apuntarHist(presuVer, 'Firma quitada');
+    guardarYPintar();
 };
 // Lo que el cliente ha firmado: si cambia algo de esto, la firma ya no vale
 // Cubre todo lo que sale en el papel: número, cliente, empresa y logo, además de la obra, las líneas y los importes

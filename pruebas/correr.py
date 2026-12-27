@@ -20,7 +20,7 @@ if __name__ == '__main__':
     version = re.search(r"VERSION = '(\d+)'", open(os.path.join(RAIZ, 'app/app.js'), encoding='utf-8').read())[1]
     bien = sum(e == 'BIEN' for _, c, _ in res for e, _ in c); mal = sum(e == 'MAL' for _, c, _ in res for e, _ in c); rotas = [f for f, _, k in res if k != '[]']
     o = [f'# Resultados de las pruebas, versión {version}', '', f'- Fecha: {datetime.datetime.now():%d/%m/%Y %H:%M}', f'- Casos: **{bien} bien, {mal} mal**', f'- Archivos con errores de consola o sin terminar: {len(rotas)}', '- Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**', '- Se repite con `python3 pruebas/correr.py`', '', '## Archivos probados (SHA-256)', '']
-    for f in sorted(glob.glob(os.path.join(RAIZ, 'app/*.js')) + [os.path.join(RAIZ, 'app/index.html'), os.path.join(RAIZ, 'app/styles.css'), os.path.join(RAIZ, 'index.html')]): o.append(f'- `{os.path.relpath(f, RAIZ)}` {hashlib.sha256(open(f, "rb").read()).hexdigest()}')
+    for f in sorted(glob.glob(os.path.join(RAIZ, 'app/*.js')) + [os.path.join(RAIZ, 'app/index.html'), os.path.join(RAIZ, 'app/styles.css'), os.path.join(RAIZ, 'index.html')] + sorted(glob.glob(os.path.join(RAIZ, 'firmar/*'))) + sorted(glob.glob(os.path.join(RAIZ, 'servidor/firma/*')))): o.append(f'- `{os.path.relpath(f, RAIZ)}` {hashlib.sha256(open(f, "rb").read()).hexdigest()}')
     for f, casos, consola in res:
         o += ['', f'## {os.path.basename(f)}', '', f'{len(casos)} casos. Errores de consola: {consola}', ''] + [f'- {e}: {corto(t)}' for e, t in casos]
     open(os.path.join(AQUI, 'RESULTADOS.md'), 'w', encoding='utf-8').write('\n'.join(o) + '\n')

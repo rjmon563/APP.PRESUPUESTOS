@@ -1,0 +1,15 @@
+# SIN DESPLEGAR. El identificador de la base se pone cuando Antonio apruebe el sitio y cree la cuenta
+name = "presupro-firma"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+ORIGEN = "https://rjmon563.github.io"
+
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "presupro-firma"
+database_id = "PENDIENTE"

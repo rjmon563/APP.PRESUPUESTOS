@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev; base-uri 'none'; form-action 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="format-detection" content="telephone=no">
+    <title>Ver y firmar el presupuesto</title>
+    <meta property="og:title" content="Ver y firmar el presupuesto">
+    <meta property="og:description" content="Ábrelo, míralo y fírmalo con el dedo. No necesitas registrarte.">
+    <link rel="icon" href="../icon-192.png">
+    <link rel="stylesheet" href="firmar.css?v=51">
+</head>
+<body>
+    <p id="cinta" class="cinta" hidden>EJEMPLO. No se envía ni se guarda nada.</p>
+    <main id="cont" aria-live="polite"><p class="centro">Abriendo el presupuesto…</p></main>
+    <noscript><p class="centro">Para ver y firmar el presupuesto, activa JavaScript en el navegador.</p></noscript>
+    <script src="../app/cifra.js?v=51"></script>
+    <script src="ejemplo.js?v=51"></script>
+    <script src="firmar.js?v=51"></script>
+</body>
+</html>
