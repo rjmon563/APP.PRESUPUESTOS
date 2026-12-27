@@ -83,21 +83,21 @@ async def main():
                 if await g.evaluate("(window.__sh||[]).length")>0: break
             await g.wait_for_timeout(400)
         H="(u)=>htmlPresupuesto(db.clientes[0].presupuestos[0],db.clientes[0],u||null)"
-        MSJ='Te envío el presupuesto nº 1. Si estás conforme, respóndeme: Acepto el presupuesto nº 1, de 242,00 €.'
+        MSJ='Si estás de acuerdo, respóndeme: Acepto el presupuesto nº 1 por 242,00 €. Si quieres algún cambio, dímelo por aquí.'
         async def p1():
             for e,b in(('borrador','PDF y enviar'),('enviado','Enviar el PDF')):
                 g=await ve(e);await comparte(g,b);t=await g.evaluate("window.__t");ok(f"1 {e}: el mensaje dice cómo aceptar, con número e importe",t==MSJ,t)
             g=await ve('aceptado');await comparte(g,'Sacar el PDF');t=await g.evaluate("window.__t");ok("1 aceptado: el mensaje es el de siempre",t=='Adjunto envío presupuesto.',t)
         async def p2():
             for e in('borrador','enviado'):
-                g=await ve(e);h=await g.evaluate(H);ok(f"2 {e}: el PDF pide responder y no lleva raya para firmar",'Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº 1, de 242,00 €</b>' in h and 'Conforme cliente' not in h and 'Firma empresa' in h)
+                g=await ve(e);h=await g.evaluate(H);ok(f"2 {e}: el PDF pide responder y no lleva raya para firmar",'Si estás de acuerdo, respóndeme:<br><b>Acepto el presupuesto nº 1 por 242,00 €</b>.<br>Si quieres algún cambio, dímelo por aquí.' in h and 'Conforme cliente' not in h and 'Firma empresa' in h)
             await g.evaluate("(h)=>{document.body.innerHTML='<div style=\"width:760px;background:#fff\">'+h+'</div>'}",h);await g.set_viewport_size({"width":780,"height":1000});await g.screenshot(path="/tmp/presupro-pruebas/pdf50.png")
-            g=await ve('aceptado');h=await g.evaluate(H);ok("2 ya aceptado: no vuelve a pedir que acepte",'Para aceptarlo' not in h and 'Conforme cliente' in h)
-            g=await ve('enviado');await g.evaluate("()=>abrirFirmaPresu()");await g.wait_for_timeout(300);await g.fill("#hoja-firma input","Ana");await trazo(g,"#hoja-firma canvas",[(30,40),(120,90),(200,40),(260,100)]);await g.evaluate("guardarFirmaPresu()");await g.wait_for_timeout(300);h=await g.evaluate(H,PNG);ok("2 firmado en PresuPro: sale igual que antes, con nombre y fecha",'Para aceptarlo' not in h and 'Conforme cliente<br><b' in h and '>Ana</b> · firmado el' in h and PNG in h)
+            g=await ve('aceptado');h=await g.evaluate(H);ok("2 ya aceptado: no vuelve a pedir que acepte",'respóndeme' not in h and 'Conforme cliente' not in h)
+            g=await ve('enviado');await g.evaluate("()=>abrirFirmaPresu()");await g.wait_for_timeout(300);await g.fill("#hoja-firma input","Ana");await trazo(g,"#hoja-firma canvas",[(30,40),(120,90),(200,40),(260,100)]);await g.evaluate("guardarFirmaPresu()");await g.wait_for_timeout(300);h=await g.evaluate(H,PNG);ok("2 firmado en PresuPro: sale igual que antes, con nombre y fecha",'respóndeme' not in h and 'Conforme cliente<br><b' in h and '>Ana</b> · firmado el' in h and PNG in h)
             await comparte(g,'Enviar el PDF firmado');t=await g.evaluate("window.__t");ok("2   y su mensaje también",t=='Adjunto envío presupuesto.',t)
         async def p3():
-            g=await ve('enviado');b=await g.evaluate(BT);ok("3 el botón dice «Lo ha aceptado por mensaje»",'Lo ha aceptado por mensaje' in b[0] and 'sin firmar' not in str(b),b)
-            await g.get_by_role("button",name='Lo ha aceptado por mensaje',exact=True).click();await g.wait_for_timeout(400);r=await g.evaluate("JSON.parse(localStorage.presupro_v3).clientes[0].presupuestos[0].hist.slice(-1)[0]");t=await g.inner_text(".hist li >> nth=0");ok("3   queda aceptado y en el historial, con la fecha",await g.evaluate(EST)=='aceptado' and r['t']=='Aceptado por mensaje, 242,00 €' and bool(r['f']) and '/20' in t,(r,t))
+            g=await ve('enviado');b=await g.evaluate(BT);ok("3 el botón dice «Lo ha confirmado por mensaje»",'Lo ha confirmado por mensaje' in b[0] and 'sin firmar' not in str(b),b)
+            await g.get_by_role("button",name='Lo ha confirmado por mensaje',exact=True).click();await g.wait_for_timeout(400);r=await g.evaluate("JSON.parse(localStorage.presupro_v3).clientes[0].presupuestos[0].hist.slice(-1)[0]");t=await g.inner_text(".hist li >> nth=0");ok("3   queda aceptado y en el historial, con la fecha",await g.evaluate(EST)=='aceptado' and r['t']=='Confirmado por mensaje, 242,00 €' and bool(r['f']) and '/20' in t,(r,t))
             g=await ve('sin');await g.evaluate("()=>cambiarEstadoPresu('aceptado')");r=await g.evaluate("db.clientes[0].presupuestos[0].hist.slice(-1)[0].t");ok("3 los demás botones de aceptado apuntan lo de siempre",r=='El cliente lo acepta',r)
         SOLO=os.environ.get('SOLO','').split(',') if os.environ.get('SOLO') else None
         for n,f in(("1",p1),("2",p2),("3",p3)):

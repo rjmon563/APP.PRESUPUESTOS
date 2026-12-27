@@ -1,5 +1,7 @@
 # Servidor de la firma por enlace
 
+> **APARCADO el 27/12/2026 por decisión de Antonio.** No se crea cuenta, no se despliega y no se activa. En PresuPro no se ve. La vía principal es enviar el PDF y marcar «Lo ha confirmado por mensaje». Lo que sigue queda solo como referencia.
+
 **Estado: sitio aprobado por Antonio el 27/12/2026 (Cloudflare Workers + D1 con jurisdicción UE). SIN DESPLEGAR.**
 En `app/cifra.js`, `SERVIDOR_FIRMA` está vacía y `FIRMA_SOLO_PRUEBA` es `true`: no sale ningún enlace real, y al conectarlo solo podrán mandarse presupuestos de prueba.
 

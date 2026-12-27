@@ -92,12 +92,12 @@ const vivosDe = (c) => (c.presupuestos || []).filter(p => !p.firma && ['enviado'
 const todosVivos = () => db.clientes.flatMap(vivosDe);
 window.avisoFirmas = (todos, que) => {
     const lista = todos.filter(p => p.firma), vivos = todos.filter(p => !p.firma), v1 = vivos.length === 1;
-    const sin = !vivos.length ? '' : `${v1 ? `El presupuesto nº ${vivos[0].numero} ya está ${estadoDe(vivos[0])}, sin firma` : `Hay ${vivos.length} presupuestos enviados o aceptados sin firma (nº ${vivos.slice(0, 6).map(p => p.numero).join(', ')}${vivos.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${v1 ? 'vuelve' : 'vuelven'} a borrador y hay que pedir la aceptación otra vez.`;
+    const sin = !vivos.length ? '' : `${v1 ? `El presupuesto nº ${vivos[0].numero} ya está ${estadoDe(vivos[0])}, sin firma` : `Hay ${vivos.length} presupuestos enviados o aceptados sin firma (nº ${vivos.slice(0, 6).map(p => p.numero).join(', ')}${vivos.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${v1 ? 'vuelve' : 'vuelven'} a borrador y hay que reenviar${v1 ? 'lo' : 'los'} y pedir la confirmación otra vez.`;
     if (!lista.length) return sin + '\n\n¿Cambiarlo?';
     const uno = lista.length === 1 ? lista[0] : null, nom = (p) => (esParte(p) ? 'parte ' : 'presupuesto ') + p.numero;
     return `${uno ? `El ${esParte(uno) ? 'parte' : 'presupuesto'} nº ${uno.numero} está firmado por ${(esParte(uno) ? uno.firmante : uno.firma.nombre) || 'el cliente'}` : `Hay ${lista.length} documentos firmados (${lista.slice(0, 6).map(nom).join(', ')}${lista.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${uno ? 'la firma se quita y tendrá' : 'esas firmas se quitan y tendrán'} que firmarse otra vez.${sin ? '\n\n' + sin : ''}\n\n¿Cambiarlo?`;
 };
-window.perderFirmas = (lista, motivo) => lista.forEach(p => { if (esParte(p)) return soltarFirmaParte(p); if (!p.firma) return ponerEstado(p, 'borrador', `Hay que pedir la aceptación otra vez: ${motivo}`); retirarFirma(p); ponerEstado(p, 'borrador', 'Se quita la firma: ' + motivo); });
+window.perderFirmas = (lista, motivo) => lista.forEach(p => { if (esParte(p)) return soltarFirmaParte(p); p.reenviar = true; if (!p.firma) return ponerEstado(p, 'borrador', `Hay que reenviarlo y pedir la confirmación otra vez: ${motivo}`); retirarFirma(p); ponerEstado(p, 'borrador', 'Se quita la firma: ' + motivo); });
 // Lo que lee el cliente ha cambiado (en otra ventana) mientras firmaba
 window.revisarFirmaAbierta = () => {
     if (firmandoP && clienteActual && docFirma(firmandoP, clienteActual) === docMostrado) return;

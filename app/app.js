@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '52';
+const VERSION = '53';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -1060,11 +1060,11 @@ async function guardarObraYPDF() {
     // Lo enviado o aceptado sin firma tampoco sigue como estaba si cambia lo que lee el cliente
     const pierdeEstado = cambia && !existente.firma && ['enviado', 'aceptado'].includes(estadoDe(existente));
     if (pierdeFirma && !confirm(`El presupuesto nº ${existente.numero} está firmado por ${existente.firma.nombre}. Si guardas los cambios, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Guardar los cambios?`)) return;
-    if ((pierdeEstado || enlaceAbierto) && !confirm(`${pierdeEstado ? (estadoDe(existente) === 'aceptado' ? `El cliente ya había aceptado el presupuesto nº ${existente.numero}. Lo que aceptó no vale para lo que has cambiado.` : `El presupuesto nº ${existente.numero} ya se lo habías enviado al cliente. Lo que tiene no es lo que has cambiado.`) + ' Si guardas, vuelve a borrador y hay que enviárselo y pedirle que lo acepte otra vez.' : `El presupuesto nº ${existente.numero} tiene un enlace para firmar.`}${enlaceAbierto ? ' El enlace que tiene dejará de valer.' : ''}\n\n¿Guardar los cambios?`)) return;
+    if ((pierdeEstado || enlaceAbierto) && !confirm(`${pierdeEstado ? (estadoDe(existente) === 'aceptado' ? `El cliente ya había aceptado el presupuesto nº ${existente.numero}. Lo que confirmó no cubre lo que has cambiado.` : `El presupuesto nº ${existente.numero} ya se lo habías enviado: el cliente recibió otra versión con el mismo número.`) + ' Si guardas, vuelve a borrador y tendrás que reenviárselo antes de poder marcarlo confirmado.' : `El presupuesto nº ${existente.numero} tiene un enlace para firmar.`}${enlaceAbierto ? ' El enlace que tiene dejará de valer.' : ''}\n\n¿Guardar los cambios?`)) return;
     if (existente) {
         presu = Object.assign(existente, datos);
-        if (pierdeFirma) { retirarFirma(presu); ponerEstado(presu, 'borrador', 'Modificado: se quita la firma. Hay que pedirla otra vez'); }
-        else if (pierdeEstado) ponerEstado(presu, 'borrador', `Modificado después de ${estadoDe(presu) === 'aceptado' ? 'aceptarlo' : 'enviarlo'}: hay que pedir la aceptación otra vez`);
+        if (pierdeFirma) { retirarFirma(presu); ponerEstado(presu, 'borrador', 'Modificado: se quita la firma. Hay que pedirla otra vez'); presu.reenviar = true; }
+        else if (pierdeEstado) { ponerEstado(presu, 'borrador', `Modificado después de ${estadoDe(presu) === 'aceptado' ? 'aceptarlo' : 'enviarlo'}: hay que reenviarlo y pedir la confirmación otra vez`); presu.reenviar = true; }
         else apuntarHist(presu, 'Modificado');
     }
     else {
@@ -1095,8 +1095,10 @@ function htmlCabeceraEmpresa() {
                 </div>`;
 }
 
-// Sin firmar ni contestar: se le pide que acepte respondiendo. Una raya para firmar invita a pintar encima del PDF, y eso se puede borrar o mover
+// Sin firmar ni contestar: se le pide que responda. Una raya para firmar invita a pintar encima del PDF, y eso se puede borrar o mover
 const pideAceptar = (p) => !p.firma && !['aceptado', 'rechazado'].includes(estadoDe(p));
+// La misma frase en el mensaje y en el PDF
+const fraseAceptar = (p) => [`Acepto el presupuesto nº ${p.numero} por ${fNum(totalesDePresupuesto(p).total)} €`, 'Si estás de acuerdo, respóndeme:', 'Si quieres algún cambio, dímelo por aquí.'];
 function htmlPresupuesto(p, cli, firmaUrl) {
     const a = db.ajustes, cond = p.firma ? p.firma.cond : a.condiciones; // firmado: las condiciones que leyó el cliente
     const t = totalesDePresupuesto(p);
@@ -1165,7 +1167,7 @@ function htmlPresupuesto(p, cli, firmaUrl) {
 
         <table style="width:100%;margin-top:${firmaUrl ? 14 : 36}px;">${firmaUrl ? `<tr><td></td><td></td><td style="height:78px;vertical-align:bottom;text-align:center;"><img src="${firmaUrl}" style="width:${Math.round(Math.min(250, 72 * p.firma.ratio))}px;height:${Math.round(Math.min(250, 72 * p.firma.ratio) / p.firma.ratio)}px;"></td></tr>` : ''}<tr>
             <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Firma empresa</td><td></td>
-            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}, de ${fNum(t.total)} €</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado ${p.firma.enlace ? 'por enlace ' : ''}el ${fechaHora(p.firma.f)}${p.firma.enlace ? `<br><span style="font-size:7px;">Huella: ${esc(p.firma.enlace.h.slice(0, 32))} ${esc(p.firma.enlace.h.slice(32))}</span>` : ''}` : ''}</td>`}
+            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">${fraseAceptar(p)[1]}<br><b>${esc(fraseAceptar(p)[0])}</b>.<br>${fraseAceptar(p)[2]}</td>` : !p.firma ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;color:#0f172a;">${p.acepta ? `Confirmado por mensaje el ${fechaHora(p.acepta.f)}` : ''}</td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado ${p.firma.enlace ? 'por enlace ' : ''}el ${fechaHora(p.firma.f)}${p.firma.enlace ? `<br><span style="font-size:7px;">Huella: ${esc(p.firma.enlace.h.slice(0, 32))} ${esc(p.firma.enlace.h.slice(32))}</span>` : ''}` : ''}</td>`}
         </tr></table>
     </div>`;
 }
@@ -1188,7 +1190,7 @@ async function generarPDF(presu, cli) {
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
     const firmaUrl = await imagenFirma(presu);
     if (presu.firma && !firmaUrl && !confirm('No encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return 'cancelado';
-    return pdfDeHtml(htmlPresupuesto(presu, cli, firmaUrl), nombreArchivo, `Presupuesto ${presu.numero}`, pideAceptar(presu) ? `Te envío el presupuesto nº ${presu.numero}. Si estás conforme, respóndeme: Acepto el presupuesto nº ${presu.numero}, de ${fNum(totalesDePresupuesto(presu).total)} €.` : 'Adjunto envío presupuesto.');
+    return pdfDeHtml(htmlPresupuesto(presu, cli, firmaUrl), nombreArchivo, `Presupuesto ${presu.numero}`, pideAceptar(presu) ? `${fraseAceptar(presu)[1]} ${fraseAceptar(presu)[0]}. ${fraseAceptar(presu)[2]}` : 'Adjunto envío presupuesto.');
 }
 
 async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {
@@ -1564,6 +1566,7 @@ function revisarDetalle(j, graves, avisos) {
             if (e != null && !(esObj(e) && txE(e.id) && (e.d == null || txE(e.d)) && cad(e.comentario) && fecha(e.f, true) && (e.estado === 'pendiente' ? txE(e.c) && txE(e.d) && hx(e.h) && cad(e.papel) && en(e.caduca, 0, 1e14) && en(e.total, 0, MAX_E) : ['firmado', 'rechazado', 'anulado', 'caducado', 'viejo', 'error'].includes(e.estado)))) { pon(ajustesMal, 'enlace para firmar del presupuesto ' + nº); delete p.enlace; }
             if (esObj(p.firma) && p.firma.enlace != null && !(esObj(p.firma.enlace) && hx(p.firma.enlace.h) && en(p.firma.enlace.total, 0, MAX_E))) { pon(ajustesMal, 'datos de la firma por enlace del presupuesto ' + nº); delete p.firma.enlace; }
             if (p.acepta != null && !(esObj(p.acepta) && p.acepta.via === 'mensaje' && typeof p.acepta.f === 'string' && !isNaN(Date.parse(p.acepta.f)) && fecha(p.acepta.f, true) && en(p.acepta.total, 0, MAX_E) && hx(p.acepta.h) && estadoDe(p) === 'aceptado')) { pon(ajustesMal, 'aceptación por mensaje del presupuesto ' + nº); delete p.acepta; }
+            if (p.reenviar != null && p.reenviar !== true) delete p.reenviar;
             if (p.estado != null && !ESTADOS[p.estado]) { estadosMal.push(nº); delete p.estado; }
             if (p.hist != null && !(Array.isArray(p.hist) && p.hist.every(h => esObj(h) && cad(h.t) && cad(h.f)))) { pon(fechasMal, nº); delete p.hist; }
             p.lineas.forEach(l => {

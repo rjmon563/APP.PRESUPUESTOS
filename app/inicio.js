@@ -14,6 +14,7 @@ window.apuntarHist = apuntarHist;
 function ponerEstado(p, e, texto) {
     if (estadoDe(p) === e && p.estado) return;
     if (e !== 'aceptado') delete p.acepta;
+    if (e === 'enviado' || e === 'aceptado') delete p.reenviar; // ya tiene la versión buena
     p.estado = e; p.estadoF = hoyISO(); p.aceptado = e === 'aceptado'; // «aceptado» lo usa el resumen de Mi empresa
     apuntarHist(p, texto || 'Pasa a ' + nombreEstado(e).toLowerCase());
 }
@@ -25,7 +26,7 @@ const DIAS_RECORDAR = 3;
 function siguientePaso(p) {
     const e = estadoDe(p), d = diasDesde(p.estadoF);
     if (e !== 'rechazado' && (p.lineas || []).some(l => l.faltaMO)) return 'Pon la mano de obra que falta';
-    if (e === 'borrador') return 'Envíaselo al cliente';
+    if (e === 'borrador') return p.reenviar ? 'Reenvíaselo al cliente' : 'Envíaselo al cliente';
     if (e !== 'aceptado' && e !== 'rechazado' && p.enlace && p.enlace.estado === 'rechazado') return 'Pide cambios: míralo';
     if (e === 'enviado') return d >= DIAS_RECORDAR ? 'Recuérdaselo' : 'Espera respuesta';
     if (e === 'aceptado') return 'Pide el material y prepara el parte';
@@ -89,11 +90,11 @@ const btn = (clase, accion, texto) => `<button class="btn ${clase}" onclick="${a
 function renderPresupuesto() {
     const p = presuVer, c = clienteActual, e = estadoDe(p), t = totalesDePresupuesto(p), tel = String(c.tel || '').trim();
     const pasos = {
-        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + botonEnlace(p) + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado') + btn('btn-light', 'aceptarPorMensaje()', 'Lo ha aceptado por mensaje'),
-        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + botonEnlace(p) + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha aceptado por mensaje') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
+        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + botonEnlace(p) + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado') + btn('btn-light', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje'),
+        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + botonEnlace(p) + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
         aceptado: (p.firma ? btn('btn-primary', 'enviarPresu()', 'Enviar el PDF firmado') : '') + btn(p.firma ? 'btn-dark' : 'btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
         rechazado: btn('btn-primary', 'duplicarPresu()', 'Duplicar'),
-        sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha aceptado por mensaje') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
+        sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
     }[e];
     const hist = (p.hist || []).slice().reverse().map(h => `<li><b>${esc(h.t)}</b><small>${esc(fechaES(h.f))} · ${hace(h.f)}</small></li>`).join('');
     document.getElementById('presu-cont').innerHTML = `
@@ -106,7 +107,7 @@ function renderPresupuesto() {
             ${typeof htmlFaltaMO === 'function' ? htmlFaltaMO(p.lineas) + (p.firma ? '' : htmlPreciosCortos(p.lineas, p.enteros, p.extra)) : ''}${p.firma ? `<p class="firmado">✓ Firmado por ${esc(p.firma.nombre)} el ${fechaHora(p.firma.f)}</p>` : ''}
             <div class="two-btn">${tel ? `<a class="btn btn-light" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">Llamar</a>${telWhatsApp(tel) ? `<a class="btn btn-light" href="https://wa.me/${telWhatsApp(tel)}" target="_blank" rel="noopener">Escribir</a>` : ''}` : btn('btn-light', `editarCliente(${c.id})`, 'Poner su teléfono')}</div>
         </div>
-        ${htmlEnlace(p)}
+        ${p.reenviar ? '<div class="notice"><span>⚠ El cliente tiene una versión anterior con este mismo número. Reenvíaselo antes de marcarlo confirmado.</span></div>' : ''}${htmlEnlace(p)}
         <p class="sub">Siguiente paso: ${siguientePaso(p).toLowerCase()}</p>
         <div class="pila">${pasos}</div>
         <p class="sub">Este presupuesto</p>
@@ -120,20 +121,22 @@ function renderPresupuesto() {
 const guardarYPintar = () => { const bien = guardarTodo(); if (presuVer && clienteActual) { renderPresupuesto(); window.scrollTo(0, 0); } return bien; };
 // Un presupuesto firmado solo puede estar aceptado: para pasarlo a otro estado hay que quitar la firma
 const sueltaFirma = (e) => { const p = presuVer; if (!p.firma || e === 'aceptado') return true; if (!confirm(`El presupuesto nº ${p.numero} está firmado por ${p.firma.nombre}. Si pasa a «${ESTADOS[e].toLowerCase()}», la firma se quita y no se puede recuperar.\n\n¿Seguir?`)) return false; retirarFirma(p); return true; };
-// Deja apuntado qué aceptó: fecha y hora, total y huella de lo mismo que lee el cliente. La prueba es su mensaje, que se queda en WhatsApp o en el correo
+// Modificado después de enviarlo, confirmarlo o firmarlo: el cliente tiene otra versión con el mismo número. Hasta reenviarlo no se puede dar por confirmado
+const faltaReenviar = (p) => { if (!p.reenviar) return false; alert(`El cliente tiene otra versión del presupuesto nº ${p.numero}, con el mismo número. Reenvíaselo antes de marcarlo confirmado: toca «PDF y enviar» o, si ya se lo has mandado, «Ya lo he enviado».`); return true; };
+// Deja apuntado qué confirmó: fecha y hora, total y huella de lo mismo que lee el cliente. Su mensaje se queda en WhatsApp o en el correo
 window.aceptarPorMensaje = async () => {
-    const p0 = presuVer, c0 = clienteActual; if (!p0 || p0.firma) return;
-    if (p0.lineas.some(l => l.faltaMO)) return alert('Falta la mano de obra en alguna partida y el total no está completo. Ponla y envíaselo antes de darlo por aceptado.');
+    const p0 = presuVer, c0 = clienteActual; if (!p0 || p0.firma || faltaReenviar(p0)) return;
+    if (p0.lineas.some(l => l.faltaMO)) return alert('Falta la mano de obra en alguna partida y el total no está completo. Ponla y envíaselo antes de darlo por confirmado.');
     const total = totalesDePresupuesto(p0).total;
-    if (!confirm(`¿El cliente te ha contestado que acepta el presupuesto nº ${p0.numero}, de ${fNum(total)} €?\n\nGuarda su mensaje: es la prueba.`)) return;
-    const papel = papelDe(p0, c0), h = await Cifra.sha(JSON.stringify(fotoDe(p0, c0)));
+    if (!confirm(`¿El cliente te ha confirmado el presupuesto nº ${p0.numero}, de ${fNum(total)} €?\n\nGuarda su mensaje.`)) return;
+    const papel = papelDe(p0, c0), h = await huellaPapel(p0, c0);
     const c = db.clientes.find(x => x.id === c0.id), p = c && (c.presupuestos || []).find(x => x.id === p0.id);
-    if (!p || p.firma || papelDe(p, c) !== papel) return alert('El presupuesto ha cambiado mientras tanto. Míralo y vuelve a marcarlo.');
-    p.acepta = { via: 'mensaje', f: new Date().toISOString(), total, h }; ponerEstado(p, 'aceptado', `Aceptado por mensaje, ${fNum(total)} €`);
+    if (!p || p.firma || p.reenviar || papelDe(p, c) !== papel) return alert('El presupuesto ha cambiado mientras tanto. Míralo y vuelve a marcarlo.');
+    p.acepta = { via: 'mensaje', f: new Date().toISOString(), total, h }; ponerEstado(p, 'aceptado', `Confirmado por mensaje, ${fNum(total)} €`);
     if (presuVer && presuVer.id === p.id) guardarYPintar(); else guardarTodo();
 };
-window.cambiarEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
-window.corregirEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
+window.cambiarEstadoPresu = (e) => { if (e === 'aceptado' && !presuVer.firma && faltaReenviar(presuVer)) return; if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
+window.corregirEstadoPresu = (e) => { if (e === 'aceptado' && !presuVer.firma && faltaReenviar(presuVer)) return; if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
 
 // El móvil no dice si el PDF se ha mandado o se ha guardado en Archivos: se pregunta antes de pasarlo a enviado. Si se descarga o se cancela, no.
 window.trasCompartirPresu = (p, r) => {
@@ -163,7 +166,7 @@ window.partePresu = async () => {
 };
 window.duplicarPresu = () => {
     const o = presuVer, n = JSON.parse(JSON.stringify(o));
-    ['hist', 'estado', 'estadoF', 'firma', 'enlace', 'acepta', 'prueba'].forEach(k => delete n[k]);
+    ['hist', 'estado', 'estadoF', 'firma', 'enlace', 'acepta', 'prueba', 'reenviar'].forEach(k => delete n[k]);
     Object.assign(n, { id: Date.now(), numero: tomarNumeroPresu(), aceptado: false, fechaISO: hoyISO(), fecha: fechaES(hoyISO()) });
     ponerEstado(n, 'borrador', 'Copia del nº ' + o.numero);
     clienteActual.presupuestos.push(n);

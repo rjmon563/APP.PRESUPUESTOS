@@ -128,7 +128,7 @@ async def main():
         async def p1():
             # sin activar, como está publicado
             c=await ctx2(activo=False);g=await pag(c,init="localStorage.setItem('presupro_firma_clave','x')");await g.evaluate("abrirPresupuesto(1,5,'inicio')");ok("A sin activar: no sale «Enviar para firmar» y no se crea nada",'Enviar para firmar' not in await g.inner_text("#presu-cont") and await g.evaluate("SERVIDOR_FIRMA")=='' and await g.evaluate("(enviarParaFirmar(),!"+P+".enlace)"))
-            await g.evaluate("irAPantalla('ajustes')");t=await g.inner_text("#firma-enlace");ok("A en Mi empresa dice que está sin activar y deja probar el ejemplo",'Sin activar' in t and 'Enviar el ejemplo' in t,t)
+            await g.evaluate("irAPantalla('ajustes')");ok("A aparcada: en Mi empresa no se ve nada de la firma por enlace",not await g.is_visible("#firma-enlace") and 'enlace' not in (await g.inner_text("#pantalla-ajustes")).lower())
             red=[];q=await c.new_page();q.on("request",lambda r:red.append(r.url));await q.goto(U+"firmar/#ejemplo");await q.wait_for_selector("#firmar");n=len(red);await firma(q);t=await q.evaluate(TX);ok("A ejemplo: se firma entero, sin mandar nada fuera",'Gracias, presupuesto firmado' in t and '1497,98' in t.replace('.','') and 'Así lo vería la empresa' in t and all(x.startswith((U,'blob:','data:')) for x in red),(t[:300],[x for x in red if not x.startswith(U)]))
             q=await cli(U+"firmar/#"+'A'*43,c=c);ok("A un enlace real con el servicio apagado: mensaje claro",'no está disponible' in await q.evaluate(TX))
         async def p2():

@@ -1,3 +1,4 @@
+// APARCADA el 27/12/2026 por decisión de Antonio: no se ve ni se conecta con nada. La vía principal es el PDF y «Lo ha confirmado por mensaje»
 // PresuPro · Firma por enlace, lado de la empresa: crea el enlace, lo anula y recoge lo que contesta el cliente
 // Una firma recibida se guarda como las de «Que lo firme aquí» (p.firma + imagen en medios): la protegen las mismas comprobaciones.
 // p.enlace = { c: código, d: secreto de la empresa, id, creado, caduca, papel: huella de lo congelado, h: SHA-256 de la foto, total, estado }
@@ -12,6 +13,8 @@ const enlaceActivo = () => !!SERVIDOR_FIRMA && !!claveFirmaEmpresa();
 const paginaFirma = (codigo) => new URL('../firmar/', location.href.split('#')[0]).href + '#' + codigo;
 const fechaMs = (ms) => fechaHora(new Date(ms).toISOString());
 const condAhora = () => db.ajustes.condiciones || '';
+// Huella de lo que lee el cliente: cliente, empresa, logo, partidas, importes y condiciones. No cambia si cambia el dibujo del PDF
+const huellaPapel = (p, c) => Cifra.sha(JSON.stringify([contenidoFirmado(p, c), condAhora()]));
 const papelDe = (p, c) => huella([contenidoFirmado(p, c), condAhora()]);
 
 // La foto congelada: solo lo que sale en el papel. «papel» es el mismo documento del PDF, para que el cliente guarde su copia
@@ -24,7 +27,7 @@ function fotoDe(p, c) {
         lineas: p.lineas.map(l => ({ t: tituloLinea(l), d: [l.zona, detalleMedida(l), notasLinea(l), TXT_ACABADO[l.acabado]].filter(Boolean).join(' · '), q: fNum(l.cantidad) + ' ' + u(l), p: fNum(l.precio) + ' €/' + u(l), s: fNum(l.subtotal) + ' €' })),
         ajuste: t.ajuste ? fNum(t.ajuste) + ' €' : '', base: fNum(t.base) + ' €', iva: p.iva || 0, cuota: fNum(t.cuotaIva) + ' €', total: fNum(t.total) + ' €',
         fuera: p.lineas.some(l => l.alcance === 'encintado' && l.acabado) ? NO_INCLUYE_ENCINTADO : '', cond: condAhora(),
-        papel: htmlPresupuesto(Object.assign({}, p, { estado: 'aceptado', firma: undefined }), c, null)
+        papel: htmlPresupuesto(Object.assign({}, p, { estado: 'aceptado', firma: undefined, acepta: undefined }), c, null)
     };
 }
 
@@ -151,7 +154,7 @@ async function ponRespuesta(r) {
 // ---------- En pantalla ----------
 window.htmlEnlace = (p) => {
     const e = p.enlace;
-    if (p.acepta && !p.firma && estadoDe(p) === 'aceptado') return `<div class="group enlace-f"><h3>Aceptado por mensaje</h3><div class="kv"><span>Apuntado el</span><span>${fechaHora(p.acepta.f)}</span></div><div class="kv"><span>Total aceptado</span><span>${fNum(p.acepta.total)} €</span></div><p class="small" style="overflow-wrap:anywhere">Huella del presupuesto: ${esc(p.acepta.h)}</p></div>`;
+    if (p.acepta && !p.firma && estadoDe(p) === 'aceptado') return `<div class="group enlace-f"><h3>Confirmado por mensaje</h3><div class="kv"><span>Apuntado el</span><span>${fechaHora(p.acepta.f)}</span></div><div class="kv"><span>Total confirmado</span><span>${fNum(p.acepta.total)} €</span></div><p class="small" style="overflow-wrap:anywhere">Huella del presupuesto: ${esc(p.acepta.h)}</p></div>`;
     if (p.firma && p.firma.enlace) return `<div class="group enlace-f"><h3>Firmado por enlace</h3><div class="kv"><span>Nombre</span><span>${esc(p.firma.nombre)}</span></div><div class="kv"><span>Fecha y hora</span><span>${fechaHora(p.firma.f)}</span></div><div class="kv"><span>Total aceptado</span><span>${fNum(p.firma.enlace.total)} €</span></div><p class="small" style="overflow-wrap:anywhere">Huella del presupuesto: ${esc(p.firma.enlace.h)}</p></div>`;
     if (!e) return '';
     if (e.estado === 'pendiente') return `<div class="group enlace-f"><h3>Enlace para firmar</h3><p class="small">${Date.now() >= e.caduca ? 'Ha caducado. Compruébalo por si firmó antes.' : `Vale hasta el ${fechaMs(e.caduca)} y solo para este presupuesto.`} Si cambias el presupuesto, se anula.</p>${btn('btn-primary', 'compartirEnlace()', 'Compartir el enlace')}${btn('btn-light', 'copiarEnlace()', 'Copiar el mensaje')}${btn('btn-light', 'recogerEnlaces(true)', 'Comprobar si ha firmado')}<button class="btn-link-danger" onclick="anularEnlace()">Anular el enlace</button></div>`;
@@ -161,6 +164,7 @@ window.htmlEnlace = (p) => {
 const botonEnlace = (p) => enlaceActivo() && enlacePermitido(p) && !p.firma && !(p.enlace && p.enlace.estado === 'pendiente') ? btn('btn-dark', 'enviarParaFirmar()', creandoEnlace ? 'Creando el enlace…' : 'Enviar para firmar') : '';
 window.pintarFirmaEnlace = () => {
     const el = document.getElementById('firma-enlace'); if (!el) return;
+    el.classList.toggle('hidden', !SERVIDOR_FIRMA); if (!SERVIDOR_FIRMA) return; // aparcada: no se ve
     el.innerHTML = `<h3>Firma por enlace</h3>` + (SERVIDOR_FIRMA ? `<p class="small">${FIRMA_SOLO_PRUEBA ? '<b>Solo para pruebas.</b> Todavía no se puede mandar a clientes. ' : ''}La clave tiene que ser la misma aquí y en Cloudflare. Se queda en este móvil y no va en la copia: si cambias de móvil, escríbela otra vez. No la mandes por ningún chat.</p><label class="field"><span>Clave de firma</span><input id="firma-clave" type="password" autocomplete="off" placeholder="${claveFirmaEmpresa() ? 'Ya hay una guardada' : ''}"></label>${btn('btn-light', 'guardarClaveFirma()', 'Guardar la clave')}${btn('btn-light', 'nuevaClaveFirma()', 'Crear una clave nueva')}${FIRMA_SOLO_PRUEBA && claveFirmaEmpresa() ? btn('btn-light', 'crearPresuPrueba()', 'Crear un presupuesto de prueba') : ''}`
         : `<p class="small"><b>Sin activar.</b> El cliente recibirá un enlace, verá el presupuesto y firmará con el dedo. De momento solo puedes probarlo con un presupuesto de ejemplo: no envía ni guarda nada.</p>`) +
         btn('btn-dark', 'compartirEjemploFirma()', 'Enviar el ejemplo') + `<a class="btn btn-light" href="${esc(paginaFirma('ejemplo'))}" target="_blank" rel="noopener">Verlo aquí</a>`;

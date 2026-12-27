@@ -1,22 +1,22 @@
-# Resultados de las pruebas, versión 52
+# Resultados de las pruebas, versión 53
 
-- Fecha: 27/12/2026 18:43
-- Casos: **516 bien, 0 mal**
+- Fecha: 27/12/2026 19:14
+- Casos: **568 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` f02e63fc3c65049023b322e7733d8a9fa68ea37cb93526a69107f4e116b18379
+- `app/app.js` ce4464c203adb67067dbd034e2ef857841b9168669f526c1cb42a5a6427ecdc3
 - `app/cifra.js` 0243d4d65e0985cd1da86ec4a1480dc631c3642c508eb1b8cc0d71164b028efa
-- `app/enlace.js` 586ebd801627ae9be6dfcceb130e3dca399682f89eaa85f95b672da73342cabc
-- `app/firma.js` 29819ff76dc01153c8960d8205dc8e41b4b828bbb5b21b9075ee60c21d68d465
-- `app/index.html` 5abc357f59cd8cdf2628c5874bc667442dc98c8dd15c842734677060e611c9f0
-- `app/inicio.js` 7fefd3f942d18681ad0aa55eb764b60a0c4b241455679da4d3703e3ea4524899
+- `app/enlace.js` 06c1f596c6f1830ea0967426cd225b85d5ddcde39808caf522fa7fdfc72fe60c
+- `app/firma.js` 75b6f69decdb89028d4eb950401bf20541462c5b4435e0a8572d041fb0a09327
+- `app/index.html` 8b13a3d93e378438e9c495b008d774130dc764e2e574b263a22e3dddecad6485
+- `app/inicio.js` 25d1a44b0efdf20f6e16d6afab91d91841bbc23c94593e3df04e926ff07c61fc
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` de51bfd88adc5900487375859def9ff7cc9d2cbb182fa1046c32d7246f48e28f
+- `app/service-worker.js` b0e6afad8f4df396e5c86ccc35a7fdd8d804b91b86f1bb90c9e8d41d7341ae42
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` cdef9dac96a1be1c188f78792f61e4a5f81683e22df219e070ed726e008e99da
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
@@ -25,7 +25,7 @@
 - `firmar/firmar.js` 68caf8d81d50569396887e0c4154379ab7dfb26a7abe929b36eae3ef13ded347
 - `firmar/index.html` 702a0ac9b8298e7192cee63b7d169c8efe6fb42bcdb1f170016be8857eb93167
 - `index.html` 8c02a3b6cb0059529d48b5140a0c34101d0d0951610ff15fa7bc50a74056716d
-- `servidor/firma/LEEME.md` 110bc4b8826a371deaaa0ebe13d0ce5b520f8179b6208edf032be2da0ff7af6c
+- `servidor/firma/LEEME.md` 9b8c2662fea72de82f1908b7a649cb2cff939820bfa0e4dc3571cf857a1f2c81
 - `servidor/firma/esquema.sql` 14744fa1f25b8a03a955938d62f88187a9fd4c6de639b7a775c23ed3239365e5
 - `servidor/firma/package.json` 36d2c312c70a522f2ec69867201de346844580bb1d2fb182d949a7bd107e0b87
 - `servidor/firma/worker.js` 2ff743794da772c49a51bb667e4ef49b3340bcf9b273380be361d6f92f96083f
@@ -428,15 +428,15 @@
 
 11 casos. Errores de consola: []
 
-- BIEN: 1 borrador: el mensaje dice cómo aceptar, con número e importe Te envío el presupuesto nº 1. Si estás conforme, respóndeme: Acepto el presupuesto nº 1
-- BIEN: 1 enviado: el mensaje dice cómo aceptar, con número e importe Te envío el presupuesto nº 1. Si estás conforme, respóndeme: Acepto el presupuesto nº 1,
+- BIEN: 1 borrador: el mensaje dice cómo aceptar, con número e importe Si estás de acuerdo, respóndeme: Acepto el presupuesto nº 1 por 242,00 €. Si quieres al
+- BIEN: 1 enviado: el mensaje dice cómo aceptar, con número e importe Si estás de acuerdo, respóndeme: Acepto el presupuesto nº 1 por 242,00 €. Si quieres alg
 - BIEN: 1 aceptado: el mensaje es el de siempre Adjunto envío presupuesto.
 - BIEN: 2 borrador: el PDF pide responder y no lleva raya para firmar
 - BIEN: 2 enviado: el PDF pide responder y no lleva raya para firmar
 - BIEN: 2 ya aceptado: no vuelve a pedir que acepte
 - BIEN: 2 firmado en PresuPro: sale igual que antes, con nombre y fecha
 - BIEN: 2   y su mensaje también Adjunto envío presupuesto.
-- BIEN: 3 el botón dice «Lo ha aceptado por mensaje»
+- BIEN: 3 el botón dice «Lo ha confirmado por mensaje»
 - BIEN: 3   queda aceptado y en el historial, con la fecha
 - BIEN: 3 los demás botones de aceptado apuntan lo de siempre El cliente lo acepta
 
@@ -445,10 +445,10 @@
 92 casos. Errores de consola: []
 
 - BIEN: A sin activar: no sale «Enviar para firmar» y no se crea nada
-- BIEN: A en Mi empresa dice que está sin activar y deja probar el ejemplo Firma por enlace
+- BIEN: A aparcada: en Mi empresa no se ve nada de la firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#c8yePMxtuHgLqbtwBSgmfRnT0TX1EZqdpf84w76C0o0
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#Bv2tKTPISxhDj_T9xB3B0OFKyKCFlfbMWaqwdXMNrpk
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -487,7 +487,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 18:57 | Modificado después de enviarlo: hay que pedir la aceptación otra v
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 19:27 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -601,3 +601,60 @@
 - BIEN: 5 con un enlace abierto: avisa de que la copia es como una llave y se puede parar
 - BIEN: 5 la copia lleva el enlace y no la clave de la empresa
 - BIEN: 5 y en Mi empresa se ve el aviso junto a Exportar
+
+## v53_confirmar_por_mensaje.py
+
+52 casos. Errores de consola: []
+
+- BIEN: 1 el mensaje que acompaña al PDF es el tuyo, con número e importe Si estás de acuerdo, respóndeme: Acepto el presupuesto nº 1 por 242,00 €. Si quieres
+- BIEN: 1 queda enviado
+- BIEN: 1 el PDF lleva la misma frase  30 días desde su fecha. Los trabajos no incluidos expresamente se presupuestarán aparte. Firma empresa Si estás de acue
+- BIEN: 1 el PDF no invita a pintar: sin raya para el cliente
+- BIEN: 2 confirmar desde enviado: fecha y hora, total y huella
+- BIEN: 2 el PDF de uno confirmado lo dice, y no pide firma
+- BIEN: 2 al cerrar y abrir, sigue confirmado
+- BIEN: 2 confirmar desde borrador
+- BIEN: 2 confirmar desde sin estado
+- BIEN: 2 si digo que no, no se marca
+- BIEN: 5 duplicar un confirmado no arrastra la confirmación
+- BIEN: 3 confirmado y cambia el precio: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia la cantidad: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia las partidas: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia el total: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia los datos del cliente: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia los datos de tu empresa: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia el logo: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 3 confirmado y cambia las condiciones: avisa antes de guardar
+- BIEN: 3   si cancelo, no se guarda nada
+- BIEN: 3   si acepto: ya no está confirmado, y el historial pide confirmación otra vez
+- BIEN: 4 cambiar solo el extra de material no avisa ni invalida
+- BIEN: 6 enviado y modificado: avisa de que el cliente recibió otra versión con el mismo número
+- BIEN: 6 en la ficha se ve que hay que reenviarlo Nº 1 · 26/12/2026
+- BIEN: 6 no deja marcarlo confirmado
+- BIEN: 6 tampoco por «¿Te has equivocado de estado?»
+- BIEN: 6 ni cerrando y abriendo
+- BIEN: 6 si lo guardo en Archivos y digo que no lo he enviado, sigue pendiente
+- BIEN: 6 al reenviarlo, el mensaje lleva el total nuevo Si estás de acuerdo, respóndeme: Acepto el presupuesto nº 1 por 363,00 €. Si quieres algún cambio, dí
+- BIEN: 6 y entonces sí se puede confirmar, con el total nuevo
+- BIEN: 6 confirmado y modificado: tampoco hasta reenviarlo
+- BIEN: 6 vale también «Ya lo he enviado»
+- BIEN: 6 un borrador que no se ha enviado se cambia sin avisos
+- BIEN: 7 la firma con el cliente delante sigue igual y vale para la versión que firma
+- BIEN: 7 no se llama certificado ni promete valor legal
+- BIEN: 8 la firma por enlace no se ve en ningún sitio
+- BIEN: 8   ni en el presupuesto
+- BIEN: 9 la copia conserva el aviso de reenviar y descarta valores raros
