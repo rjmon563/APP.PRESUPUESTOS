@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '46';
+const VERSION = '47';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -1648,18 +1648,19 @@ const ponerMarca = (m) => { try { if (m) localStorage.setItem(CLAVE_IMPORTADO, m
 // Nada de lo que estaba a medias pasa a los datos nuevos. La marca de «importando» se quita la última
 const limpiarAMedias = () => [CLAVE_BORRADOR, CLAVE_MEDIDOR, CLAVE_IMPORTANDO].forEach(quitarSuelto);
 async function aplicarImportacion(rec) {
+    const marca = 'marca' in rec ? rec.marca : importadoAlAbrir; // los de la versión 45 no la llevan: vale la que había al abrir
     const hay = textoGuardado(); let puesta = false;
     try { puesta = JSON.parse(hay).ajustes.importId === rec.id; } catch (e) { }
     if (!puesta) {
         if (hay !== rec.viejo) { await olvidarImportacion(); return 'anulada'; } // se ha guardado otra cosa después: manda lo guardado
         try { localStorage.setItem(CLAVE_IMPORTADO, rec.id); localStorage.setItem('presupro_v3', rec.datos); }
-        catch (e) { ponerMarca(rec.marca); await olvidarImportacion(); return 'anulada'; }
+        catch (e) { ponerMarca(marca); await olvidarImportacion(); return 'anulada'; }
     }
     try { await medios.cambiar(rec.viejas, rec.medios); } // fuera las de antes, dentro las de la copia y borrado el apunte: todo o nada
     catch (e) {
         if (textoGuardado() !== rec.datos) return 'pendiente';
         try { if (rec.viejo) localStorage.setItem('presupro_v3', rec.viejo); else localStorage.removeItem('presupro_v3'); } catch (e2) { return 'pendiente'; }
-        ponerMarca(rec.marca); // la ventana vuelve a ser la buena y puede guardar
+        ponerMarca(marca); // la ventana vuelve a ser la buena y puede guardar
         await olvidarImportacion(); return 'anulada'; // se vuelve a lo de antes, que sigue entero
     }
     limpiarAMedias();
@@ -1682,6 +1683,7 @@ window.terminarImportacion = async () => {
             tapa.remove(); return false;
         } } catch (e) { medios._db = null; }
     if (r === 'pendiente') { tapa.innerHTML = '<p><b>La importación está pendiente de terminar.</b></p><p>Hasta que acabe no se puede usar la aplicación, porque podrían verse datos nuevos con fotos de antes. No se ha perdido nada: la copia está apuntada en el móvil. Libera espacio, cierra la aplicación y ábrela otra vez.</p><button class="btn btn-primary" onclick="terminarImportacion()">Reintentar</button>'; return true; }
+    if (r === 'anulada') alert('La importación que estaba a medias no ha entrado. Siguen los datos guardados en el móvil, enteros. Si la necesitas, importa la copia otra vez.');
     recargarVentana(); return true;
 };
 

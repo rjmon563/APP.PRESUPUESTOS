@@ -182,13 +182,14 @@ function cuentasObra(lineas, enteros) {
         x.gasto += q; x.de.push({ l, q }); uso.set(k, x);
     }); });
     const cu = { sobras: [], sinPrecio: [], cobrar: new Map(), sinSitio: 0 }, marcados = new Set(enteros || []);
-    calcListaObra(v, 0).mats.forEach(r => {
-        const x = uso.get(r.k); if (!x || !r.f || !r.piezas || !(x.gasto > 0)) return;
-        const sobra = r.piezas * (r.f.cant || r.largo * r.f.ancho) - x.gasto, neto = precioNeto(x.id); if (!(sobra > 0.005)) return;
+    // La misma compra que enseña la lista, con el «material de más» que tengas puesto. Lo que no va en envases se compra por medida
+    calcListaObra(v, extraLista()).mats.forEach(r => {
+        const x = uso.get(r.k); if (!x || !(x.gasto > 0)) return;
+        const entero = r.f && r.piezas, trae = entero ? r.piezas * (r.f.cant || r.largo * r.f.ancho) : r.neto + (r.mas || 0), sobra = trae - x.gasto, neto = precioNeto(x.id); if (!(sobra > 0.005)) return;
         if (!(neto > 0)) { cu.sinPrecio.push(x.n); return; }
         const parte = (de) => { const t = de.reduce((a, y) => a + y.q, 0); return de.map(y => ({ l: y.l, e: sobra * neto * y.q / t * (1 + margenDe(y.l) / 100) })); };
         const cobra = marcados.has(r.k), venta = parte(x.de).reduce((a, y) => a + y.e, 0);
-        cu.sobras.push({ k: r.k, n: x.n, u: r.u, sobra, txt: `${piezasTxt(r)} de ${formatoTxt(r)}`, coste: sobra * neto, venta, cobra });
+        cu.sobras.push({ k: r.k, n: x.n, u: r.u, sobra, txt: entero ? `${piezasTxt(r)} de ${formatoTxt(r)}` : nMedida(trae, r.u), coste: sobra * neto, venta, cobra });
         if (!cobra) return;
         // Se cobra entre las partidas que ya tienen precio: ninguna parte se queda en una partida pendiente
         const con = x.de.filter(y => !y.l.faltaMO && y.l.precio > 0); if (!con.length) { cu.sinSitio += venta; return; }
@@ -244,7 +245,7 @@ window.htmlSobrante = () => {
     const cu = cuentasAqui(); if (!cu.sobras.length) return '';
     const t = (v, k) => redondear(v.reduce((a, x) => a + x[k], 0)), mio = cu.sobras.filter(x => !x.cobra), suyo = cu.sobras.filter(x => x.cobra);
     return `<div class="group sobrante"><h3>Sobrante que te llevas: ${fNum(t(mio, 'venta'))} €</h3>
-        <p class="small">${mio.length ? `Es tu stock y no se cobra en este presupuesto. A ti te cuesta <b>${fNum(t(mio, 'coste'))} €</b>; con tu margen serían ${fNum(t(mio, 'venta'))} €.` : 'Has marcado todo para cobrarlo entero.'}</p>
+        <p class="small">${mio.length ? `${extraLista() ? `Con tu ${aTexto(extraLista())} % de material de más. ` : ''}Es tu stock y no se cobra en este presupuesto. A ti te cuesta <b>${fNum(t(mio, 'coste'))} €</b>; con tu margen serían ${fNum(t(mio, 'venta'))} €.` : 'Has marcado todo para cobrarlo entero.'}</p>
         ${suyo.length ? `<p class="small"><b>Marcado para cobrar entero: ${fNum(t(suyo, 'venta'))} €</b> (coste ${fNum(t(suyo, 'coste'))} €). Se suma con el botón de cada partida.${cu.sinSitio > 0.005 ? ` ${fNum(cu.sinSitio)} € esperan a que pongas precio a la partida que lo usa.` : ''}</p>` : ''}
         <details ${sobranteAbierto ? 'open' : ''} ontoggle="sobranteAbierto = this.open"><summary>Ver materiales, o cobrar alguno entero</summary>
         <p class="small">Marca solo lo que no puedas reutilizar, caduque o se quede el cliente.</p>

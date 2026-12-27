@@ -12,6 +12,7 @@ medidor.filas.forEach(f => { if (!f.k) f.k = medidor.modo; });
 let medidorDesde = 'inicio', colaMedidor = null;
 function guardarMedidor() {
     if (anticuada()) return marcarGuardado('medidor', false, true);
+    ensenarAvisosMedidor();
     const hay = leerSuelto(CLAVE_MEDIDOR);
     if (hay && hay !== visto[CLAVE_MEDIDOR]) { const t = juntarMedidor(hay); if (t) alert(t); }
     const txt = JSON.stringify(medidor);
@@ -45,10 +46,19 @@ function juntarMedidor(txt) {
     const n = (v, a, b) => v.length === 1 ? a : v.length + ' ' + b;
     return `Se está midiendo también en otra ventana. ${[nuevas.length && `De allí ${n(nuevas, 'entra 1 medida', 'medidas entran')}`, fuera.length && `${n(fuera, 'sale 1 medida', 'medidas salen')} porque allí se ${fuera.length === 1 ? 'ha' : 'han'} borrado o pasado al presupuesto`].filter(Boolean).join(' y ')}. Las de aquí siguen todas: revísalas.` + resto;
 }
+let avisosMedidor = []; // lo que ha cambiado en la otra ventana sin que se viera aquí: se enseña al abrir el medidor o antes de guardar encima
 window.recogerMedidor = () => {
     const txt = leerSuelto(CLAVE_MEDIDOR); if (!txt || txt === visto[CLAVE_MEDIDOR]) return;
-    const t = juntarMedidor(txt); if (t && seVe('pantalla-medidor')) { renderMedidor(); avisoMedidor(t); }
+    const t = juntarMedidor(txt); if (!t) return;
+    const aLaVista = seVe('pantalla-medidor') && !document.hidden;
+    if (!aLaVista && !avisosMedidor.includes(t)) avisosMedidor.push(t);
+    if (seVe('pantalla-medidor')) { renderMedidor(); avisoMedidor(t); }
 };
+function ensenarAvisosMedidor() {
+    if (!avisosMedidor.length || document.hidden) return;
+    const t = avisosMedidor.join('\n\n'); avisosMedidor = []; alert(t);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden || anticuada()) return; recogerMedidor(); if (seVe('pantalla-medidor')) ensenarAvisosMedidor(); });
 const elM = (k) => document.getElementById('med-' + k);
 
 // Vale 3,45 · 3.456 · «3.456 m»: el láser y el teclado del móvil no escriben igual. Se redondea al centímetro.
@@ -82,7 +92,7 @@ function gruposMedidor() {
 }
 window.gruposMedidor = gruposMedidor;
 
-window.abrirMedidor = (desde) => { medidorDesde = desde; irAPantalla('medidor'); renderMedidor(); };
+window.abrirMedidor = (desde) => { medidorDesde = desde; irAPantalla('medidor'); renderMedidor(); ensenarAvisosMedidor(); };
 window.volverDeMedidor = () => { if (medidorDesde === 'trabajo') { irAPantalla('trabajo'); renderMedidas(); } else irAPantalla('inicio'); };
 
 function renderMedidor() {

@@ -1,21 +1,21 @@
-# Resultados de las pruebas, versión 46
+# Resultados de las pruebas, versión 47
 
-- Fecha: 27/12/2026 10:04
-- Casos: **283 bien, 0 mal**
+- Fecha: 27/12/2026 10:27
+- Casos: **302 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 2581d943f96c0285f7c54368519aace9551a564275b37fa399c219ff2ad6f4da
+- `app/app.js` a7865d6b60fbe5aa1ebbd34bd7340ceb0f9d067343b07ab84ae4e21f282d17a5
 - `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
-- `app/index.html` 6082c2435b80598e9283dd8e809f6f7752e25192602bfef630c1c793963673bd
+- `app/index.html` d1ab6e68e61df3744a454e36ed7885f4e54f16db44bf63675391d3ea1bfd2a68
 - `app/inicio.js` 4059c2bbec8c020b3f74d1970eeac2a648f669494b3cf8eb8567195346f09905
-- `app/medidor.js` 6b2629295f3382e3c8d93c7f2a9d5728d748a3270d0d121287a4e0f3316bd9cd
+- `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` f8ccb0e3face31460b215df489cf253eaf0f6dddd876c148d57b66390bd07b68
-- `app/sistemas.js` aab282bb5a0c4dcc7e8d8b7d20bc991fed90081bc30551f8f7bb4148dd8e4b88
+- `app/service-worker.js` a7ba8d798af68ad3754648d7224509806bd55c84e66a63390e6f13893ea39e89
+- `app/sistemas.js` 974c76aa5b50ef7bbb1a90ef831d4e15c25e43b09e1ca5f47be1e368ad2b3b43
 - `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
 - `index.html` e96fd7e8653be3be425c2f391228b860940cc500acfffd8e455d05b5d5b97f81
@@ -327,3 +327,27 @@
 - BIEN: 3 datos dañados: primero se apartan y después se quita el original
 - BIEN: 3 si no caben, van al otro almacén y se puede seguir
 - BIEN: 3 si no se pueden apartar: siguen en su sitio y no se escribe encima
+
+## v47_misma_compra_y_medidor.py
+
+19 casos. Errores de consola: []
+
+- BIEN: 1 sin material de más: 18,74 / 80,60 / 67,17 y todo marcado 99,34
+- BIEN: 1 con 0 % de más, el sobrante sale de la lista que se ve
+- BIEN: 1 con 5 % de más, el sobrante sale de la lista que se ve
+- BIEN: 1 con 10 % de más, el sobrante sale de la lista que se ve
+- BIEN: 1 y la pantalla dice que lleva el extra Sobrante que te llevas: 131,89 €
+- BIEN: 1 todo marcado con 10 %: geometría más ese sobrante
+- BIEN: 1 si luego quito el extra, avisa de lo que va de más y vuelve a 99,34
+- BIEN: 1 con 25 % de más, el sobrante sale de la lista que se ve
+- BIEN: 1 dos partidas con extra: cada envase se cobra una vez
+- BIEN: 2 llega con el medidor cerrado: lo enseña al abrirlo
+- BIEN: 2   y solo una vez
+- BIEN: 2 si se guarda sin abrirlo, avisa antes de escribir encima
+- BIEN: 2 sin nada empezado: lo toma y también lo dice
+- BIEN: 2 con la ventana tapada: lo enseña al volver
+- BIEN: 2 una medida nueva también se dice
+- BIEN: 3 apunte de la 45 que falla: conserva la marca que había al abrir
+- BIEN: 3   y dice que no ha entrado
+- BIEN: 3 si no había marca, sigue sin haberla
+- BIEN: 3 si la 45 ya había puesto los datos: vuelve a los de antes y se puede guardar
