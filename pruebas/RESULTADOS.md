@@ -1,20 +1,20 @@
-# Resultados de las pruebas, versión 49
+# Resultados de las pruebas, versión 50
 
-- Fecha: 27/12/2026 17:26
-- Casos: **353 bien, 0 mal**
+- Fecha: 27/12/2026 17:46
+- Casos: **364 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 7c68e2b4b1bc6398b163ae335a8405d7fa964a5bc24090df851a2f4a8ecc15ab
+- `app/app.js` 036db650984ed24595c16f0601497a69ec646eb02732233333bbe6409dc5f034
 - `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
-- `app/index.html` 089078147a1e66195bb642f4d47a35a991c18366a33feb68384d67b2ea394096
-- `app/inicio.js` 0776ae393606f1b07af114471930c396f1fe1352f6640470dfbfb836c928ffd3
+- `app/index.html` 94f82f311f93d3ba0d17fbd8545f672ed417ffdbb3959e8461785227f1743b9e
+- `app/inicio.js` a0e5c8031278625b4bd5ad5f4cef7260a710a3419717e70a413a6cc9b5379235
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` 0650ce9f6ae0586da0871f81201649ca6d86bd84b5570efa173da1c53617afb8
+- `app/service-worker.js` c28c9f041ae56f40f031c82da813663f12d983b6f689bf7e3f05d801ec482c3d
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
@@ -412,3 +412,19 @@
 - BIEN: 3 digo que sí: pasa a enviado
 - BIEN: 3 si cierro el menú sin compartir, ni pregunta ni cambia
 - BIEN: 3 desde la medición, el botón PDF también pregunta
+
+## v50_aceptar_por_mensaje.py
+
+11 casos. Errores de consola: []
+
+- BIEN: 1 borrador: el mensaje dice cómo aceptar, con número e importe Te envío el presupuesto nº 1. Si estás conforme, respóndeme: Acepto el presupuesto nº 1
+- BIEN: 1 enviado: el mensaje dice cómo aceptar, con número e importe Te envío el presupuesto nº 1. Si estás conforme, respóndeme: Acepto el presupuesto nº 1,
+- BIEN: 1 aceptado: el mensaje es el de siempre Adjunto envío presupuesto.
+- BIEN: 2 borrador: el PDF pide responder y no lleva raya para firmar
+- BIEN: 2 enviado: el PDF pide responder y no lleva raya para firmar
+- BIEN: 2 ya aceptado: no vuelve a pedir que acepte
+- BIEN: 2 firmado en PresuPro: sale igual que antes, con nombre y fecha
+- BIEN: 2   y su mensaje también Adjunto envío presupuesto.
+- BIEN: 3 el botón dice «Lo ha aceptado por mensaje»
+- BIEN: 3   queda aceptado y en el historial, con la fecha
+- BIEN: 3 los demás botones de aceptado apuntan lo de siempre El cliente lo acepta

@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '49';
+const VERSION = '50';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -1089,6 +1089,8 @@ function htmlCabeceraEmpresa() {
                 </div>`;
 }
 
+// Sin firmar ni contestar: se le pide que acepte respondiendo. Una raya para firmar invita a pintar encima del PDF, y eso se puede borrar o mover
+const pideAceptar = (p) => !p.firma && !['aceptado', 'rechazado'].includes(estadoDe(p));
 function htmlPresupuesto(p, cli, firmaUrl) {
     const a = db.ajustes, cond = p.firma ? p.firma.cond : a.condiciones; // firmado: las condiciones que leyó el cliente
     const t = totalesDePresupuesto(p);
@@ -1157,7 +1159,7 @@ function htmlPresupuesto(p, cli, firmaUrl) {
 
         <table style="width:100%;margin-top:${firmaUrl ? 14 : 36}px;">${firmaUrl ? `<tr><td></td><td></td><td style="height:78px;vertical-align:bottom;text-align:center;"><img src="${firmaUrl}" style="width:${Math.round(Math.min(250, 72 * p.firma.ratio))}px;height:${Math.round(Math.min(250, 72 * p.firma.ratio) / p.firma.ratio)}px;"></td></tr>` : ''}<tr>
             <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Firma empresa</td><td></td>
-            <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado el ${fechaHora(p.firma.f)}` : ''}</td>
+            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado el ${fechaHora(p.firma.f)}` : ''}</td>`}
         </tr></table>
     </div>`;
 }
@@ -1180,7 +1182,7 @@ async function generarPDF(presu, cli) {
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
     const firmaUrl = await imagenFirma(presu);
     if (presu.firma && !firmaUrl && !confirm('No encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return 'cancelado';
-    return pdfDeHtml(htmlPresupuesto(presu, cli, firmaUrl), nombreArchivo, `Presupuesto ${presu.numero}`, 'Adjunto envío presupuesto.');
+    return pdfDeHtml(htmlPresupuesto(presu, cli, firmaUrl), nombreArchivo, `Presupuesto ${presu.numero}`, pideAceptar(presu) ? `Te envío el presupuesto nº ${presu.numero}. Si estás conforme, respóndeme: Acepto el presupuesto nº ${presu.numero}, de ${fNum(totalesDePresupuesto(presu).total)} €.` : 'Adjunto envío presupuesto.');
 }
 
 async function pdfDeHtml(plantilla, nombreArchivo, titulo, texto) {

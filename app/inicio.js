@@ -88,7 +88,7 @@ function renderPresupuesto() {
     const p = presuVer, c = clienteActual, e = estadoDe(p), t = totalesDePresupuesto(p), tel = String(c.tel || '').trim();
     const pasos = {
         borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado'),
-        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Lo ha aceptado sin firmar') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
+        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + btn('btn-dark', "cambiarEstadoPresu('aceptado', 'Aceptado por mensaje')", 'Lo ha aceptado por mensaje') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
         aceptado: (p.firma ? btn('btn-primary', 'enviarPresu()', 'Enviar el PDF firmado') : '') + btn(p.firma ? 'btn-dark' : 'btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
         rechazado: btn('btn-primary', 'duplicarPresu()', 'Duplicar'),
         sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
@@ -117,7 +117,7 @@ function renderPresupuesto() {
 const guardarYPintar = () => { const bien = guardarTodo(); if (presuVer && clienteActual) { renderPresupuesto(); window.scrollTo(0, 0); } return bien; };
 // Un presupuesto firmado solo puede estar aceptado: para pasarlo a otro estado hay que quitar la firma
 const sueltaFirma = (e) => { const p = presuVer; if (!p.firma || e === 'aceptado') return true; if (!confirm(`El presupuesto nº ${p.numero} está firmado por ${p.firma.nombre}. Si pasa a «${ESTADOS[e].toLowerCase()}», la firma se quita y no se puede recuperar.\n\n¿Seguir?`)) return false; retirarFirma(p); return true; };
-window.cambiarEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
+window.cambiarEstadoPresu = (e, nota) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, nota || { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
 window.corregirEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
 
 // El móvil no dice si el PDF se ha mandado o se ha guardado en Archivos: se pregunta antes de pasarlo a enviado. Si se descarga o se cancela, no.
