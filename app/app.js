@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '47';
+const VERSION = '48';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -76,7 +76,7 @@ let obraEnCurso = nuevaObra('');
 let calcEstado = {};
 
 function nuevaObra(nombre) {
-    return { nombre, lineas: [], iva: 21, fotos: [], presuId: null, fecha: hoyISO(), totalManual: null };
+    return { nombre, lineas: [], iva: 21, fotos: [], presuId: null, fecha: hoyISO(), totalManual: null, extra: Number(db.ajustes.extraLista) || 0 };
 }
 
 // Dibujos de línea de cada trabajo
@@ -967,7 +967,7 @@ window.renderMedidas = () => {
             </div>${typeof htmlFichaLinea === 'function' ? htmlFichaLinea(l) : ''}
         </div>`;
     }).join('') +
-        (typeof htmlFaltaMO === 'function' ? htmlFaltaMO(obraEnCurso.lineas) + htmlPreciosCortos(obraEnCurso.lineas, obraEnCurso.enteros) : '') +
+        (typeof htmlFaltaMO === 'function' ? htmlFaltaMO(obraEnCurso.lineas) + htmlPreciosCortos(obraEnCurso.lineas, obraEnCurso.enteros, obraEnCurso.extra) : '') +
         (t.subtotal > 0 ? `<div class="total-card">
             <div class="ruler thin" aria-hidden="true"></div>
             <div class="kv"><span>Suma de partidas</span><span>${fNum(t.subtotal)} €</span></div>
@@ -995,7 +995,7 @@ window.corregirTotal = (valor) => {
 
 // Pregunta qué hacer al guardar un presupuesto que ya existía: tres botones claros en lugar de Aceptar/Cancelar
 // Para saber si un presupuesto ha cambiado desde que se abrió para modificarlo
-const huellaPresu = (p) => huella([p.nombreObra, p.fecha, p.iva, p.lineas, p.base, p.total, p.firma ? p.firma.f : ''].concat((p.enteros || []).length ? [p.enteros] : []));
+const huellaPresu = (p) => huella([p.nombreObra, p.fecha, p.iva, p.lineas, p.base, p.total, p.firma ? p.firma.f : ''].concat((p.enteros || []).length ? [p.enteros] : [], p.extra != null ? [{ extra: p.extra }] : []));
 
 // Numeración: un número usado no vuelve a salir, aunque se borre su presupuesto, se importe una copia o se cambie el contador
 const numeroDe = (p) => { const n = parseInt(p.numero, 10); return n > 0 ? n : 0; };
@@ -1046,10 +1046,10 @@ async function guardarObraYPDF() {
     }
 
     // Un presupuesto nuevo no gasta número si falta mano de obra o si al avisar de los precios decides corregirlos
-    if (!existente && !manoObraLista({ lineas: obraEnCurso.lineas, enteros: obraEnCurso.enteros }, 'el PDF', true)) { guardarBorrador(); return; }
+    if (!existente && !manoObraLista({ lineas: obraEnCurso.lineas, enteros: obraEnCurso.enteros, extra: obraEnCurso.extra }, 'el PDF', true)) { guardarBorrador(); return; }
 
     const datos = {
-        fechaISO, fecha: fechaES(fechaISO), nombreObra: obraEnCurso.nombre, lineas: JSON.parse(JSON.stringify(obraEnCurso.lineas)), enteros: (obraEnCurso.enteros || []).length ? obraEnCurso.enteros.slice() : undefined,
+        fechaISO, fecha: fechaES(fechaISO), nombreObra: obraEnCurso.nombre, lineas: JSON.parse(JSON.stringify(obraEnCurso.lineas)), enteros: (obraEnCurso.enteros || []).length ? obraEnCurso.enteros.slice() : undefined, extra: Number(obraEnCurso.extra) || 0,
         iva: obraEnCurso.iva, subtotal: t.subtotal, ajuste: t.ajuste, base: t.base, cuotaIva: t.cuotaIva, total: t.total
     };
     let presu;
@@ -1284,6 +1284,7 @@ let ajustesLeidos = {}; // lo que había al abrir «Mi empresa»: solo se guarda
 function cargarAjustesEnFormulario() {
     CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) { el.value = db.ajustes[c] || ''; ajustesLeidos[c] = el.value; } });
     renderLogo();
+    document.getElementById('config-extra').value = ajustesLeidos.extra = aTexto(db.ajustes.extraLista || 0);
     document.getElementById('config-nPresu').value = ajustesLeidos.nPresu = numeroPresuSiguiente();
     const ver = document.getElementById('version'); if (ver) ver.innerText = 'Versión ' + VERSION;
     const info = document.getElementById('info-copia');
@@ -1306,10 +1307,13 @@ window.guardarAjustes = () => {
         document.getElementById('config-nPresu').value = ajustesLeidos.nPresu;
         return alert(`El siguiente nº de presupuesto no puede bajar de ${minimo}: hasta el ${minimo - 1} ya están usados y se repetirían. No se ha guardado nada todavía.`);
     }
+    const exTxt = document.getElementById('config-extra').value.trim(), ex = numDec(exTxt);
+    if (exTxt !== ajustesLeidos.extra && (!/^\d*([.,]\d+)?$/.test(exTxt) || ex > 100)) return alert('El material de más tiene que ser un número entre 0 y 100. No se ha guardado nada todavía.');
     const firmados = CAMPOS_EN_PDF.some(c => cambios[c] !== undefined && cambios[c] !== (db.ajustes[c] || '')) ? todosFirmados() : [];
     if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos de tu empresa'))) return;
     Object.assign(db.ajustes, cambios);
     if (n !== ajustesLeidos.nPresu) db.ajustes.nPresu = n;
+    if (exTxt !== ajustesLeidos.extra) db.ajustes.extraLista = ex;
     perderFirmas(firmados, 'cambian los datos de la empresa');
     if (!guardarTodo()) return; // lo escrito sigue en pantalla
     alert("Guardado"); irAPantalla('inicio');
@@ -1336,7 +1340,7 @@ window.verPresupuestoGuardado = (idPresu) => {
     let fechaISO = p.fechaISO;
     if (!fechaISO && p.fecha) { const m = p.fecha.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) fechaISO = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
     obraEnCurso = {
-        nombre: p.nombreObra, lineas: JSON.parse(JSON.stringify(p.lineas)), enteros: (p.enteros || []).slice(), iva: p.iva != null ? p.iva : 21, fotos: [],
+        nombre: p.nombreObra, lineas: JSON.parse(JSON.stringify(p.lineas)), enteros: (p.enteros || []).slice(), extra: p.extra != null ? p.extra : Number(db.ajustes.extraLista) || 0, iva: p.iva != null ? p.iva : 21, fotos: [],
         presuId: p.id, base: huellaPresu(p), fecha: fechaISO || hoyISO(), totalManual: t.ajuste ? t.total : null
     };
     abrirPantallaTrabajo();
@@ -1541,6 +1545,7 @@ function revisarDetalle(j, graves, avisos) {
             if (p.iva != null && ![0, 10, 21].includes(p.iva)) ivaRaro.push(nº);
             if (!fecha(p.fechaISO, true) || !fecha(p.fecha) || !fecha(p.estadoF, true)) fechasMal.push(nº);
             if (p.enteros != null && !(Array.isArray(p.enteros) && p.enteros.every(k => typeof k === 'string' && /^[\w-]{1,60}\|\w{1,4}$/.test(k)))) { pon(ajustesMal, 'materiales que se cobran enteros'); delete p.enteros; }
+            if (!op(p.extra, 0, 100)) { pon(ajustesMal, 'material de más del presupuesto ' + nº); delete p.extra; }
             if (p.estado != null && !ESTADOS[p.estado]) { estadosMal.push(nº); delete p.estado; }
             if (p.hist != null && !(Array.isArray(p.hist) && p.hist.every(h => esObj(h) && cad(h.t) && cad(h.f)))) { pon(fechasMal, nº); delete p.hist; }
             p.lineas.forEach(l => {

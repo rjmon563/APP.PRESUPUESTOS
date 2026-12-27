@@ -911,7 +911,7 @@ function calcListaObra(lineas, extra) {
     // Siempre hacia arriba: más vale que sobre que volver al almacén
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
-        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
+        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q + x.mas), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
         if (x.canal) r.como = textoCanal(x.canal);
         if (!f) return r;
         if (f.lana) {
@@ -937,7 +937,8 @@ function calcListaObra(lineas, extra) {
             if (r.piezas > r.medio && !x.enteros) r.como = r.contados ? `${r.contados} montantes contados ${en}` : `tiras de placa contadas ${en}`;
         }
         return r;
-    }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    }).map(r => Object.assign(r, { compra: r.f && r.piezas ? r.piezas * (r.f.cant || r.largo * r.f.ancho) : r.q })) // lo que se compra: envases o piezas enteras, o la cantidad que pide la lista
+        .filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
     return { mats, sin };
 }
 

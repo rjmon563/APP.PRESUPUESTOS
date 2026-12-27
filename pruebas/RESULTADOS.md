@@ -1,24 +1,24 @@
-# Resultados de las pruebas, versión 47
+# Resultados de las pruebas, versión 48
 
-- Fecha: 27/12/2026 10:27
-- Casos: **302 bien, 0 mal**
+- Fecha: 27/12/2026 11:41
+- Casos: **342 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` a7865d6b60fbe5aa1ebbd34bd7340ceb0f9d067343b07ab84ae4e21f282d17a5
+- `app/app.js` 6ddb06dddd8316f60b69ac2c3a04828e385ae42188891fc7ea89667f2fb462d8
 - `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
-- `app/index.html` d1ab6e68e61df3744a454e36ed7885f4e54f16db44bf63675391d3ea1bfd2a68
-- `app/inicio.js` 4059c2bbec8c020b3f74d1970eeac2a648f669494b3cf8eb8567195346f09905
+- `app/index.html` 5c05638843bb5c899b0d0669777c1e84376ff4fac941abe79be3f79078c402d6
+- `app/inicio.js` ed338844eb202906a1bc9f8092ba98a1fecbd6a4c38416758b6f75584055c2a5
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` a7ba8d798af68ad3754648d7224509806bd55c84e66a63390e6f13893ea39e89
-- `app/sistemas.js` 974c76aa5b50ef7bbb1a90ef831d4e15c25e43b09e1ca5f47be1e368ad2b3b43
+- `app/service-worker.js` e56a4ef1c9e163e84685ec6e7a530649af13bae02fed6b7995e25731f5d1f6fd
+- `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
-- `index.html` e96fd7e8653be3be425c2f391228b860940cc500acfffd8e455d05b5d5b97f81
+- `index.html` 8c02a3b6cb0059529d48b5140a0c34101d0d0951610ff15fa7bc50a74056716d
 
 ## v43_puntos_1_a_4.py
 
@@ -278,16 +278,16 @@
 50 casos. Errores de consola: []
 
 - BIEN: 1 ejemplo: falta por geometría 18,74 €
-- BIEN: 1 ejemplo: sobrante 80,60 € con margen y 67,17 € de coste, solo información
+- BIEN: 1 ejemplo: sobrante 82,68 € con margen y 68,90 € de coste, solo información
 - BIEN: 1 en pantalla, separados
 - BIEN: 1 un solo botón de sumar, y es el de la geometría
 - BIEN: 1 la lista de compra sigue en envases enteros
 - BIEN: 1 al sumar, solo entra la geometría
-- BIEN: 1 marcar todo no cambia el precio solo; quedan 80,60 € por sumar
-- BIEN: 1 todo marcado: 99,34 €
-- BIEN: 1 al desmarcar avisa de que lleva 80,60 € de más ⚠ Revisa: el precio lleva 80,60 € de más. Le sumaste 99,34 € y con las partidas de ahora tocan 18,74 
+- BIEN: 1 marcar todo no cambia el precio solo; quedan 82,68 € por sumar
+- BIEN: 1 todo marcado: 101,42 €
+- BIEN: 1 al desmarcar avisa de que lleva 82,68 € de más ⚠ Revisa: el precio lleva 82,68 € de más. Le sumaste 101,42 € y con las partidas de ahora tocan 18,74
 - BIEN: 1 y al quitarlo vuelve justo a 48,52 48.52
-- BIEN: 1 todo marcado de una vez: botón de 99,34 €
+- BIEN: 1 todo marcado de una vez: botón de 101,42 €
 - BIEN: 1 marcar solo la pasta: 35,36 € y el resto me lo llevo
 - BIEN: 1 partida que ya sumó 99,34 en la 45: avisa de los 80,60 €
 - BIEN: 1 añado otra partida que comparte envases: no toca el precio y avisa
@@ -295,7 +295,7 @@
 - BIEN: 1 al poner al día, nada pendiente
 - BIEN: 1 puestas al día: suma = geometría + un solo sobrante
 - BIEN: 1 quito la segunda: avisa otra vez
-- BIEN: 1 y vuelve a 99,34 € y 51,96 €/m²
+- BIEN: 1 y vuelve a 101,42 € y 52,05 €/m²
 - BIEN: 1 encintado: también lleva su parte de cinta y pasta
 - BIEN: 1 con encintado: suma = geometría + un solo sobrante
 - BIEN: 1   y sin restos
@@ -332,13 +332,13 @@
 
 19 casos. Errores de consola: []
 
-- BIEN: 1 sin material de más: 18,74 / 80,60 / 67,17 y todo marcado 99,34
+- BIEN: 1 sin material de más: 18,74 / 82,68 / 68,90 y todo marcado 101,42
 - BIEN: 1 con 0 % de más, el sobrante sale de la lista que se ve
 - BIEN: 1 con 5 % de más, el sobrante sale de la lista que se ve
 - BIEN: 1 con 10 % de más, el sobrante sale de la lista que se ve
-- BIEN: 1 y la pantalla dice que lleva el extra Sobrante que te llevas: 131,89 €
+- BIEN: 1 y la pantalla dice que lleva el extra Sobrante que te llevas: 132,64 €
 - BIEN: 1 todo marcado con 10 %: geometría más ese sobrante
-- BIEN: 1 si luego quito el extra, avisa de lo que va de más y vuelve a 99,34
+- BIEN: 1 si luego quito el extra, avisa de lo que va de más y vuelve a 101,42
 - BIEN: 1 con 25 % de más, el sobrante sale de la lista que se ve
 - BIEN: 1 dos partidas con extra: cada envase se cobra una vez
 - BIEN: 2 llega con el medidor cerrado: lo enseña al abrirlo
@@ -351,3 +351,48 @@
 - BIEN: 3   y dice que no ha entrado
 - BIEN: 3 si no había marca, sigue sin haberla
 - BIEN: 3 si la 45 ya había puesto los datos: vuelve a los de antes y se puede guardar
+
+## v48_compra_unidad_y_extra.py
+
+40 casos. Errores de consola: []
+
+- BIEN: 1 ejemplo con 0 %: geometría 18,74, sobrante 82.68 y coste 68.9
+- BIEN: 1   lana genérica: 24 m² en la lista, en el texto para el almacén y en la compra
+- BIEN: 1   el sobrante sale de las cantidades que se ven
+- BIEN: 1   sobran 0.54 m² de lana, con ese texto
+- BIEN: 1   todo marcado: 101.42 €
+- BIEN: 1   y el coste de materiales es el de esa misma compra
+- BIEN: 1 ejemplo con 10 %: geometría 18,74, sobrante 132.64 y coste 110.53
+- BIEN: 1   lana genérica: 26 m² en la lista, en el texto para el almacén y en la compra
+- BIEN: 1   el sobrante sale de las cantidades que se ven
+- BIEN: 1   sobran 2.54 m² de lana, con ese texto
+- BIEN: 1   todo marcado: 151.38 €
+- BIEN: 1   y el coste de materiales es el de esa misma compra
+- BIEN: 1 «Montante 45» sin formato con 0 %: 50 ml en lista, texto, compra y sobrante
+- BIEN: 1 «Montante 45» sin formato con 10 %: 55 ml en lista, texto, compra y sobrante
+- BIEN: 1 antes del PDF, stock sin marcar no avisa
+- BIEN: 1 antes del PDF, marcado sin aplicar sí avisa
+- BIEN: 2 lana medida en m² y cambiada a ud a 28,89 €: queda sin precio, no a 28,89 el m²
+- BIEN: 2   y lo dice en pantalla margen 8,34 €Tornillo PM 3,5x25Compras 1 caja de 1000 ud y sobran 319,66 ud. Coste 3,52 €, con margen 4,22 €
+- BIEN: 2   marcada para cobrar entera no suma un importe falso
+- BIEN: 2   si ya estaba sumado, no pide quitarlo por falta de precio
+- BIEN: 2 en el editor no deja cambiar la unidad y sugiere crear otro
+- BIEN: 2   también si solo lo usa un presupuesto guardado
+- BIEN: 2   el precio sí se cambia
+- BIEN: 2   y un material sin usar cambia de unidad
+- BIEN: 3 el extra va a la obra y al borrador, no al ajuste general
+- BIEN: 3   al recuperar la medición sigue el 10 %
+- BIEN: 3 se guarda en el presupuesto
+- BIEN: 3 al reabrirlo con otro ajuste general, lista y sobrante siguen con su 10 %
+- BIEN: 3 una obra nueva propone el ajuste general
+- BIEN: 3 presupuesto viejo sin extra: abre con el general y no se toca
+- BIEN: 3   y lo guarda cuando se guardan cambios 5
+- BIEN: 3 firmado: cambiar solo el extra no quita la firma ni avisa
+- BIEN: 3   si se aplica la diferencia, avisa y la firma se retira
+- BIEN: 3 firmado viejo sin extra: cambiar solo el extra no quita la firma ni avisa
+- BIEN: 3   si se aplica la diferencia, avisa y la firma se retira
+- BIEN: 3 entre ventanas: el extra llega y cuenta como cambio
+- BIEN: 3   y no se guarda encima de lo que cambió la otra
+- BIEN: 3 al importar solo entra un extra entre 0 y 100
+- BIEN: 3 el ajuste general se cambia en Mi empresa
+- BIEN: 3   y no admite más de 100

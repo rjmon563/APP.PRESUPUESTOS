@@ -95,12 +95,12 @@ const sistemaGuardado = (l) => {
 function materialDeLinea(l) {
     const s = l.sistema; if (!s || !(s.mats || []).length || l.tipo === 'cantoneras' || !tipoSistemaValido(l.tipo) || !(l.cantidad > 0)) return null;
     const g = sistemaGuardado(l), mo = g ? Number(g.manoObra) || 0 : 0, margen = Number(g ? g.margen : s.margen != null ? s.margen : db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20) || 0; // sin sistema ni margen guardado: el habitual
-    if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan) return { mat: redondear((c.mat + c.extras) * (1 + margen / 100)), margen, mo, faltan: 0 }; }
+    if (g && !l.alcance && mismasUnidades(l)) { const c = calcSistema(g, l); if (!c.faltan) return { mat: redondear((c.mat + c.extras) * (1 + margen / 100)), margen, mo, faltan: 0 }; }
     let mat = 0, faltan = 0;
     matsDeLinea(l, s).forEach(m => {
         if (!entraMaterial(l, m, false)) return;
-        const x = materialPorId(m.id); if (!x || !(Number(x.pvp) > 0)) { faltan++; return; }
-        mat += m.c * (m.por || l.alcance ? baseMedida(m.por, l) / l.cantidad : 1) * netoMaterial(x);
+        const neto = precioNeto(m.id, m.u); if (!(neto > 0)) { faltan++; return; }
+        mat += m.c * (m.por || l.alcance ? baseMedida(m.por, l) / l.cantidad : 1) * neto;
     });
     return { mat: redondear(mat * (1 + margen / 100)), margen, mo, faltan };
 }
@@ -171,25 +171,27 @@ window.confirmarSinMO = (id) => {
 // Ningún precio cambia solo: se marca la partida y el usuario pulsa. l.difAplicada es lo que ya lleva sumado su precio
 const nMedida = (n, u) => fNum(n) + ' ' + (u === 'ml' ? 'm' : uTxt(u));
 const margenDe = (l) => { const g = sistemaGuardado(l), s = l.sistema || {}; return Number(g ? g.margen : s.margen != null ? s.margen : db.ajustes.margenSistemas) || 0; };
-const precioNeto = (id) => { const x = materialPorId(id); return x ? netoMaterial(x) : 0; };
+// Precio de un material en la unidad con la que se midió. Si luego se le ha cambiado la unidad, no hay precio que valga
+const precioNeto = (id, u) => { const x = materialPorId(id); return x && x.unidad === u ? netoMaterial(x) : 0; };
+const mismasUnidades = (l) => ((l.sistema || {}).mats || []).every(m => { const x = materialPorId(m.id); return !x || x.unidad === m.u; });
 const gastaMaterial = (l) => !l.soloMO && l.cantidad > 0 && tipoSistemaValido(l.tipo) && !!sistemaDeLinea(l);
 // Lo que se compra entero es de toda la obra: una caja sirve para varias partidas y se cuenta una vez
-function cuentasObra(lineas, enteros) {
+function cuentasObra(lineas, enteros, extra) {
     const v = lineas.filter(gastaMaterial), hay = v.some(l => l.tipo === 'cantoneras'), uso = new Map();
     v.forEach(l => { const s = sistemaDeLinea(l); matsDeLinea(l, s).forEach(m => {
         if (!entraMaterial(l, m, hay)) return;
-        const k = m.id + '|' + m.u, x = uso.get(k) || { k, id: m.id, n: m.n, gasto: 0, de: [] }, q = medidaReal(l, s, m).q;
+        const k = m.id + '|' + m.u, x = uso.get(k) || { k, id: m.id, u: m.u, n: m.n, gasto: 0, de: [] }, q = medidaReal(l, s, m).q;
         x.gasto += q; x.de.push({ l, q }); uso.set(k, x);
     }); });
     const cu = { sobras: [], sinPrecio: [], cobrar: new Map(), sinSitio: 0 }, marcados = new Set(enteros || []);
-    // La misma compra que enseña la lista, con el «material de más» que tengas puesto. Lo que no va en envases se compra por medida
-    calcListaObra(v, extraLista()).mats.forEach(r => {
+    // La misma compra que enseña la lista, con el «material de más» de esa obra
+    calcListaObra(v, extraDe({ extra })).mats.forEach(r => {
         const x = uso.get(r.k); if (!x || !(x.gasto > 0)) return;
-        const entero = r.f && r.piezas, trae = entero ? r.piezas * (r.f.cant || r.largo * r.f.ancho) : r.neto + (r.mas || 0), sobra = trae - x.gasto, neto = precioNeto(x.id); if (!(sobra > 0.005)) return;
+        const trae = r.compra, sobra = trae - x.gasto, neto = precioNeto(x.id, x.u); if (!(sobra > 0.005)) return;
         if (!(neto > 0)) { cu.sinPrecio.push(x.n); return; }
         const parte = (de) => { const t = de.reduce((a, y) => a + y.q, 0); return de.map(y => ({ l: y.l, e: sobra * neto * y.q / t * (1 + margenDe(y.l) / 100) })); };
         const cobra = marcados.has(r.k), venta = parte(x.de).reduce((a, y) => a + y.e, 0);
-        cu.sobras.push({ k: r.k, n: x.n, u: r.u, sobra, txt: entero ? `${piezasTxt(r)} de ${formatoTxt(r)}` : nMedida(trae, r.u), coste: sobra * neto, venta, cobra });
+        cu.sobras.push({ k: r.k, n: x.n, u: r.u, sobra, txt: r.f && r.piezas ? `${piezasTxt(r)} de ${formatoTxt(r)}` : nMedida(trae, r.u), coste: sobra * neto, venta, cobra });
         if (!cobra) return;
         // Se cobra entre las partidas que ya tienen precio: ninguna parte se queda en una partida pendiente
         const con = x.de.filter(y => !y.l.faltaMO && y.l.precio > 0); if (!con.length) { cu.sinSitio += venta; return; }
@@ -206,18 +208,19 @@ function faltaPrecio(l, cu) {
     const det = [], sin = [], s = sistemaDeLinea(l), margen = margenDe(l); let mas = 0, valorados = 0;
     if (l.alcance !== 'encintado' && l.tipo !== 'cantoneras') matsDeLinea(l, s).forEach(m => {
         if (!entraMaterial(l, m, false)) return;
-        const real = medidaReal(l, s, m).q, cobra = m.c * (m.por ? baseMedida(m.por, l) : l.cantidad), neto = precioNeto(m.id);
+        const real = medidaReal(l, s, m).q, cobra = m.c * (m.por ? baseMedida(m.por, l) : l.cantidad), neto = precioNeto(m.id, m.u);
         if (neto > 0) { mas += (real - cobra) * neto; valorados++; }
         if (real - cobra > 0.005) (neto > 0 ? det : sin).push({ n: m.n, u: m.u, real, cobra });
     });
     const geoTodo = det.length ? redondear(mas * (1 + margen / 100)) : 0, geo = Math.max(0, geoTodo), ent = redondear(cu.cobrar.get(l) || 0), tocan = Math.max(0, redondear(geoTodo + ent)), lleva = l.difAplicada || 0;
     let eur = redondear(tocan - lleva);
-    if (eur > 0) { const g = sistemaGuardado(l); if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan && c.mo > 0) eur = Math.max(0, redondear(eur - Math.max(0, precioBase(l) - c.precio) * l.cantidad)); } } // tu precio, sin lo sumado, ya cubre todo o parte
+    if (eur > 0) { const g = sistemaGuardado(l); if (g && !l.alcance && mismasUnidades(l)) { const c = calcSistema(g, l); if (!c.faltan && c.mo > 0) eur = Math.max(0, redondear(eur - Math.max(0, precioBase(l) - c.precio) * l.cantidad)); } } // tu precio, sin lo sumado, ya cubre todo o parte
+    if (eur < 0 && !mismasUnidades(l)) eur = 0; // sin precio en su unidad no se puede decir que sobre
     if (!eur) return sin.length && valorados && !lleva ? { eur: 0, geo: 0, ent: 0, det: [], sin, margen, tocan, lleva } : null;
     const pGeo = Math.max(0, Math.min(eur, redondear(geo - lleva)));
     return { eur, geo: pGeo, ent: eur > 0 ? redondear(eur - pGeo) : 0, det, sin, margen, tocan, lleva };
 }
-const cuentasAqui = () => cuentasObra(obraEnCurso.lineas, obraEnCurso.enteros);
+const cuentasAqui = () => cuentasObra(obraEnCurso.lineas, obraEnCurso.enteros, obraEnCurso.extra);
 const htmlFaltaPrecio = (l) => {
     const f = faltaPrecio(l, cuentasAqui()); if (!f) return '';
     const uno = (d) => `<br>${esc(d.n)}: la obra pide ${nMedida(d.real, d.u)} y el precio cuenta ${nMedida(d.cobra, d.u)}.`, u = uLinea(l), m = f.margen ? `, con tu margen del ${aTexto(f.margen)} %` : '';
@@ -234,8 +237,8 @@ window.aplicarDiferencia = (id) => {
     l.precio = p; l.subtotal = redondear(l.cantidad * p); if (d > 0) l.difAplicada = d; else delete l.difAplicada;
     obraEnCurso.totalManual = null; guardarBorrador(); renderMedidas();
 };
-window.htmlPreciosCortos = (lineas, enteros) => {
-    const cu = cuentasObra(lineas, enteros), v = lineas.map(l => faltaPrecio(l, cu)).filter(f => f && f.eur), a = v.filter(f => f.eur > 0), b = v.filter(f => f.eur < 0), suma = (x) => fNum(Math.abs(x.reduce((t, f) => t + f.eur, 0))), n = (x) => x.length === 1 ? '1 partida' : x.length + ' partidas';
+window.htmlPreciosCortos = (lineas, enteros, extra) => {
+    const cu = cuentasObra(lineas, enteros, extra), v = lineas.map(l => faltaPrecio(l, cu)).filter(f => f && f.eur), a = v.filter(f => f.eur > 0), b = v.filter(f => f.eur < 0), suma = (x) => fNum(Math.abs(x.reduce((t, f) => t + f.eur, 0))), n = (x) => x.length === 1 ? '1 partida' : x.length + ' partidas';
     return (a.length ? `<p class="total-falta aviso-dif">⚠ Al precio de ${n(a)} le faltan ${suma(a)} €. Está marcado en cada partida.</p>` : '') +
         (b.length ? `<p class="total-falta aviso-dif">⚠ El precio de ${n(b)} lleva ${suma(b)} € de más. Revísalo en cada partida.</p>` : '');
 };
@@ -245,12 +248,12 @@ window.htmlSobrante = () => {
     const cu = cuentasAqui(); if (!cu.sobras.length) return '';
     const t = (v, k) => redondear(v.reduce((a, x) => a + x[k], 0)), mio = cu.sobras.filter(x => !x.cobra), suyo = cu.sobras.filter(x => x.cobra);
     return `<div class="group sobrante"><h3>Sobrante que te llevas: ${fNum(t(mio, 'venta'))} €</h3>
-        <p class="small">${mio.length ? `${extraLista() ? `Con tu ${aTexto(extraLista())} % de material de más. ` : ''}Es tu stock y no se cobra en este presupuesto. A ti te cuesta <b>${fNum(t(mio, 'coste'))} €</b>; con tu margen serían ${fNum(t(mio, 'venta'))} €.` : 'Has marcado todo para cobrarlo entero.'}</p>
+        <p class="small">${mio.length ? `${extraLista() ? `Con el ${aTexto(extraLista())} % de material de más de esta obra. ` : ''}Es tu stock y no se cobra en este presupuesto. A ti te cuesta <b>${fNum(t(mio, 'coste'))} €</b>; con tu margen serían ${fNum(t(mio, 'venta'))} €.` : 'Has marcado todo para cobrarlo entero.'}</p>
         ${suyo.length ? `<p class="small"><b>Marcado para cobrar entero: ${fNum(t(suyo, 'venta'))} €</b> (coste ${fNum(t(suyo, 'coste'))} €). Se suma con el botón de cada partida.${cu.sinSitio > 0.005 ? ` ${fNum(cu.sinSitio)} € esperan a que pongas precio a la partida que lo usa.` : ''}</p>` : ''}
         <details ${sobranteAbierto ? 'open' : ''} ontoggle="sobranteAbierto = this.open"><summary>Ver materiales, o cobrar alguno entero</summary>
         <p class="small">Marca solo lo que no puedas reutilizar, caduque o se quede el cliente.</p>
         ${cu.sobras.map(x => `<label class="check-l"><input type="checkbox" ${x.cobra ? 'checked' : ''} onchange="marcarEntero('${esc(x.k)}', this.checked)"><span>${esc(x.n)}<small>Compras ${esc(x.txt)} y sobran ${nMedida(x.sobra, x.u)}. Coste ${fNum(x.coste)} €, con margen ${fNum(x.venta)} €</small></span></label>`).join('')}
-        ${cu.sinPrecio.length ? `<p class="small">Sin contar, porque no tienen precio: ${esc(cu.sinPrecio.join(', '))}.</p>` : ''}</details></div>`;
+        ${cu.sinPrecio.length ? `<p class="small">Sin contar, porque no tienen precio en la unidad con que se midieron: ${esc(cu.sinPrecio.join(', '))}.</p>` : ''}</details></div>`;
 };
 window.marcarEntero = (k, si) => {
     const v = (obraEnCurso.enteros || []).filter(x => x !== k); if (si) v.push(k);
@@ -265,7 +268,7 @@ window.manoObraLista = (p, que, nuevo) => {
     const faltan = p.lineas.filter(l => l.faltaMO);
     if (faltan.length) { alert(`No saco ${que}: falta la mano de obra y estas partidas no suman.\n\n${lista(faltan)}\n\n${nuevo ? 'No se ha gastado número de presupuesto. La medición sigue abierta: pon la mano de obra y vuelve a pulsar PDF.' : 'El presupuesto está guardado. Toca «Abrir y modificar» y pon la mano de obra.'}`); return false; }
     if (p.firma) return true;
-    const cu = cuentasObra(p.lineas, p.enteros), dudas = p.lineas.filter(l => precioSoloMaterial(l)), sinVer = p.lineas.filter(dudaMO), cortos = p.lineas.map(l => ({ l, f: faltaPrecio(l, cu) })).filter(x => x.f && x.f.eur);
+    const cu = cuentasObra(p.lineas, p.enteros, p.extra), dudas = p.lineas.filter(l => precioSoloMaterial(l)), sinVer = p.lineas.filter(dudaMO), cortos = p.lineas.map(l => ({ l, f: faltaPrecio(l, cu) })).filter(x => x.f && x.f.eur);
     if (dudas.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no pasa del material. Parece que falta la mano de obra.\n\n${lista(dudas)}\n\n¿Seguir de todas formas?`)) return false;
     if (sinVer.length && !confirm(`Revisa antes de sacar ${que}: en estas partidas faltan precios de materiales y no puedo comprobar que lleven tu mano de obra.\n\n${lista(sinVer)}\n\n¿La llevan?`)) return false;
     if (cortos.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no cuadra con el material de la obra.\n\n${cortos.map(x => '• ' + tituloLinea(x.l) + (x.l.zona ? ' (' + x.l.zona + ')' : '') + (x.f.eur > 0 ? ': faltan ' : ': lleva de más ') + fNum(Math.abs(x.f.eur)) + ' €').join('\n')}\n\nPuedes ajustarlo con el botón de cada partida.\n\n¿Seguir con el precio como está?`)) return false;
@@ -349,6 +352,14 @@ function abrirHojaMaterial(m, alGuardar) {
 
 window.cerrarHojaMaterial = () => { document.getElementById('hoja-material').classList.add('hidden'); matEd = null; };
 
+// Dónde se usa un material, para no cambiarle la unidad por debajo
+function usosMaterial(id) {
+    const lleva = (ls) => (ls || []).some(l => l.sistema && (l.sistema.mats || []).some(m => m.id === id)), b = leerBorrador();
+    const ss = db.sistemas.filter(s => (s.lineas || []).some(l => l.matId === id)), ps = db.clientes.flatMap(c => c.presupuestos || []).filter(p => lleva(p.lineas)), medida = lleva(obraEnCurso.lineas) || !!b && lleva(b.obra.lineas);
+    const v = [ss.length && (ss.length === 1 ? `el sistema «${ss[0].nombre}»` : ss.length + ' sistemas'), ps.length && (ps.length === 1 ? `el presupuesto nº ${ps[0].numero}` : ps.length + ' presupuestos'), medida && 'la medición sin terminar'].filter(Boolean);
+    return v.length ? `lo ${v.length > 1 || ss.length > 1 || ps.length > 1 ? 'usan' : 'usa'} ${v.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : '';
+}
+
 window.guardarMaterial = () => {
     if (!matEd) return;
     const nombre = document.getElementById('mat-nombre').value.trim();
@@ -364,6 +375,8 @@ window.guardarMaterial = () => {
     if (id) {
         const m = materialPorId(id);
         if (m && huella(m) !== matEd.base) return aviso('Este material se ha cambiado en otra ventana. Cierra y ábrelo otra vez.');
+        const usos = m && unidad !== m.unidad ? usosMaterial(id) : '';
+        if (usos) return aviso(`No se puede cambiar la unidad: ${usos}, con sus cantidades en ${uTxt(m.unidad)}. Crea un material nuevo con la unidad ${uTxt(unidad)}.`);
         if (m) { m.nombre = nombre; m.unidad = unidad; m.pvp = pvp; m.dto = dto; }
     } else {
         id = idN();
@@ -1063,7 +1076,9 @@ window.cambiarHueco = (i, k, v) => {
 };
 window.cerrarPlacas = () => { document.getElementById('hoja-placas').classList.add('hidden'); lineaPlacas = null; renderMedidas(); };
 
-const extraLista = () => Number(db.ajustes.extraLista) || 0;
+// El «material de más» es de cada obra. El de Mi empresa solo se propone en las nuevas y en las guardadas antes de la versión 48
+const extraDe = (o) => o && o.extra != null ? Number(o.extra) || 0 : Number(db.ajustes.extraLista) || 0;
+const extraLista = () => extraDe(obraEnCurso);
 
 // Materiales que entran según lo que se hace en la línea
 const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
@@ -1124,7 +1139,7 @@ function calcListaObra(lineas, extra) {
     // Siempre hacia arriba: más vale que sobre que volver al almacén
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
-        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
+        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q + x.mas), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
         if (x.canal) r.como = textoCanal(x.canal);
         if (!f) return r;
         if (f.lana) {
@@ -1150,7 +1165,8 @@ function calcListaObra(lineas, extra) {
             if (r.piezas > r.medio && !x.enteros) r.como = r.contados ? `${r.contados} montantes contados ${en}` : `tiras de placa contadas ${en}`;
         }
         return r;
-    }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    }).map(r => Object.assign(r, { compra: r.f && r.piezas ? r.piezas * (r.f.cant || r.largo * r.f.ancho) : r.q })) // lo que se compra: envases o piezas enteras, o la cantidad que pide la lista
+        .filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
     return { mats, sin };
 }
 window.calcListaObra = calcListaObra;
@@ -1168,8 +1184,8 @@ window.htmlMaterialesObra = () => {
     const r = calcListaObra(lineas, extraLista());
     if (!r.mats.length && !r.sin.length) return '';
     let coste = 0, sinPrecio = 0;
-    r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += (m.neto + (m.mas || 0)) * netoMaterial(x); else sinPrecio++; });
-    const pie = !r.mats.length ? '' : (txtPeso(r.mats) ? `<p class="small">${esc(txtPeso(r.mats))}</p>` : '') + (coste > 0 && !cliente ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
+    r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += m.compra * netoMaterial(x); else sinPrecio++; });
+    const pie = !r.mats.length ? '' : (txtPeso(r.mats) ? `<p class="small">${esc(txtPeso(r.mats))}</p>` : '') + (coste > 0 && !cliente ? `<p class="small">Coste de esta compra con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
         '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra(' + !!cliente + ')">' + (cliente ? 'Enviar esta lista al cliente' : 'Ajustar y enviar la lista') + '</button>';
     const sin = r.sin.map(l => `<div class="kv lista-mat"><span>⚠ ${esc(l.tarea)}<small>${esc([(CONFIG_MEDIDAS[l.tipo] || {}).n, l.zona].filter(Boolean).join(' · '))} · sin materiales</small></span><button class="btn-elegir" onclick="asignarSistema(${l.id})">Elegir sistema</button></div>`).join('');
     return (cliente ? '<h4 class="mat-cli">Los pone el cliente</h4>' : '') + r.mats.map(m => `<div class="kv lista-mat"><span>${esc(m.n)}${m.f ? `<small>de ${formato(m)}</small>` : ''}</span><span>${m.f ? piezasTxt(m) : numES(m.q) + ' ' + uTxt(m.u)}</span></div>`).join('') + sin + pie;
@@ -1250,8 +1266,8 @@ window.abrirListaObra = (cliente) => {
 window.cerrarListaObra = () => { document.getElementById('hoja-lista-obra').classList.add('hidden'); renderMedidas(); };
 window.cambiarExtraLista = (v) => {
     const n = numDec(v);
-    db.ajustes.extraLista = n >= 0 && n <= 100 ? n : 0;
-    asegurarGuardado(); renderListaObra();
+    obraEnCurso.extra = n >= 0 && n <= 100 ? n : 0;
+    guardarBorrador(); renderListaObra();
 };
 window.cambiarRefuerzo = (k, v) => {
     const n = numDec(v); if (!String(v).trim() || !(n >= 0) || n > (k === 'huecoMont' ? 10 : 100)) return;
