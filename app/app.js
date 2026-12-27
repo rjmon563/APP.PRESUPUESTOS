@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '41';
+const VERSION = '42';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -42,14 +42,31 @@ const AJUSTES_DEFECTO = {
     contParte: null
 };
 
-let db;
-try { db = JSON.parse(localStorage.getItem('presupro_v3')); } catch (e) { db = null; }
-if (!db) db = { clientes: [], ajustes: {}, agenda: {} };
-db.ajustes = Object.assign({}, AJUSTES_DEFECTO, db.ajustes || {});
-if (!db.agenda) db.agenda = {};
-if (!db.clientes) db.clientes = [];
-if (!Array.isArray(db.materiales)) db.materiales = [];
-if (!Array.isArray(db.sistemas)) db.sistemas = [];
+// Lee los datos guardados. Devuelve null si están dañados
+function leerDatos(txt) {
+    let d; try { d = txt ? JSON.parse(txt) : null; } catch (e) { return null; }
+    if (d === null) d = {};
+    if (typeof d !== 'object' || Array.isArray(d) || (d.clientes && !Array.isArray(d.clientes))) return null;
+    d.ajustes = Object.assign({}, AJUSTES_DEFECTO, d.ajustes || {});
+    if (!d.agenda) d.agenda = {};
+    if (!d.clientes) d.clientes = [];
+    if (!Array.isArray(d.materiales)) d.materiales = [];
+    if (!Array.isArray(d.sistemas)) d.sistemas = [];
+    return d;
+}
+let ultimoTexto = null; // lo último leído o guardado desde esta ventana
+try { ultimoTexto = localStorage.getItem('presupro_v3'); } catch (e) { }
+let db = leerDatos(ultimoTexto), datosDanados = false;
+if (!db) {
+    // Dañados: se apartan sin borrarlos, para que lo nuevo no los machaque
+    datosDanados = true;
+    const k = 'presupro_danado_' + Date.now();
+    try {
+        localStorage.removeItem('presupro_v3'); // se quita antes: con el móvil lleno no cabrían las dos
+        localStorage.setItem(k, ultimoTexto);
+    } catch (e) { try { localStorage.setItem('presupro_v3', ultimoTexto); } catch (e2) { } }
+    db = leerDatos('');
+}
 
 let clienteActual = null;
 let obraEnCurso = nuevaObra('');
@@ -207,9 +224,32 @@ function parseNum(txt) {
 }
 
 const asegurarGuardado = () => {
-    try { localStorage.setItem('presupro_v3', JSON.stringify(db)); }
-    catch (e) { alert('No se han podido guardar los datos en el móvil. Haz una copia de seguridad (⚙️ > Exportar).'); }
+    try { const txt = JSON.stringify(db); localStorage.setItem('presupro_v3', txt); ultimoTexto = txt; return true; }
+    catch (e) { alert('No se han podido guardar los datos en el móvil: puede que no quede espacio. Haz una copia de seguridad (Mi empresa > Exportar).'); return false; }
 };
+
+// PresuPro abierto en dos ventanas: lo que guarda una se recoge en la otra, para que no se pisen
+const PANTALLAS_CON_TRABAJO = ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'pantalla-nuevo-cliente', 'pantalla-ajustes', 'modal-calc', 'hoja-obra', 'hoja-firma', 'hoja-material'];
+const trabajando = () => PANTALLAS_CON_TRABAJO.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+let recargaOtra = 0;
+function recogerOtraVentana() {
+    let txt = null; try { txt = localStorage.getItem('presupro_v3'); } catch (e) { }
+    if (!txt || txt === ultimoTexto) return;
+    const d = leerDatos(txt); if (!d) return;
+    if (!trabajando()) { if (!document.hidden) { clearTimeout(recargaOtra); recargaOtra = setTimeout(() => { if (!trabajando()) location.reload(); }, 600); } return; }
+    ultimoTexto = txt; db = d;
+    // Lo que está abierto aquí sigue abierto, ya dentro de los datos nuevos
+    if (clienteActual) {
+        let c = db.clientes.find(x => x.id === clienteActual.id);
+        if (!c) { c = clienteActual; db.clientes.push(c); }
+        else if (parteActual) { if (!c.partes) c.partes = []; const i = c.partes.findIndex(x => x.id === parteActual.id); if (i >= 0) c.partes[i] = parteActual; else c.partes.push(parteActual); }
+        clienteActual = c;
+        const p = presuVer && (c.presupuestos || []).find(x => x.id === presuVer.id);
+        if (p) { if (firmandoP === presuVer) firmandoP = p; presuVer = p; }
+    }
+}
+window.addEventListener('storage', (e) => { if (e.key === 'presupro_v3') recogerOtraVentana(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recogerOtraVentana(); });
 
 // ---- Borrador de la medición en curso: sobrevive a que el móvil cierre o recargue la app ----
 const CLAVE_BORRADOR = 'presupro_borrador';
@@ -801,8 +841,8 @@ async function guardarObraYPDF() {
         uso('presupuesto');
     }
     obraEnCurso.presuId = presu.id;
-    asegurarGuardado();
-    borrarBorrador(); // ya está guardada en el cliente: el borrador sobra
+    if (asegurarGuardado()) borrarBorrador(); // ya está guardada en el cliente: el borrador sobra
+    else guardarBorrador(); // no se ha podido guardar: la medición no se pierde
 
     const cli = clienteActual;
     trasCompartirPresu(presu, await generarPDF(presu, cli));
@@ -1137,11 +1177,17 @@ async function leerMedios() {
 // Sin fotos no se pone «_medios»: así, al importarla, se quedan las que haya en el móvil
 const blobCopia = (m) => new Blob([JSON.stringify(Object.assign({}, db, m ? { _medios: m } : {}))], { type: 'application/json' });
 
+// Fotos y firmas que citan los partes y los presupuestos
+const mediosCitados = (d) => d.clientes.flatMap(c => (c.partes || []).flatMap(p => (p.fotos || []).map(f => 'foto:' + f.id).concat(p.firma ? ['firma:' + p.id] : []))
+    .concat((c.presupuestos || []).filter(p => p.firma).map(p => 'firma-presu:' + p.id)));
+
 window.exportarDatos = async () => {
-    const datosMedios = await leerMedios(), completa = !!datosMedios;
-    if (!completa && !confirm('No se han podido leer las fotos y las firmas.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar mientras tanto una copia SIN fotos ni firmas? No contará como copia hecha.')) return;
-    const nombre = `PRESUPRO_BACKUP_${completa ? '' : 'SIN_FOTOS_'}${hoyISO()}.json`;
-    const blob = blobCopia(datosMedios);
+    const datosMedios = await leerMedios(), citados = mediosCitados(db), faltan = datosMedios ? citados.filter(k => !datosMedios[k]).length : 0;
+    const completa = !!datosMedios && !(faltan && faltan === citados.length); // si faltan todas, el almacén no se ha leído bien
+    if (datosMedios && faltan && !confirm(`${faltan === 1 ? 'Falta 1 foto o firma' : `Faltan ${faltan} fotos o firmas`} de ${citados.length} en este móvil.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar la copia sin ${faltan === 1 ? 'ella' : 'ellas'}?${completa ? '' : ' No contará como copia hecha.'}`)) return;
+    if (!datosMedios && !confirm('No se han podido leer las fotos y las firmas.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar mientras tanto una copia SIN fotos ni firmas? No contará como copia hecha.')) return;
+    const nombre = `PRESUPRO_BACKUP_${!completa ? 'SIN_FOTOS_' : faltan ? 'FALTAN_FOTOS_' : ''}${hoyISO()}.json`;
+    const blob = blobCopia(completa ? datosMedios : null);
     let hecho = false;
     try {
         const file = new File([blob], nombre, { type: 'application/json' });
@@ -1163,8 +1209,20 @@ window.exportarDatos = async () => {
 const esObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const copiaValida = (j) => esObj(j) && Array.isArray(j.clientes) && j.clientes.every(c => esObj(c) && c.id != null && typeof c.nombre === 'string' &&
     ['presupuestos', 'partes'].every(k => c[k] === undefined || (Array.isArray(c[k]) && c[k].every(x => esObj(x) && x.id != null))) &&
-    (c.presupuestos || []).every(p => Array.isArray(p.lineas))) &&
-    ['materiales', 'sistemas'].every(k => j[k] === undefined || Array.isArray(j[k])) && ['ajustes', 'agenda', '_medios'].every(k => j[k] == null || esObj(j[k]));
+    (c.presupuestos || []).every(p => Array.isArray(p.lineas) && p.lineas.every(esObj)) && (c.partes || []).every(p => ['lineas', 'fotos'].every(k => p[k] === undefined || (Array.isArray(p[k]) && p[k].every(esObj))))) &&
+    ['materiales', 'sistemas'].every(k => j[k] === undefined || (Array.isArray(j[k]) && j[k].every(x => esObj(x) && typeof x.nombre === 'string'))) && ['ajustes', 'agenda', '_medios'].every(k => j[k] == null || esObj(j[k])) && idsLimpios(j);
+// Un archivo manipulado no puede colar código: los identificadores solo llevan letras y números, las imágenes son imágenes
+// y fuera de los textos que escribe el usuario (que ya se pintan protegidos) no se admiten símbolos de código
+const idsLimpios = (x) => !x || typeof x !== 'object' || Object.keys(x).every(k => k === '_medios' || ((/^id$|Id$/.test(k) && x[k] != null) ? typeof x[k] === 'number' || /^[\w-]{1,60}$/.test(x[k]) : idsLimpios(x[k])));
+const TEXTOS = new Set(['nombre', 'nombreObra', 'numero', 'n', 'd', 'q', 't', 'tarea', 'zona', 'notas', 'nota', 'obra', 'obs', 'cap', 'firmante', 'fecha', 'cif', 'tel', 'dir', 'cp', 'ciudad', 'email', 'condiciones', 'cond', 'prefParte', 'logo', 'agenda']);
+function limpiarCopia(x) {
+    Object.keys(x).forEach(k => {
+        if (TEXTOS.has(k)) return;
+        if (typeof x[k] === 'string') x[k] = x[k].replace(/[<>"'`]/g, ''); else if (x[k] && typeof x[k] === 'object') limpiarCopia(x[k]);
+    });
+    (x.clientes || []).forEach(c => (c.partes || []).forEach(p => { if (!p.lineas) p.lineas = []; if (!p.fotos) p.fotos = []; }));
+}
+const soloImagenes = (m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => /^(foto|firma|firma-presu):[\w-]+$/.test(k) && /^data:image\/(png|jpeg|webp);base64,[\w+/=]+$/.test(v)));
 function contarDatos(d, nM) {
     const pl = (n, u, p) => n + ' ' + (n === 1 ? u : p), suma = (k) => d.clientes.reduce((s, c) => s + (c[k] || []).length, 0);
     return [pl(d.clientes.length, 'cliente', 'clientes'), pl(suma('presupuestos'), 'presupuesto', 'presupuestos'), pl(suma('partes'), 'parte', 'partes'), pl(nM, 'foto o firma', 'fotos y firmas')].join(', ');
@@ -1175,7 +1233,7 @@ window.importarDatos = async (event) => {
     let json; try { json = JSON.parse(await file.text()); } catch (e) { json = null; }
     event.target.value = '';
     if (!copiaValida(json)) return alert('Ese archivo no es una copia de PresuPro o está dañado. No se ha cambiado nada.');
-    const nuevos = json._medios || null; delete json._medios;
+    const nuevos = json._medios ? soloImagenes(json._medios) : null; delete json._medios; limpiarCopia(json);
     const actuales = await leerMedios();
     const hay = db.clientes.length || db.materiales.length || db.sistemas.length || Object.keys(db.agenda).length;
     if (!confirm(`Copia: ${contarDatos(json, Object.keys(nuevos || {}).length)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, Object.keys(actuales || {}).length)}.${nuevos ? '' : '\n\nEsta copia no lleva fotos ni firmas: se quedan las de este móvil.'}${hay ? '\n\nAntes se descargará una copia de lo actual, por si acaso.' + (actuales ? '' : ' Irá SIN fotos ni firmas, porque no se han podido leer.') : ''}\n\n¿Importar?`)) return;
@@ -1189,7 +1247,7 @@ window.importarDatos = async (event) => {
         try { if (nuevos && actuales) { await medios.anadir(actuales); await medios.conservar(Object.keys(actuales)); } } catch (e2) { }
         return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
     }
-    if (nuevos && actuales) try { await medios.conservar(Object.keys(nuevos)); } catch (e) { } // 3) ahora sí se quitan las fotos viejas, si están a salvo en la copia de antes
+    if (nuevos && actuales) try { await medios.conservar(Object.keys(nuevos).concat(mediosCitados(json))); } catch (e) { } // 3) ahora sí se quitan las fotos viejas que ya no usa nadie, si están a salvo en la copia de antes
     db = json;
     try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, Object.keys(nuevos || {}).length)); } catch (e) { }
     location.reload();
@@ -1200,6 +1258,7 @@ window.importarDatos = async (event) => {
 // ==========================================
 window.onload = () => {
     renderInicio();
+    if (datosDanados) setTimeout(() => alert('Los datos guardados en este móvil están dañados y no se han podido abrir.\n\nNo se han borrado: están apartados. Para recuperar tu trabajo, importa tu última copia en Mi empresa > Importar.'), 300);
     try { registrarAbrir(); } catch (e) { }
     if (typeof iniciarFirma === 'function') iniciarFirma();
     // Pide al navegador que no borre los datos automáticamente
@@ -1208,7 +1267,6 @@ window.onload = () => {
         // Si se publica una versión nueva, la app se recarga sola una vez para usarla
         let recargando = !navigator.serviceWorker.controller; // primera visita: no hace falta recargar
         // Nunca se recarga en mitad de una medición, un parte o la calculadora: se espera a la próxima vez que se abra
-        const trabajando = () => ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'modal-calc', 'hoja-obra', 'hoja-firma'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
         navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargando && !trabajando()) { recargando = true; location.reload(); } });
         navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
     }

@@ -898,7 +898,7 @@ function calcListaObra(lineas, extra) {
             : alt > 0 ? f.prop.find(L => L >= alt) || f.prop[f.prop.length - 1] : f.defecto || f.prop[0];
         const porConsumo = (o, L) => piezasPara(o.q / f.ancho, f.dePie ? o.h : 0, L);
         // Contados uno a uno o por consumo medio: vale el que pida más
-        const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), o.n && o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : 0), 0));
+        const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), !o.n ? 0 : o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : o.n * o.h / L), 0));
         if (x.enteros && !f.largos.includes(x.largo)) r.largo = f.largos.filter(L => L >= alt).sort((a, b) => piezas(a) * a - piezas(b) * b || a - b)[0] || r.largo;
         r.piezas = piezas(r.largo);
         if (x.usos.some(o => o.n)) { r.contados = x.usos.reduce((a, o) => a + o.n, 0); r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0)); }

@@ -3,23 +3,42 @@
 'use strict';
 
 const claveFirma = (id) => 'firma-presu:' + id;
-let lienzo = null, trazando = false, hayTrazo = false, firmandoP = null, cerrandoFirma = false;
+let lienzoPresu = null, firmandoP = null, cerrandoFirma = false;
 const elF = (k) => document.getElementById('hfirma-' + k);
 const fechaHora = (iso) => { const d = new Date(iso), z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 window.fechaHora = fechaHora;
 
-function medirLienzo() {
-    const c = elF('lienzo'), r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1;
-    c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
-    lienzo = c.getContext('2d'); lienzo.setTransform(k, 0, 0, k, 0, 0);
-    lienzo.lineWidth = 2.4; lienzo.lineCap = lienzo.lineJoin = 'round'; lienzo.strokeStyle = '#0e2238'; hayTrazo = false;
-}
-function prepararLienzo() {
-    const c = elF('lienzo'); if (c.dataset.listo) return; c.dataset.listo = '1';
+// Recuadro para firmar con el dedo, el mismo en presupuestos y partes. Guarda los trazos para volver a dibujarlos
+// a su tamaño si se gira el móvil, y solo atiende a un dedo (la palma apoyada no pinta)
+const TRAZO_MINIMO = 40; // un roce no es una firma
+function lienzoFirma(c, { puede, alSoltar }) {
+    const g = c.getContext('2d'); let trazos = [], w = 0, h = 0, imagen = null, dedo = null;
+    const raya = (t, desde) => { g.beginPath(); g.moveTo(...t[Math.max(0, desde - 1)]); for (let i = desde; i < t.length; i++) g.lineTo(...t[i]); g.stroke(); };
+    function pintar() {
+        const r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1; if (!r.width) return;
+        const e = w ? Math.min(1, r.width / w, r.height / h) : 1;
+        if (e < 1) trazos.forEach(t => t.forEach(p => { p[0] *= e; p[1] *= e; }));
+        w = r.width; h = r.height; c.width = Math.round(w * k); c.height = Math.round(h * k);
+        g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#0e2238';
+        if (imagen) { const f = Math.min(w / imagen.width, h / imagen.height); g.drawImage(imagen, 0, 0, imagen.width * f, imagen.height * f); }
+        trazos.forEach(t => raya(t, 0));
+    }
     const pos = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    c.addEventListener('pointerdown', e => { trazando = true; elF('aviso').textContent = ''; try { c.setPointerCapture(e.pointerId); } catch (_) { } lienzo.beginPath(); lienzo.moveTo(...pos(e)); e.preventDefault(); });
-    c.addEventListener('pointermove', e => { if (!trazando) return; lienzo.lineTo(...pos(e)); lienzo.stroke(); hayTrazo = true; e.preventDefault(); });
-    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { trazando = false; }));
+    c.addEventListener('pointerdown', e => {
+        if (dedo !== null || !puede()) return;
+        dedo = e.pointerId; try { c.setPointerCapture(dedo); } catch (_) { }
+        trazos.push([pos(e)]); raya(trazos[trazos.length - 1], 0); e.preventDefault();
+    });
+    c.addEventListener('pointermove', e => { if (e.pointerId !== dedo) return; const t = trazos[trazos.length - 1]; if (!t) return; t.push(pos(e)); raya(t, t.length - 1); e.preventDefault(); });
+    ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, e => { if (e.pointerId !== dedo) return; dedo = null; if (trazos.length && alSoltar) alSoltar(); }));
+    const cambio = () => { const r = c.getBoundingClientRect(); if (Math.abs(r.width - w) > 1 || Math.abs(r.height - h) > 1) pintar(); };
+    if (window.ResizeObserver) new ResizeObserver(cambio).observe(c); else window.addEventListener('resize', cambio);
+    return {
+        c, vacio: () => !trazos.length,
+        vale: () => trazos.reduce((s, t) => s + t.reduce((a, p, i) => i ? a + Math.hypot(p[0] - t[i - 1][0], p[1] - t[i - 1][1]) : 0, 0), 0) >= TRAZO_MINIMO,
+        limpiar: () => { trazos = []; imagen = null; w = 0; pintar(); },
+        poner: (im) => { trazos = []; imagen = im; pintar(); }
+    };
 }
 
 window.abrirFirmaPresu = () => {
@@ -37,15 +56,16 @@ window.abrirFirmaPresu = () => {
     elF('nombre').value = ''; elF('aviso').textContent = '';
     document.getElementById('hoja-firma').classList.remove('hidden');
     document.querySelector('#hoja-firma .sheet').scrollTop = 0;
-    prepararLienzo(); medirLienzo();
+    if (!lienzoPresu) lienzoPresu = lienzoFirma(elF('lienzo'), { puede: () => { elF('aviso').textContent = ''; return true; } });
+    lienzoPresu.limpiar();
 };
-window.borrarTrazo = () => medirLienzo();
+window.borrarTrazo = () => lienzoPresu.limpiar();
 window.cerrarFirmaPresu = () => { document.getElementById('hoja-firma').classList.add('hidden'); firmandoP = null; };
 window.guardarFirmaPresu = async () => {
     if (cerrandoFirma || !firmandoP) return;
     const p = firmandoP, nombre = elF('nombre').value.trim(), c = elF('lienzo');
     if (!nombre) { elF('aviso').textContent = 'Pon el nombre de quien firma.'; elF('nombre').focus(); return; }
-    if (!hayTrazo) { elF('aviso').textContent = 'Falta la firma.'; return; }
+    if (!lienzoPresu.vale()) { elF('aviso').textContent = lienzoPresu.vacio() ? 'Falta la firma.' : 'La firma es demasiado corta. Firma otra vez.'; return; }
     cerrandoFirma = true;
     try {
         await medios.set(claveFirma(p.id), c.toDataURL('image/png')); // primero la imagen: sin ella no se da por firmado

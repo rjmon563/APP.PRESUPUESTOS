@@ -17,7 +17,7 @@ const medios = {
     },
     async set(k, v) {
         const d = await this.abrir();
-        return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+        return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
     },
     async get(k) {
         try {
@@ -54,7 +54,8 @@ let parteActual = null;   // registro del parte que se está editando (vive dent
 let parteFotos = [];      // fotos en memoria: { id, url, cap, w, h }
 let parteCarga = Promise.resolve(); // carga de fotos y firma del parte abierto (el PDF espera a que termine)
 let fotosEnProceso = 0;   // fotos que se están reduciendo y guardando: el PDF espera a que terminen
-let firmaCtx = null, firmaDibujando = false, firmaFirmado = false;
+let lienzoParte = null;    // recuadro de la firma (ver lienzoFirma en firma.js)
+let firmaCerrada = false; // el parte ya estaba firmado al abrirlo: no se puede firmar encima
 
 const parteTieneContenido = p =>
     (p.lineas || []).some(l => (l.d || '').trim() || String(l.q || '').trim()) ||
@@ -63,7 +64,9 @@ const parteTieneContenido = p =>
 function numeroParteSiguiente() {
     const y = new Date().getFullYear();
     const c = db.ajustes.contParte || {};
-    const n = (c.y === y ? c.n : 0) + 1;
+    // Vale el mayor entre el contador y los partes que ya hay este año: así nunca se repite un número
+    const usados = db.clientes.flatMap(x => x.partes || []).map(p => /(\d{4})-(\d+)$/.exec(String(p.numero || '').trim())).filter(m => m && +m[1] === y).map(m => +m[2]);
+    const n = Math.max(c.y === y ? c.n || 0 : 0, ...usados) + 1;
     const pref = (db.ajustes.prefParte || '').trim();
     return (pref ? pref + '-' : '') + y + '-' + String(n).padStart(3, '0');
 }
@@ -73,7 +76,15 @@ function registrarContador(numero) {
     const m = /(\d{4})-(\d+)$/.exec(String(numero || '').trim());
     if (!m) return;
     const y = +m[1], n = +m[2], c = db.ajustes.contParte || {};
+    if (y !== new Date().getFullYear()) return; // editar un parte de otro año no toca la numeración de este
     if (c.y !== y || n > (c.n || 0)) db.ajustes.contParte = { y, n };
+}
+
+// Lo que ha firmado el cliente no se cambia por debajo: o se deja como está o se quita la firma
+function puedeCambiarParte() {
+    if (!parteActual.firma) return true;
+    if (!confirm('Este parte está firmado por el cliente. Si lo cambias, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Cambiarlo?')) return false;
+    quitarFirmaParte(); return true;
 }
 
 function guardarParte() {
@@ -139,7 +150,7 @@ window.abrirParte = async (id) => {
     box.classList.toggle('hidden', ps.length === 0);
     document.getElementById('parte-presu').innerHTML = '<option value="">Elegir presupuesto…</option>' +
         ps.slice().reverse().map(p => `<option value="${p.id}">Nº ${esc(p.numero)} · ${esc(p.nombreObra)}</option>`).join('');
-    medirFirma();
+    firmaCerrada = !!parteActual.firma; lienzoParte.limpiar();
     const actual = parteActual;
     parteCarga = (async () => {
         for (const f of actual.fotos || []) {
@@ -151,7 +162,7 @@ window.abrirParte = async (id) => {
             const u = await medios.get('firma:' + actual.id);
             if (u && parteActual === actual) {
                 const im = new Image();
-                im.onload = () => { const r = document.getElementById('firma-canvas').getBoundingClientRect(); firmaCtx.drawImage(im, 0, 0, r.width, r.height); firmaFirmado = true; };
+                im.onload = () => { if (parteActual === actual && actual.firma) lienzoParte.poner(im); };
                 im.src = u;
             }
         }
@@ -170,9 +181,12 @@ window.cerrarParte = () => {
 
 window.editarCampoParte = (campo, valor) => {
     if (!parteActual) return;
+    if (campo !== 'firmante' && !puedeCambiarParte()) { document.getElementById(CAMPOS_PARTE[campo]).value = parteActual[campo] || ''; return; }
     parteActual[campo] = campo === 'numero' ? valor.trim() : valor;
     guardarParte();
 };
+
+const CAMPOS_PARTE = { numero: 'parte-num', fecha: 'parte-fecha', obra: 'parte-obra', obs: 'parte-obs' };
 
 function estadoParte(txt, err) {
     const s = document.getElementById('parte-estado');
@@ -189,15 +203,16 @@ function renderLineasParte() {
         const u = document.createElement('select'); u.className = 'input'; u.setAttribute('aria-label', 'Unidad');
         UNIDADES_PARTE.forEach(x => { const o = document.createElement('option'); o.textContent = x; u.appendChild(o); }); u.value = l.u;
         const x = document.createElement('button'); x.type = 'button'; x.className = 'mini del'; x.innerHTML = ICON.close; x.setAttribute('aria-label', 'Quitar trabajo');
-        d.oninput = () => { l.d = d.value; guardarParte(); };
-        q.oninput = () => { l.q = q.value; guardarParte(); };
-        u.onchange = () => { l.u = u.value; guardarParte(); };
-        x.onclick = () => { parteActual.lineas.splice(i, 1); if (!parteActual.lineas.length) parteActual.lineas.push({ d: '', q: '', u: 'm²' }); renderLineasParte(); guardarParte(); };
+        d.oninput = () => { if (!puedeCambiarParte()) { d.value = l.d; return; } l.d = d.value; guardarParte(); };
+        q.oninput = () => { if (!puedeCambiarParte()) { q.value = l.q; return; } l.q = q.value; guardarParte(); };
+        u.onchange = () => { if (!puedeCambiarParte()) { u.value = l.u; return; } l.u = u.value; guardarParte(); };
+        x.onclick = () => { if (!puedeCambiarParte()) return; parteActual.lineas.splice(i, 1); if (!parteActual.lineas.length) parteActual.lineas.push({ d: '', q: '', u: 'm²' }); renderLineasParte(); guardarParte(); };
         r.append(d, q, u, x); box.appendChild(r);
     });
 }
 
 window.anadirLineaParte = () => {
+    if (!puedeCambiarParte()) return;
     parteActual.lineas.push({ d: '', q: '', u: 'm²' });
     renderLineasParte();
     const inputs = document.querySelectorAll('#parte-lineas .p-desc');
@@ -209,6 +224,7 @@ window.cargarDesdePresupuesto = (idPresu) => {
     const sel = document.getElementById('parte-presu');
     const p = (clienteActual.presupuestos || []).find(x => String(x.id) === String(idPresu));
     if (!p) return;
+    if (!puedeCambiarParte()) { sel.value = ''; return; }
     const nuevas = (p.lineas || []).map(l => ({ d: [tituloLinea(l), l.soloMO ? 'sin material' : '', l.zona].filter(Boolean).join(' · '), q: String(l.cantidad).replace('.', ','), u: UNIDADES_PARTE.includes(l.unidad) ? l.unidad : 'ud' }));
     const vacio = parteActual.lineas.length === 1 && !parteActual.lineas[0].d.trim() && !String(parteActual.lineas[0].q).trim();
     parteActual.lineas = vacio ? nuevas : parteActual.lineas.concat(nuevas);
@@ -225,18 +241,21 @@ function renderFotosParte() {
         const im = document.createElement('img'); im.src = p.url; im.alt = 'Foto ' + (i + 1);
         const x = document.createElement('button'); x.type = 'button'; x.className = 'mini del'; x.innerHTML = ICON.close; x.setAttribute('aria-label', 'Quitar foto');
         x.onclick = () => {
+            if (!puedeCambiarParte()) return;
             parteFotos.splice(i, 1);
             parteActual.fotos = parteActual.fotos.filter(f => f.id !== p.id);
             medios.del('foto:' + p.id); guardarParte(); renderFotosParte();
         };
         const t = document.createElement('input'); t.placeholder = 'Pie de foto'; t.value = p.cap; t.setAttribute('aria-label', 'Pie de foto');
-        t.oninput = () => { p.cap = t.value; const f = parteActual.fotos.find(f => f.id === p.id); if (f) f.cap = t.value; guardarParte(); };
+        t.oninput = () => { if (!puedeCambiarParte()) { t.value = p.cap; return; } p.cap = t.value; const f = parteActual.fotos.find(f => f.id === p.id); if (f) f.cap = t.value; guardarParte(); };
         c.append(im, x, t); box.appendChild(c);
     });
 }
 
 window.anadirFotosParte = (files) => {
-    [...files].forEach(f => {
+    files = [...files]; // el campo se vacía al volver: se copia la lista antes
+    if (!files.length || !puedeCambiarParte()) return;
+    files.forEach(f => {
         if (!f.type.startsWith('image/')) return;
         const url = URL.createObjectURL(f), img = new Image();
         fotosEnProceso++;
@@ -263,38 +282,31 @@ window.anadirFotosParte = (files) => {
 
 // ---------- Firma ----------
 function iniciarFirma() {
-    const c = document.getElementById('firma-canvas'); if (!c) return;
-    firmaCtx = c.getContext('2d');
-    const pos = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    c.addEventListener('pointerdown', e => {
-        firmaDibujando = true; try { c.setPointerCapture(e.pointerId); } catch (_) { }
-        const [x, y] = pos(e); firmaCtx.beginPath(); firmaCtx.moveTo(x, y); firmaCtx.lineTo(x + .1, y + .1); firmaCtx.stroke(); firmaFirmado = true; e.preventDefault();
+    lienzoParte = lienzoFirma(document.getElementById('firma-canvas'), {
+        puede: () => { if (firmaCerrada) estadoParte('Este parte ya está firmado. Para firmarlo otra vez, toca «Borrar firma».'); return !firmaCerrada; },
+        alSoltar: guardarFirma
     });
-    c.addEventListener('pointermove', e => { if (!firmaDibujando) return; const [x, y] = pos(e); firmaCtx.lineTo(x, y); firmaCtx.stroke(); e.preventDefault(); });
-    ['pointerup', 'pointercancel'].forEach(t => c.addEventListener(t, () => { if (firmaDibujando && firmaFirmado) guardarFirma(); firmaDibujando = false; }));
-}
-
-function medirFirma() {
-    const c = document.getElementById('firma-canvas'); if (!c || !firmaCtx) return;
-    const r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-    firmaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    firmaCtx.lineWidth = 2.4; firmaCtx.lineCap = 'round'; firmaCtx.lineJoin = 'round'; firmaCtx.strokeStyle = '#0e2238';
-    firmaFirmado = false;
 }
 
 function guardarFirma() {
-    if (!parteActual) return;
-    const c = document.getElementById('firma-canvas');
-    parteActual.firma = true; parteActual.firmaRatio = c.width / c.height;
-    medios.set('firma:' + parteActual.id, c.toDataURL('image/png')).catch(() => estadoParte('No se ha podido guardar la firma.', true));
+    const p = parteActual; if (!p) return;
+    if (!lienzoParte.vale()) return estadoParte('La firma es demasiado corta. Firma otra vez.', true);
+    estadoParte('');
+    const c = lienzoParte.c, ratio = c.width / c.height, img = c.toDataURL('image/png');
+    // Primero la imagen: sin ella no se da por firmado. El PDF espera a que termine (parteCarga)
+    parteCarga = parteCarga.then(() => medios.set('firma:' + p.id, img)).then(() => { p.firma = true; p.firmaRatio = ratio; asegurarGuardado(); }).catch(() => {
+        if (parteActual === p) estadoParte('No se ha podido guardar la firma: puede que no quede espacio en el móvil.', true);
+    });
     guardarParte();
 }
 
-window.limpiarFirma = () => {
-    medirFirma();
-    if (parteActual) { parteActual.firma = false; medios.del('firma:' + parteActual.id); guardarParte(); }
-};
+function quitarFirmaParte() {
+    const p = parteActual; lienzoParte.limpiar(); firmaCerrada = false; if (!p) return;
+    p.firma = false; estadoParte('');
+    parteCarga = parteCarga.then(() => { p.firma = false; asegurarGuardado(); return medios.del('firma:' + p.id); });
+    guardarParte();
+}
+window.limpiarFirma = () => { if (!firmaCerrada || confirm('¿Borrar la firma del cliente? No se puede recuperar.')) quitarFirmaParte(); };
 
 // ---------- PDF (jsPDF, texto vectorial: pesa poco aunque lleve muchas fotos) ----------
 function buildParteBlob(p, cli, fotos, firmaUrl) {
