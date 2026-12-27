@@ -1,20 +1,20 @@
-# Resultados de las pruebas, versión 48
+# Resultados de las pruebas, versión 49
 
-- Fecha: 27/12/2026 11:41
-- Casos: **342 bien, 0 mal**
+- Fecha: 27/12/2026 17:26
+- Casos: **353 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 6ddb06dddd8316f60b69ac2c3a04828e385ae42188891fc7ea89667f2fb462d8
+- `app/app.js` 7c68e2b4b1bc6398b163ae335a8405d7fa964a5bc24090df851a2f4a8ecc15ab
 - `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
-- `app/index.html` 5c05638843bb5c899b0d0669777c1e84376ff4fac941abe79be3f79078c402d6
-- `app/inicio.js` ed338844eb202906a1bc9f8092ba98a1fecbd6a4c38416758b6f75584055c2a5
+- `app/index.html` 089078147a1e66195bb642f4d47a35a991c18366a33feb68384d67b2ea394096
+- `app/inicio.js` 0776ae393606f1b07af114471930c396f1fe1352f6640470dfbfb836c928ffd3
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` e56a4ef1c9e163e84685ec6e7a530649af13bae02fed6b7995e25731f5d1f6fd
+- `app/service-worker.js` 0650ce9f6ae0586da0871f81201649ca6d86bd84b5570efa173da1c53617afb8
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
@@ -396,3 +396,19 @@
 - BIEN: 3 al importar solo entra un extra entre 0 y 100
 - BIEN: 3 el ajuste general se cambia en Mi empresa
 - BIEN: 3   y no admite más de 100
+
+## v49_enviar_el_pdf.py
+
+11 casos. Errores de consola: []
+
+- BIEN: 1 enviado: «Enviar el PDF» arriba, junto a la firma, y una sola vez
+- BIEN: 1   al tocarlo abre el menú de compartir con el PDF y no pregunta nada
+- BIEN: 1 borrador sin firma: sigue teniendo un botón para el PDF
+- BIEN: 1 rechazado sin firma: sigue teniendo un botón para el PDF
+- BIEN: 1 aceptado sin firma: sigue teniendo un botón para el PDF
+- BIEN: 2 firmado de verdad: «Enviar el PDF firmado» es el primer botón, y una sola vez
+- BIEN: 2   se comparte y la firma sigue
+- BIEN: 3 lo guardo en Archivos y digo que no lo he enviado: sigue en borrador, con «PDF y enviar»
+- BIEN: 3 digo que sí: pasa a enviado
+- BIEN: 3 si cierro el menú sin compartir, ni pregunta ni cambia
+- BIEN: 3 desde la medición, el botón PDF también pregunta

@@ -88,8 +88,8 @@ function renderPresupuesto() {
     const p = presuVer, c = clienteActual, e = estadoDe(p), t = totalesDePresupuesto(p), tel = String(c.tel || '').trim();
     const pasos = {
         borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado'),
-        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Lo ha aceptado sin firmar') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
-        aceptado: btn('btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
+        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Lo ha aceptado sin firmar') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
+        aceptado: (p.firma ? btn('btn-primary', 'enviarPresu()', 'Enviar el PDF firmado') : '') + btn(p.firma ? 'btn-dark' : 'btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
         rechazado: btn('btn-primary', 'duplicarPresu()', 'Duplicar'),
         sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
     }[e];
@@ -108,7 +108,7 @@ function renderPresupuesto() {
         <div class="pila">${pasos}</div>
         <p class="sub">Este presupuesto</p>
         <div class="pila">${btn('btn-light', `verPresupuestoGuardado(${p.id})`, 'Abrir y modificar')}
-            ${e === 'borrador' ? '' : btn('btn-light', 'enviarPresu()', p.firma ? 'Enviar el PDF firmado' : 'Sacar el PDF')}${e === 'rechazado' ? '' : btn('btn-light', 'duplicarPresu()', 'Duplicar')}</div>
+            ${e === 'borrador' || e === 'enviado' || p.firma ? '' : btn('btn-light', 'enviarPresu()', 'Sacar el PDF')}${e === 'rechazado' ? '' : btn('btn-light', 'duplicarPresu()', 'Duplicar')}</div>
         ${e === 'sin' ? '' : `<details class="corregir"><summary>¿Te has equivocado de estado?</summary><div class="seg">${Object.keys(ESTADOS).map(k => `<button class="${k === e ? 'on' : ''}" aria-pressed="${k === e}" onclick="corregirEstadoPresu('${k}')">${ESTADOS[k]}</button>`).join('')}</div></details>`}
         ${hist ? `<p class="sub">Historial</p><ol class="hist">${hist}</ol>` : ''}
         ${p.firma ? '<button class="btn-link-danger" onclick="quitarFirmaPresu()">Quitar la firma</button>' : ''}
@@ -120,9 +120,9 @@ const sueltaFirma = (e) => { const p = presuVer; if (!p.firma || e === 'aceptado
 window.cambiarEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
 window.corregirEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
 
-// Si se comparte desde el menú del móvil, un borrador pasa a enviado. Si solo se descarga o se cancela, no.
+// El móvil no dice si el PDF se ha mandado o se ha guardado en Archivos: se pregunta antes de pasarlo a enviado. Si se descarga o se cancela, no.
 window.trasCompartirPresu = (p, r) => {
-    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p))) { ponerEstado(p, 'enviado', 'PDF compartido'); guardarTodo('El PDF sí se ha compartido, pero el presupuesto no ha quedado marcado como enviado.'); }
+    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p)) && confirm(`¿Le has enviado al cliente el presupuesto nº ${p.numero}?\n\nAceptar: queda como enviado.\nCancelar: solo lo has guardado y sigue como estaba.`)) { ponerEstado(p, 'enviado', 'PDF compartido'); guardarTodo('El PDF sí se ha compartido, pero el presupuesto no ha quedado marcado como enviado.'); }
 };
 let enviandoPresu = false;
 window.enviarPresu = async () => {
