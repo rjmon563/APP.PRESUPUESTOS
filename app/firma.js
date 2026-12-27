@@ -3,7 +3,7 @@
 'use strict';
 
 const claveFirma = (id) => 'firma-presu:' + id;
-let lienzoPresu = null, firmandoP = null, cerrandoFirma = false;
+let lienzoPresu = null, firmandoP = null, cerrandoFirma = false, docMostrado = ''; // docMostrado: huella de lo que está leyendo el cliente
 const elF = (k) => document.getElementById('hfirma-' + k);
 const fechaHora = (iso) => { const d = new Date(iso), z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
 window.fechaHora = fechaHora;
@@ -43,7 +43,7 @@ function lienzoFirma(c, { puede, alSoltar }) {
 
 window.abrirFirmaPresu = () => {
     if (!manoObraLista(presuVer, 'la firma')) return;
-    const p = presuVer, c = clienteActual, t = totalesDePresupuesto(p), cond = db.ajustes.condiciones || ''; firmandoP = p;
+    const p = presuVer, c = clienteActual, t = totalesDePresupuesto(p), cond = db.ajustes.condiciones || ''; firmandoP = p; docMostrado = docFirma(p, c);
     elF('titulo').textContent = `Presupuesto nº ${p.numero}`;
     elF('texto').innerHTML = `<p><b>${esc(p.nombreObra)}</b><br>${esc(c.nombre)} · ${esc(p.fecha)}</p>` +
         p.lineas.map(l => { const u = l.unidad || unidadDe(l.tipo), n = [l.zona, notasLinea(l), TXT_ACABADO[l.acabado]].filter(Boolean).join(' · '); return `<div class="kv"><span>${esc(tituloLinea(l))}<small>${fNum(l.cantidad)} ${u} × ${fNum(l.precio)} €${n ? ' · ' + esc(n) : ''}</small></span><span>${fNum(l.subtotal)} €</span></div>`; }).join('') +
@@ -63,24 +63,40 @@ window.borrarTrazo = () => lienzoPresu.limpiar();
 window.cerrarFirmaPresu = () => { document.getElementById('hoja-firma').classList.add('hidden'); firmandoP = null; };
 window.guardarFirmaPresu = async () => {
     if (cerrandoFirma || !firmandoP) return;
-    const p = firmandoP, nombre = elF('nombre').value.trim(), c = elF('lienzo');
+    let p = firmandoP; const nombre = elF('nombre').value.trim(), c = elF('lienzo');
     if (!nombre) { elF('aviso').textContent = 'Pon el nombre de quien firma.'; elF('nombre').focus(); return; }
     if (!lienzoPresu.vale()) { elF('aviso').textContent = lienzoPresu.vacio() ? 'Falta la firma.' : 'La firma es demasiado corta. Firma otra vez.'; return; }
+    if (docFirma(p, clienteActual) !== docMostrado) return revisarFirmaAbierta();
     cerrandoFirma = true;
     try {
         await medios.set(claveFirma(p.id), c.toDataURL('image/png')); // primero la imagen: sin ella no se da por firmado
-        p.firma = { nombre, f: new Date().toISOString(), ratio: c.width / c.height, cond: db.ajustes.condiciones || '' };
+        if (!firmandoP) { medios.del(claveFirma(p.id)); return; } // se ha cerrado mientras tanto por un cambio en otra ventana
+        p = firmandoP;
+        p.firma = { nombre, f: new Date().toISOString(), ratio: c.width / c.height, cond: db.ajustes.condiciones || '', doc: huella(contenidoFirmado(p, clienteActual)) };
         if (estadoDe(p) === 'aceptado') apuntarHist(p, 'Firmado por ' + nombre); else ponerEstado(p, 'aceptado', 'Firmado por ' + nombre);
-        asegurarGuardado(); cerrarFirmaPresu(); renderPresupuesto(); window.scrollTo(0, 0);
+        if (!guardarTodo()) { medios.del(claveFirma(p.id)); if (firmandoP) elF('aviso').textContent = 'NO SE HA GUARDADO la firma. Libera espacio en el móvil y vuelve a pulsar «Aceptar y firmar».'; return; }
+        cerrarFirmaPresu(); renderPresupuesto(); window.scrollTo(0, 0);
     } catch (e) { elF('aviso').textContent = 'No se ha podido guardar la firma: puede que no quede espacio en el móvil.'; }
     finally { cerrandoFirma = false; }
 };
 // Quita la firma y su imagen. Lo usan el botón, los cambios del presupuesto y el borrado
-window.retirarFirma = (p) => { if (!p.firma) return; delete p.firma; medios.del(claveFirma(p.id)); };
+window.retirarFirma = (p) => { if (!p.firma) return; delete p.firma; borrarAlGuardar(claveFirma(p.id)); };
+window.avisoFirmas = (lista, que) => `${lista.length === 1 ? `El presupuesto nº ${lista[0].numero} está firmado por ${lista[0].firma.nombre}` : `Hay ${lista.length} presupuestos firmados (nº ${lista.slice(0, 6).map(p => p.numero).join(', ')}${lista.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${lista.length === 1 ? 'la firma se quita, vuelve a borrador y tendrá' : 'esas firmas se quitan, vuelven a borrador y tendrán'} que firmarse otra vez.\n\n¿Cambiarlo?`;
+window.perderFirmas = (lista, motivo) => lista.forEach(p => { retirarFirma(p); ponerEstado(p, 'borrador', 'Se quita la firma: ' + motivo); });
+// Lo que lee el cliente ha cambiado (en otra ventana) mientras firmaba
+window.revisarFirmaAbierta = () => {
+    if (firmandoP && clienteActual && docFirma(firmandoP, clienteActual) === docMostrado) return;
+    const p = firmandoP; cerrarFirmaPresu();
+    if (p && clienteActual) abrirPresupuesto(clienteActual.id, p.id); else irAPantalla('inicio');
+    alert('Este presupuesto se ha cambiado en otra ventana mientras se firmaba. La firma no se ha guardado: revísalo y que lo firme otra vez.');
+};
 window.quitarFirmaPresu = () => {
     if (!confirm('¿Quitar la firma de este presupuesto? No se puede recuperar.')) return;
-    retirarFirma(presuVer); apuntarHist(presuVer, 'Firma quitada'); asegurarGuardado(); renderPresupuesto();
+    retirarFirma(presuVer); apuntarHist(presuVer, 'Firma quitada'); guardarYPintar();
 };
 // Lo que el cliente ha firmado: si cambia algo de esto, la firma ya no vale
-window.contenidoFirmado = (p) => JSON.stringify([p.nombreObra, p.fecha, p.iva, p.total, p.lineas.map(l => [l.tarea, l.zona, l.tipo, l.acabado, l.cantidad, l.precio, l.subtotal, detalleMedida(l), notasLinea(l)])]);
+// Cubre todo lo que sale en el papel: número, cliente, empresa y logo, además de la obra, las líneas y los importes
+const datosFirma = (p, c) => { const a = db.ajustes, l = a.logo; return [p.numero, ['nombre', 'cif', 'dir', 'cp', 'tel'].map(k => c && c[k] || ''), CAMPOS_EN_PDF.map(k => a[k] || ''), l && l.url ? huella(l.url) : '']; };
+const docFirma = (p, c) => huella([contenidoFirmado(p, c), db.ajustes.condiciones || '', p.firma ? p.firma.f : '']);
+window.contenidoFirmado = (p, c) => JSON.stringify([datosFirma(p, c), p.nombreObra, p.fecha, p.iva, p.total, p.lineas.map(l => [l.tarea, l.zona, l.tipo, l.acabado, l.cantidad, l.precio, l.subtotal, detalleMedida(l), notasLinea(l)])]);
 window.imagenFirma = (p) => p.firma ? medios.get(claveFirma(p.id)) : Promise.resolve(null);

@@ -114,26 +114,33 @@ function renderPresupuesto() {
         ${p.firma ? '<button class="btn-link-danger" onclick="quitarFirmaPresu()">Quitar la firma</button>' : ''}
         <button class="btn-link-danger" onclick="borrarPresu()">Eliminar este presupuesto</button>`;
 }
-const guardarYPintar = () => { asegurarGuardado(); renderPresupuesto(); window.scrollTo(0, 0); };
-window.cambiarEstadoPresu = (e) => { ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
-window.corregirEstadoPresu = (e) => { ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
+const guardarYPintar = () => { const bien = guardarTodo(); if (presuVer && clienteActual) { renderPresupuesto(); window.scrollTo(0, 0); } return bien; };
+// Un presupuesto firmado solo puede estar aceptado: para pasarlo a otro estado hay que quitar la firma
+const sueltaFirma = (e) => { const p = presuVer; if (!p.firma || e === 'aceptado') return true; if (!confirm(`El presupuesto nº ${p.numero} está firmado por ${p.firma.nombre}. Si pasa a «${ESTADOS[e].toLowerCase()}», la firma se quita y no se puede recuperar.\n\n¿Seguir?`)) return false; retirarFirma(p); return true; };
+window.cambiarEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, { enviado: 'Enviado al cliente', aceptado: 'El cliente lo acepta', rechazado: 'El cliente lo rechaza' }[e]); guardarYPintar(); };
+window.corregirEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(presuVer, e, 'Estado corregido a ' + ESTADOS[e].toLowerCase()); guardarYPintar(); };
 
 // Si se comparte desde el menú del móvil, un borrador pasa a enviado. Si solo se descarga o se cancela, no.
 window.trasCompartirPresu = (p, r) => {
-    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p))) { ponerEstado(p, 'enviado', 'PDF compartido'); asegurarGuardado(); }
+    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p))) { ponerEstado(p, 'enviado', 'PDF compartido'); guardarTodo(); }
 };
 let enviandoPresu = false;
 window.enviarPresu = async () => {
     if (enviandoPresu) return; enviandoPresu = true;
-    const p = presuVer;
+    let p = presuVer;
+    if (p.firma && p.firma.doc && p.firma.doc !== huella(contenidoFirmado(p, clienteActual))) { // red de seguridad
+        enviandoPresu = false;
+        if (confirm(`El presupuesto nº ${p.numero} ha cambiado después de firmarlo ${p.firma.nombre}. No saco el PDF con esa firma.\n\n¿Quitar la firma para poder enviarlo?`)) { perderFirmas([p], 'el documento ha cambiado'); guardarYPintar(); }
+        return;
+    }
     try { trasCompartirPresu(p, await generarPDF(p, clienteActual)); } finally { enviandoPresu = false; }
-    if (presuVer === p) renderPresupuesto();
+    if (presuVer && presuVer.id === p.id) renderPresupuesto();
 };
 window.recordarPresu = () => {
     const p = presuVer, a = db.ajustes;
     const txt = `Hola, te escribo por el presupuesto nº ${p.numero} de ${p.nombreObra} (${fNum(p.total)} €). ¿Has podido mirarlo? Si tienes alguna duda, dime y lo vemos.${a.nombre ? '\n\n' + a.nombre : ''}`;
     window.open('https://wa.me/' + telWhatsApp(clienteActual.tel) + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
-    apuntarHist(p, 'Recordatorio abierto en WhatsApp'); asegurarGuardado(); renderPresupuesto();
+    apuntarHist(p, 'Recordatorio abierto en WhatsApp'); guardarTodo(); if (presuVer) renderPresupuesto();
 };
 window.materialesPresu = () => {
     const p = presuVer;
@@ -150,13 +157,15 @@ window.duplicarPresu = () => {
     Object.assign(n, { id: Date.now(), numero: db.ajustes.nPresu, aceptado: false, fechaISO: hoyISO(), fecha: fechaES(hoyISO()) });
     db.ajustes.nPresu++;
     ponerEstado(n, 'borrador', 'Copia del nº ' + o.numero);
-    clienteActual.presupuestos.push(n); presuVer = n; guardarYPintar();
+    clienteActual.presupuestos.push(n);
+    if (guardarTodo()) presuVer = n;
+    if (presuVer) { renderPresupuesto(); window.scrollTo(0, 0); }
 };
 window.borrarPresu = () => {
     if (!confirm(`¿Eliminar el presupuesto nº ${presuVer.numero} (${presuVer.nombreObra})? No se puede recuperar.`)) return;
     retirarFirma(presuVer);
-    clienteActual.presupuestos = clienteActual.presupuestos.filter(x => x !== presuVer); presuVer = null;
-    asegurarGuardado(); volverDePresupuesto();
+    clienteActual.presupuestos = clienteActual.presupuestos.filter(x => x !== presuVer);
+    if (guardarTodo()) { presuVer = null; volverDePresupuesto(); }
 };
 
 // ---------- Empezar sin cliente ----------
@@ -184,7 +193,7 @@ window.aceptarHojaObra = () => {
     if (trasHojaObra && !v) { elH('aviso').textContent = 'Elige un cliente o crea uno nuevo.'; return; }
     if (!trasHojaObra && !confirmarPerderBorrador()) return;
     let c = v && v !== 'nuevo' ? db.clientes.find(x => String(x.id) === v) : null;
-    if (v === 'nuevo') { c = { id: Date.now(), presupuestos: [], notas: '', nombre: nuevo, cif: '', tel: '', dir: '', cp: '' }; db.clientes.push(c); asegurarGuardado(); }
+    if (v === 'nuevo') { c = { id: Date.now(), presupuestos: [], notas: '', nombre: nuevo, cif: '', tel: '', dir: '', cp: '' }; db.clientes.push(c); if (!guardarTodo()) { elH('aviso').textContent = 'NO SE HA GUARDADO el cliente. Libera espacio y vuelve a pulsar.'; return; } }
     document.getElementById('hoja-obra').classList.add('hidden');
     clienteActual = c;
     if (trasHojaObra) {

@@ -41,9 +41,10 @@ const medios = {
         const d = await this.abrir();
         return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); Object.keys(obj).forEach(k => s.put(obj[k], k)); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
     },
-    async conservar(claves) {
-        const si = new Set(claves), todas = Object.keys(await this.todo());
-        for (const k of todas) if (!si.has(k)) await this.del(k);
+    // Cambia todas las fotos y firmas por estas, en una sola operación
+    async reemplazar(obj) {
+        const d = await this.abrir();
+        return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); s.clear(); Object.keys(obj).forEach(k => s.put(obj[k], k)); t.oncomplete = () => res(); t.onerror = t.onabort = () => rej(t.error); });
     },
     async vaciar() {
         try { const d = await this.abrir(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => res(); t.onerror = () => res(); }); } catch (e) { }
@@ -55,6 +56,8 @@ let parteFotos = [];      // fotos en memoria: { id, url, cap, w, h }
 let parteCarga = Promise.resolve(); // carga de fotos y firma del parte abierto (el PDF espera a que termine)
 let fotosEnProceso = 0;   // fotos que se están reduciendo y guardando: el PDF espera a que terminen
 let lienzoParte = null;    // recuadro de la firma (ver lienzoFirma en firma.js)
+let nombreFirmado = '';   // quién firmó: si se cambia, la firma ya no vale
+let parteSinGuardar = false;
 let firmaCerrada = false; // el parte ya estaba firmado al abrirlo: no se puede firmar encima
 
 const parteTieneContenido = p =>
@@ -88,9 +91,14 @@ function puedeCambiarParte() {
 }
 
 function guardarParte() {
-    if (!parteActual) return;
+    if (!parteActual) return false;
     if (parteTieneContenido(parteActual)) registrarContador(parteActual.numero);
-    asegurarGuardado();
+    const p = parteActual, bien = asegurarGuardado(true);
+    if (parteActual === p) {
+        if (!bien) estadoParte('⚠ SIN GUARDAR: puede que no quede espacio en el móvil. No cierres el parte: libera espacio y toca PDF para reintentarlo.', true);
+        else if (parteSinGuardar) estadoParte('Guardado.');
+    }
+    parteSinGuardar = !bien; return bien;
 }
 
 // ---------- Lista dentro de la ficha del cliente ----------
@@ -109,8 +117,8 @@ window.htmlPartesCliente = (cli) => {
 };
 
 window.limpiarMediosCliente = (cli) => {
-    (cli.partes || []).forEach(p => { (p.fotos || []).forEach(f => medios.del('foto:' + f.id)); medios.del('firma:' + p.id); });
-    (cli.presupuestos || []).forEach(p => { if (p.firma) medios.del('firma-presu:' + p.id); });
+    (cli.partes || []).forEach(p => { (p.fotos || []).forEach(f => borrarAlGuardar('foto:' + f.id)); borrarAlGuardar('firma:' + p.id); });
+    (cli.presupuestos || []).forEach(p => { if (p.firma) borrarAlGuardar('firma-presu:' + p.id); });
 };
 
 window.borrarParte = (id) => {
@@ -118,7 +126,7 @@ window.borrarParte = (id) => {
     const p = (clienteActual.partes || []).find(x => x.id === id);
     if (p) limpiarMediosCliente({ partes: [p] });
     clienteActual.partes = (clienteActual.partes || []).filter(x => x.id !== id);
-    asegurarGuardado(); abrirExpediente(clienteActual.id);
+    guardarTodo(); if (clienteActual) abrirExpediente(clienteActual.id);
 };
 
 // ---------- Abrir / crear / cerrar ----------
@@ -150,7 +158,7 @@ window.abrirParte = async (id) => {
     box.classList.toggle('hidden', ps.length === 0);
     document.getElementById('parte-presu').innerHTML = '<option value="">Elegir presupuesto…</option>' +
         ps.slice().reverse().map(p => `<option value="${p.id}">Nº ${esc(p.numero)} · ${esc(p.nombreObra)}</option>`).join('');
-    firmaCerrada = !!parteActual.firma; lienzoParte.limpiar();
+    firmaCerrada = !!parteActual.firma; nombreFirmado = firmaCerrada ? (parteActual.firmante || '').trim() : ''; parteSinGuardar = false; lienzoParte.limpiar();
     const actual = parteActual;
     parteCarga = (async () => {
         for (const f of actual.fotos || []) {
@@ -171,22 +179,25 @@ window.abrirParte = async (id) => {
 };
 
 window.cerrarParte = () => {
-    if (parteActual && !parteTieneContenido(parteActual)) {
-        clienteActual.partes = clienteActual.partes.filter(x => x.id !== parteActual.id); // parte vacío: no se guarda
+    const vacio = parteActual && !parteTieneContenido(parteActual);
+    if (vacio) clienteActual.partes = clienteActual.partes.filter(x => x.id !== parteActual.id); // parte vacío: no se guarda
+    if (!asegurarGuardado(true)) {
+        if (!parteActual || !clienteActual) return; // cerrado por un cambio en otra ventana
+        if (!vacio && !confirm('NO SE HA GUARDADO lo último de este parte: puede que no quede espacio en el móvil.\n\n¿Salir y perderlo?')) return;
+        cargarDatos(ultimoTexto, false);
     }
-    asegurarGuardado();
     parteActual = null;
-    abrirExpediente(clienteActual.id);
+    if (clienteActual) abrirExpediente(clienteActual.id); else irAPantalla('inicio');
 };
 
 window.editarCampoParte = (campo, valor) => {
     if (!parteActual) return;
-    if (campo !== 'firmante' && !puedeCambiarParte()) { document.getElementById(CAMPOS_PARTE[campo]).value = parteActual[campo] || ''; return; }
+    if ((campo !== 'firmante' || nombreFirmado) && !puedeCambiarParte()) { document.getElementById(CAMPOS_PARTE[campo]).value = parteActual[campo] || ''; return; }
     parteActual[campo] = campo === 'numero' ? valor.trim() : valor;
     guardarParte();
 };
 
-const CAMPOS_PARTE = { numero: 'parte-num', fecha: 'parte-fecha', obra: 'parte-obra', obs: 'parte-obs' };
+const CAMPOS_PARTE = { firmante: 'parte-firmante', numero: 'parte-num', fecha: 'parte-fecha', obra: 'parte-obra', obs: 'parte-obs' };
 
 function estadoParte(txt, err) {
     const s = document.getElementById('parte-estado');
@@ -244,7 +255,7 @@ function renderFotosParte() {
             if (!puedeCambiarParte()) return;
             parteFotos.splice(i, 1);
             parteActual.fotos = parteActual.fotos.filter(f => f.id !== p.id);
-            medios.del('foto:' + p.id); guardarParte(); renderFotosParte();
+            borrarAlGuardar('foto:' + p.id); guardarParte(); renderFotosParte();
         };
         const t = document.createElement('input'); t.placeholder = 'Pie de foto'; t.value = p.cap; t.setAttribute('aria-label', 'Pie de foto');
         t.oninput = () => { if (!puedeCambiarParte()) { t.value = p.cap; return; } p.cap = t.value; const f = parteActual.fotos.find(f => f.id === p.id); if (f) f.cap = t.value; guardarParte(); };
@@ -294,17 +305,21 @@ function guardarFirma() {
     estadoParte('');
     const c = lienzoParte.c, ratio = c.width / c.height, img = c.toDataURL('image/png');
     // Primero la imagen: sin ella no se da por firmado. El PDF espera a que termine (parteCarga)
-    parteCarga = parteCarga.then(() => medios.set('firma:' + p.id, img)).then(() => { p.firma = true; p.firmaRatio = ratio; asegurarGuardado(); }).catch(() => {
+    parteCarga = parteCarga.then(() => medios.set('firma:' + p.id, img)).then(() => {
+        p.firma = true; p.firmaRatio = ratio; if (parteActual === p) nombreFirmado = (p.firmante || '').trim();
+        if (asegurarGuardado(true)) return;
+        p.firma = false; medios.del('firma:' + p.id); throw new Error('sin guardar'); // sin guardar no hay parte firmado
+    }).catch(() => {
         if (parteActual === p) estadoParte('No se ha podido guardar la firma: puede que no quede espacio en el móvil.', true);
     });
     guardarParte();
 }
 
 function quitarFirmaParte() {
-    const p = parteActual; lienzoParte.limpiar(); firmaCerrada = false; if (!p) return;
+    const p = parteActual; lienzoParte.limpiar(); firmaCerrada = false; nombreFirmado = ''; if (!p) return;
     p.firma = false; estadoParte('');
-    parteCarga = parteCarga.then(() => { p.firma = false; asegurarGuardado(); return medios.del('firma:' + p.id); });
-    guardarParte();
+    borrarAlGuardar('firma:' + p.id); guardarParte();
+    parteCarga = parteCarga.then(() => { if (!p.firma) return; p.firma = false; borrarAlGuardar('firma:' + p.id); asegurarGuardado(true); }); // por si aún se estaba guardando
 }
 window.limpiarFirma = () => { if (!firmaCerrada || confirm('¿Borrar la firma del cliente? No se puede recuperar.')) quitarFirmaParte(); };
 
@@ -400,8 +415,9 @@ window.generarPartePDF = async () => {
         const perdidas = Math.max(0, (parteActual.fotos || []).length - parteFotos.length);
         try { await cargarScript('libs/jspdf.umd.min.js'); }
         catch (e) { return estadoParte('No se ha podido cargar el generador de PDF. Abre la app una vez con cobertura y vuelve a intentarlo.', true); }
-        guardarParte();
+        if (!guardarParte()) return;
         const firmaUrl = parteActual.firma ? await medios.get('firma:' + parteActual.id) : null;
+        if (parteActual.firma && !firmaUrl && !confirm('Este parte consta como firmado, pero no encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return estadoParte('');
         const blob = buildParteBlob(parteActual, clienteActual, parteFotos, firmaUrl);
         const nombre = 'Albaran_' + String(parteActual.numero).replace(/[^\w-]+/g, '_') + '_' + String(clienteActual.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30) + '.pdf';
         const emp = (db.ajustes.nombre || '').trim();

@@ -198,7 +198,7 @@ window.nuevoMaterial = (alGuardar) => abrirHojaMaterial({ id: null, nombre: '', 
 window.editarMaterial = (id) => { const m = materialPorId(id); if (m) abrirHojaMaterial(Object.assign({}, m), null); };
 
 function abrirHojaMaterial(m, alGuardar) {
-    matEd = { m, alGuardar };
+    matEd = { m, alGuardar, base: huella(m) };
     document.getElementById('hoja-material-titulo').textContent = m.id ? 'Editar material' : 'Nuevo material';
     document.getElementById('mat-nombre').value = m.nombre;
     document.getElementById('mat-unidad').innerHTML = UNIDADES_MAT.map(u => `<option value="${u}" ${u === m.unidad ? 'selected' : ''}>${uTxt(u)}</option>`).join('');
@@ -226,12 +226,13 @@ window.guardarMaterial = () => {
     let id = matEd.m.id;
     if (id) {
         const m = materialPorId(id);
+        if (m && huella(m) !== matEd.base) return aviso('Este material se ha cambiado en otra ventana. Cierra y ábrelo otra vez.');
         if (m) { m.nombre = nombre; m.unidad = unidad; m.pvp = pvp; m.dto = dto; }
     } else {
         id = idN();
         db.materiales.push({ id, nombre, unidad, pvp, dto });
     }
-    asegurarGuardado();
+    if (!guardarTodo()) return aviso('NO SE HA GUARDADO. Revisa y vuelve a pulsar Guardar.');
     const cb = matEd.alGuardar;
     cerrarHojaMaterial();
     renderMateriales();
@@ -245,11 +246,11 @@ window.borrarMaterial = () => {
     if (usados.length) return alert('No se puede borrar: lo usan ' + usados.map(s => s.nombre).join(', ') + '. Quítalo antes de esos sistemas.');
     if (!confirm('¿Borrar este material?')) return;
     db.materiales = db.materiales.filter(m => m.id !== matEd.m.id);
-    asegurarGuardado(); cerrarHojaMaterial(); renderMateriales();
+    if (guardarTodo()) { cerrarHojaMaterial(); renderMateriales(); }
 };
 
 // ---------- Editor de un sistema ----------
-let sisEd = null;
+let sisEd = null, sisBase = ''; // sisBase: cómo estaba al abrirlo
 const clonar = (o) => JSON.parse(JSON.stringify(o));
 const unidadSis = () => (CONFIG_MEDIDAS[sisEd.tipo] || {}).u || 'm²';
 
@@ -259,7 +260,7 @@ window.nuevoSistema = () => {
 };
 window.abrirSistema = (id) => {
     const s = db.sistemas.find(x => x.id === id); if (!s) return;
-    sisEd = clonar(s); irAPantalla('sistema'); renderEditorSistema();
+    sisEd = clonar(s); sisBase = huella(s); irAPantalla('sistema'); renderEditorSistema();
 };
 
 function renderEditorSistema() {
@@ -347,19 +348,21 @@ window.guardarSistema = () => {
     if (!sisEd.lineas.length && !(Number(sisEd.manoObra) > 0)) { alert('Añade al menos un material o la mano de obra.'); return; }
     const s = clonar(sisEd); s.nombre = nombre;
     s.extras = s.extras.filter(e => (e.nombre || '').trim() || Number(e.importe) > 0);
-    if (s.id) { const i = db.sistemas.findIndex(x => x.id === s.id); if (i >= 0) db.sistemas[i] = s; else db.sistemas.push(s); }
-    else { s.id = idN(); db.sistemas.push(s); uso('sistema'); }
+    const nuevo = !s.id;
+    if (s.id) { const i = db.sistemas.findIndex(x => x.id === s.id); if (i >= 0 && huella(db.sistemas[i]) !== sisBase) return alert('Este sistema se ha cambiado en otra ventana. Para no pisarlo no se ha guardado: pulsa «Duplicar» para guardar lo tuyo como copia, o sal y ábrelo otra vez.'); if (i >= 0) db.sistemas[i] = s; else db.sistemas.push(s); }
+    else { s.id = idN(); db.sistemas.push(s); }
     db.ajustes.margenSistemas = Number(s.margen) || 0;
-    asegurarGuardado();
+    if (!guardarTodo()) return; // el editor sigue abierto con lo escrito
+    if (nuevo) uso('sistema');
     irAPantalla('sistemas');
 };
 window.duplicarSistema = () => {
     const s = clonar(sisEd); s.id = idN(); s.nombre = (s.nombre || 'Sistema') + ' (copia)';
-    db.sistemas.push(s); asegurarGuardado(); sisEd = clonar(s); renderEditorSistema(); window.scrollTo(0, 0);
+    db.sistemas.push(s); if (!guardarTodo()) return; sisEd = clonar(s); sisBase = huella(s); renderEditorSistema(); window.scrollTo(0, 0);
 };
 window.borrarSistema = () => {
     if (!confirm('¿Borrar este sistema? Los presupuestos ya hechos no cambian.')) return;
-    db.sistemas = db.sistemas.filter(s => s.id !== sisEd.id); asegurarGuardado(); irAPantalla('sistemas');
+    db.sistemas = db.sistemas.filter(s => s.id !== sisEd.id); if (guardarTodo()) irAPantalla('sistemas');
 };
 
 // ---------- Al medir: elegir sistema ----------
@@ -401,7 +404,7 @@ window.elegirSistemaOk = (id) => {
     }
     if (cb) cb(s);
 };
-window.elegirPartida = (i) => { const s = anadirPartida(PARTIDA_SISTEMAS[i]); asegurarGuardado(); elegirSistemaOk(s.id); };
+window.elegirPartida = (i) => { const s = anadirPartida(PARTIDA_SISTEMAS[i]); if (guardarTodo()) elegirSistemaOk(s.id); };
 window.elegirSistemaOtro = () => elegirSistemaOk(null);
 window.elegirSistemaCancelar = () => { document.getElementById('hoja-elegir-sistema').classList.add('hidden'); window._elegirSisCb = null; };
 
@@ -422,7 +425,7 @@ window.cargarEjemploSistemas = () => {
     db.sistemas.push({ id: idN(), nombre: 'Tabique 74/48 e=400 placa 13 mm + lana', tipo: 'tabiques', manoObra: 0, extras: [], margen, lineas: [
         { matId: placa, cantidad: 2.1 }, { matId: canal, cantidad: 0.9 }, { matId: mont, cantidad: 3 }, { matId: pm, cantidad: 40 }, { matId: cc, cantidad: 6 },
         { matId: pasta, cantidad: 0.66 }, { matId: cinta, cantidad: 2.8 }, { matId: banda, cantidad: 1 }, { matId: lana, cantidad: 1 }] });
-    asegurarGuardado(); renderSistemas();
+    const bien = guardarTodo(); renderSistemas(); if (!bien) return;
     alert('Son dos ejemplos con precios de tarifa SOLO DE MATERIAL. No llevan mano de obra.\n\nAbre cada uno y pon la tuya: hasta entonces su precio no se aplica al medir.');
 };
 // Sistemas de partida: nombres genéricos y cantidades por m² basadas en los descompuestos publicados por el fabricante. Sin precios.
@@ -579,7 +582,7 @@ window.cargarSistemasPartida = () => {
     asegurarSistemas();
     const faltan = PARTIDA_SISTEMAS.filter(p => !tieneSistema(p.nombre)), nuevos = faltan.length;
     faltan.forEach(anadirPartida);
-    asegurarGuardado(); renderSistemas();
+    const bien = guardarTodo(); renderSistemas(); if (!bien) return;
     alert(nuevos ? 'Cargados ' + nuevos + ' sistemas. Ahora pon el precio de cada material en «Mis materiales y precios»: hasta entonces los sistemas no calculan precio.' : 'Ya tenías todos los sistemas de partida.');
 };
 

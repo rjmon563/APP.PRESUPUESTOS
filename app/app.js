@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '42';
+const VERSION = '43';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -61,9 +61,10 @@ if (!db) {
     // Dañados: se apartan sin borrarlos, para que lo nuevo no los machaque
     datosDanados = true;
     const k = 'presupro_danado_' + Date.now();
+    const danado = ultimoTexto;
     try {
         localStorage.removeItem('presupro_v3'); // se quita antes: con el móvil lleno no cabrían las dos
-        localStorage.setItem(k, ultimoTexto);
+        localStorage.setItem(k, danado); ultimoTexto = null;
     } catch (e) { try { localStorage.setItem('presupro_v3', ultimoTexto); } catch (e2) { } }
     db = leerDatos('');
 }
@@ -223,32 +224,82 @@ function parseNum(txt) {
     return isNaN(n) ? 0 : n;
 }
 
-const asegurarGuardado = () => {
-    try { const txt = JSON.stringify(db); localStorage.setItem('presupro_v3', txt); ultimoTexto = txt; return true; }
-    catch (e) { alert('No se han podido guardar los datos en el móvil: puede que no quede espacio. Haz una copia de seguridad (Mi empresa > Exportar).'); return false; }
-};
+// Huella corta de un contenido, para saber si ha cambiado
+const huella = (x) => { const s = typeof x === 'string' ? x : JSON.stringify(x); let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length; };
+const textoGuardado = () => { try { return localStorage.getItem('presupro_v3'); } catch (e) { return null; } };
 
-// PresuPro abierto en dos ventanas: lo que guarda una se recoge en la otra, para que no se pisen
-const PANTALLAS_CON_TRABAJO = ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'pantalla-nuevo-cliente', 'pantalla-ajustes', 'modal-calc', 'hoja-obra', 'hoja-firma', 'hoja-material'];
-const trabajando = () => PANTALLAS_CON_TRABAJO.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
-let recargaOtra = 0;
-function recogerOtraVentana() {
-    let txt = null; try { txt = localStorage.getItem('presupro_v3'); } catch (e) { }
-    if (!txt || txt === ultimoTexto) return;
-    const d = leerDatos(txt); if (!d) return;
-    if (!trabajando()) { if (!document.hidden) { clearTimeout(recargaOtra); recargaOtra = setTimeout(() => { if (!trabajando()) location.reload(); }, 600); } return; }
-    ultimoTexto = txt; db = d;
-    // Lo que está abierto aquí sigue abierto, ya dentro de los datos nuevos
-    if (clienteActual) {
-        let c = db.clientes.find(x => x.id === clienteActual.id);
-        if (!c) { c = clienteActual; db.clientes.push(c); }
-        else if (parteActual) { if (!c.partes) c.partes = []; const i = c.partes.findIndex(x => x.id === parteActual.id); if (i >= 0) c.partes[i] = parteActual; else c.partes.push(parteActual); }
-        clienteActual = c;
-        const p = presuVer && (c.presupuestos || []).find(x => x.id === presuVer.id);
-        if (p) { if (firmandoP === presuVer) firmandoP = p; presuVer = p; }
+// Guarda y dice si ha podido. Nada se da por hecho (PDF, firma, estado, «Guardado») si devuelve false
+let porBorrar = []; // fotos y firmas que se quitan del móvil solo cuando el guardado ha ido bien
+const borrarAlGuardar = (k) => porBorrar.push(k);
+function asegurarGuardado(callado) {
+    const hay = textoGuardado();
+    if (hay && ultimoTexto !== null && hay !== ultimoTexto) { // otra ventana ha guardado y aquí aún no se había recogido
+        alert('PresuPro está abierto en otra ventana y allí se ha guardado algo. Para no pisarlo, este último cambio no se ha guardado aquí. Revísalo y repítelo.');
+        recoger(hay); return false;
+    }
+    try {
+        const txt = JSON.stringify(db); localStorage.setItem('presupro_v3', txt); ultimoTexto = txt;
+        if (porBorrar.length) { const citados = new Set(mediosCitados(db)); porBorrar.splice(0).forEach(k => { if (!citados.has(k)) medios.del(k); }); }
+        return true;
+    } catch (e) {
+        if (callado !== true) alert('NO SE HA GUARDADO: puede que no quede espacio en el móvil. Lo que has escrito sigue en pantalla: libera espacio y vuelve a intentarlo.');
+        return false;
     }
 }
-window.addEventListener('storage', (e) => { if (e.key === 'presupro_v3') recogerOtraVentana(); });
+// Para lo que se guarda de una vez: si falla, los datos vuelven a como estaban (también el número de presupuesto)
+function guardarTodo() {
+    if (asegurarGuardado()) return true;
+    if (textoGuardado() === ultimoTexto) cargarDatos(ultimoTexto, true);
+    return false;
+}
+// Carga unos datos y vuelve a enganchar lo que está abierto. parteMia: se conserva el parte tal como está escrito aquí
+function cargarDatos(txt, parteMia) {
+    const d = leerDatos(txt); if (!d) return false;
+    ultimoTexto = txt; db = d; porBorrar = [];
+    if (!clienteActual) return true;
+    const c = clienteActual = db.clientes.find(x => x.id === clienteActual.id) || null, de = (p) => p && c && (c.presupuestos || []).find(x => x.id === p.id) || null;
+    presuVer = de(presuVer); firmandoP = de(firmandoP);
+    if (parteActual) {
+        const i = c ? (c.partes || (c.partes = [])).findIndex(x => x.id === parteActual.id) : -1;
+        if (!c) parteActual = null;
+        else if (parteMia) { if (i >= 0) c.partes[i] = parteActual; else c.partes.push(parteActual); }
+        else parteActual = c.partes[i] || null;
+    }
+    return true;
+}
+
+// PresuPro abierto en dos ventanas: lo que guarda una se recoge en la otra. Si han tocado lo mismo, se avisa y manda lo ya guardado
+const PANTALLAS_CON_TRABAJO = ['pantalla-trabajo', 'pantalla-parte', 'pantalla-medidor', 'pantalla-sistema', 'pantalla-nuevo-cliente', 'pantalla-ajustes', 'modal-calc', 'hoja-obra', 'hoja-firma', 'hoja-material'];
+const seVe = (id) => { const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); };
+const trabajando = () => PANTALLAS_CON_TRABAJO.some(seVe);
+const CLAVE_IMPORTADO = 'presupro_importado', leerImportado = () => { try { return localStorage.getItem(CLAVE_IMPORTADO); } catch (e) { return null; } }, importadoAlAbrir = leerImportado();
+let recargaOtra = 0;
+function recogerOtraVentana() {
+    if (leerImportado() !== importadoAlAbrir) return location.reload(); // en la otra se ha importado una copia: todo lo de aquí es de antes
+    const txt = textoGuardado();
+    if (!txt || txt === ultimoTexto) return;
+    if (trabajando()) return recoger(txt);
+    if (!document.hidden) { clearTimeout(recargaOtra); recargaOtra = setTimeout(() => { if (!trabajando()) location.reload(); }, 600); }
+}
+function recoger(txt) {
+    const antes = ultimoTexto || '', cli = clienteActual, parte = parteActual, parteTxt = parte && JSON.stringify(parte), firmaba = !!firmandoP;
+    if (!cargarDatos(txt, false)) return;
+    if (cli && !clienteActual) {
+        if (firmaba) cerrarFirmaPresu();
+        if (seVe('pantalla-trabajo') || seVe('pantalla-medidor') && obraEnCurso.lineas.length) { obraEnCurso.presuId = null; guardarBorrador(); alert(`En otra ventana se ha borrado el cliente «${cli.nombre}». Tu medición sigue aquí, sin cliente: elige uno al sacar el PDF.`); }
+        else { if (typeof cerrarCalc === 'function' && seVe('modal-calc')) cerrarCalc(); irAPantalla('inicio'); alert(`En otra ventana se ha borrado el cliente «${cli.nombre}». Lo que tenías abierto de él se ha cerrado y no se guarda.`); }
+        return;
+    }
+    if (parte) {
+        const otro = parteActual;
+        if (!otro && !antes.includes('"id":' + parte.id + ',')) { clienteActual.partes.push(parte); parteActual = parte; } // recién creado aquí: la otra aún no lo conoce
+        else if (!otro) { abrirExpediente(clienteActual.id); alert(`En otra ventana se ha borrado el parte nº ${parte.numero}. Aquí se ha cerrado.`); }
+        else if (JSON.stringify(otro) !== parteTxt) { abrirParte(otro.id); alert(`El parte nº ${otro.numero} se ha cambiado en otra ventana. Aquí tienes lo que se guardó allí: revisa tu último cambio.`); }
+        else { clienteActual.partes[clienteActual.partes.indexOf(otro)] = parte; parteActual = parte; }
+    }
+    if (firmaba) revisarFirmaAbierta();
+}
+window.addEventListener('storage', (e) => { if (e.key === 'presupro_v3' || e.key === CLAVE_IMPORTADO) recogerOtraVentana(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) recogerOtraVentana(); });
 
 // ---- Borrador de la medición en curso: sobrevive a que el móvil cierre o recargue la app ----
@@ -644,12 +695,12 @@ function renderAvisoCopia() {
 }
 
 // El mismo formulario sirve para crear un cliente y para corregir sus datos
-let clienteEditando = null;
+let clienteEditando = null, clienteLeido = {}; // lo que había al abrir el formulario: solo se guarda lo que se cambia
 const CAMPOS_CLIENTE = { nombre: 'cli-nombre', cif: 'cli-cif', tel: 'cli-tel', dir: 'cli-dir', cp: 'cli-cp' };
 
 function prepararFormularioCliente(c) {
-    clienteEditando = c ? c.id : null;
-    Object.keys(CAMPOS_CLIENTE).forEach(k => { document.getElementById(CAMPOS_CLIENTE[k]).value = c ? (c[k] || '') : ''; });
+    clienteEditando = c ? c.id : null; clienteLeido = {};
+    Object.keys(CAMPOS_CLIENTE).forEach(k => { document.getElementById(CAMPOS_CLIENTE[k]).value = clienteLeido[k] = c ? (c[k] || '') : ''; });
     document.getElementById('titulo-form-cliente').innerText = c ? 'Editar cliente' : 'Nuevo cliente';
     document.getElementById('btn-guardar-cliente').innerText = c ? 'Guardar cambios' : 'Guardar cliente';
 }
@@ -673,10 +724,16 @@ window.guardarDatosCliente = () => {
     const datos = { nombre: v('nombre').toUpperCase(), cif: v('cif').toUpperCase(), tel: v('tel'), dir: v('dir').toUpperCase(), cp: v('cp').toUpperCase() };
     const idEditado = clienteEditando;
     const existente = idEditado ? db.clientes.find(x => x.id === idEditado) : null;
-    if (existente) Object.assign(existente, datos); // se modifica el mismo objeto: sus presupuestos y partes no se tocan
-    else db.clientes.push(Object.assign({ id: Date.now(), presupuestos: [], notas: "" }, datos));
+    if (idEditado && !existente) return alert('Este cliente se ha borrado en otra ventana. No se ha guardado nada.');
+    if (existente) {
+        Object.keys(datos).forEach(k => { if (v(k) === String(clienteLeido[k]).trim()) delete datos[k]; }); // lo que no se ha tocado aquí se queda como esté
+        const firmados = Object.keys(datos).some(k => datos[k] !== (existente[k] || '')) ? (existente.presupuestos || []).filter(p => p.firma) : [];
+        if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos del cliente'))) return;
+        Object.assign(existente, datos); // se modifica el mismo objeto: sus presupuestos y partes no se tocan
+        perderFirmas(firmados, 'cambian los datos del cliente');
+    } else db.clientes.push(Object.assign({ id: Date.now(), presupuestos: [], notas: "" }, datos));
+    if (!guardarTodo()) return; // el formulario sigue abierto con lo escrito
     prepararFormularioCliente(null);
-    asegurarGuardado();
     if (existente) abrirExpediente(existente.id); else irAPantalla('clientes');
 };
 
@@ -782,6 +839,9 @@ window.corregirTotal = (valor) => {
 };
 
 // Pregunta qué hacer al guardar un presupuesto que ya existía: tres botones claros en lugar de Aceptar/Cancelar
+// Para saber si un presupuesto ha cambiado desde que se abrió para modificarlo
+const huellaPresu = (p) => huella([p.nombreObra, p.fecha, p.iva, p.lineas, p.base, p.total, p.firma ? p.firma.f : '']);
+
 function preguntarGuardado(numero) {
     return new Promise(resolver => {
         const m = document.getElementById('modal-guardar');
@@ -813,8 +873,12 @@ async function guardarObraYPDF() {
     const t = calcularTotales(obraEnCurso.lineas, obraEnCurso.iva, obraEnCurso.totalManual);
     if (!clienteActual.presupuestos) clienteActual.presupuestos = [];
 
-    let existente = obraEnCurso.presuId ? clienteActual.presupuestos.find(p => p.id === obraEnCurso.presuId) : null;
-    if (existente) {
+    const presuIdAntes = obraEnCurso.presuId;
+    let existente = presuIdAntes ? clienteActual.presupuestos.find(p => p.id === presuIdAntes) || null : null;
+    if (presuIdAntes && obraEnCurso.base && (!existente || huellaPresu(existente) !== obraEnCurso.base)) {
+        if (!confirm(`${existente ? `El presupuesto nº ${existente.numero} se ha cambiado en otro sitio` : 'Este presupuesto se ha borrado'} después de abrirlo aquí. Para no perder nada, no se guarda encima.\n\n¿Guardar lo tuyo como presupuesto nuevo?`)) return;
+        existente = null;
+    } else if (existente) {
         const eleccion = await preguntarGuardado(existente.numero);
         if (eleccion === null) return; // volver: no se guarda nada ni se gasta número
         if (eleccion === 'nuevo') existente = null;
@@ -826,7 +890,7 @@ async function guardarObraYPDF() {
     };
     let presu;
     // Un presupuesto firmado no se cambia por debajo: si cambia algo, la firma se quita y vuelve a borrador
-    const pierdeFirma = existente && existente.firma && contenidoFirmado(existente) !== contenidoFirmado(datos);
+    const pierdeFirma = existente && existente.firma && contenidoFirmado(existente, clienteActual) !== contenidoFirmado(Object.assign({ numero: existente.numero }, datos), clienteActual);
     if (pierdeFirma && !confirm(`El presupuesto nº ${existente.numero} está firmado por ${existente.firma.nombre}. Si guardas los cambios, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Guardar los cambios?`)) return;
     if (existente) {
         presu = Object.assign(existente, datos);
@@ -838,11 +902,11 @@ async function guardarObraYPDF() {
         ponerEstado(presu, 'borrador', 'Creado');
         clienteActual.presupuestos.push(presu);
         db.ajustes.nPresu++;
-        uso('presupuesto');
     }
-    obraEnCurso.presuId = presu.id;
-    if (asegurarGuardado()) borrarBorrador(); // ya está guardada en el cliente: el borrador sobra
-    else guardarBorrador(); // no se ha podido guardar: la medición no se pierde
+    if (!guardarTodo()) { guardarBorrador(); return; } // sin guardar no hay PDF ni se gasta número: la medición sigue abierta
+    if (!existente) uso('presupuesto');
+    obraEnCurso.presuId = presu.id; obraEnCurso.base = huellaPresu(presu);
+    borrarBorrador(); // ya está guardada en el cliente: el borrador sobra
 
     const cli = clienteActual;
     trasCompartirPresu(presu, await generarPDF(presu, cli));
@@ -1025,7 +1089,7 @@ window.selDia = (id) => {
 window.guardarEventoDia = () => {
     let t = document.getElementById('nota-dia').value;
     if (t.trim() === "") delete db.agenda[diaSel]; else db.agenda[diaSel] = t;
-    asegurarGuardado(); renderCalendario();
+    if (guardarTodo()) renderCalendario(); // si falla, la nota sigue escrita
 };
 
 window.cambiarMes = (n) => { fechaCal.setDate(1); fechaCal.setMonth(fechaCal.getMonth() + n); renderCalendario(); };
@@ -1050,29 +1114,38 @@ window.cambiarIVA = (valor) => {
 
 const CAMPOS_AJUSTES = ['nombre', 'cif', 'tel', 'email', 'dir', 'cp', 'ciudad', 'condiciones', 'prefParte'];
 
+let ajustesLeidos = {}; // lo que había al abrir «Mi empresa»: solo se guarda lo que se cambia
 function cargarAjustesEnFormulario() {
-    CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) el.value = db.ajustes[c] || ''; });
+    CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) { el.value = db.ajustes[c] || ''; ajustesLeidos[c] = el.value; } });
     renderLogo();
-    document.getElementById('config-nPresu').value = db.ajustes.nPresu;
+    document.getElementById('config-nPresu').value = ajustesLeidos.nPresu = db.ajustes.nPresu;
     const ver = document.getElementById('version'); if (ver) ver.innerText = 'Versión ' + VERSION;
     const info = document.getElementById('info-copia');
     if (info) info.innerText = db.ajustes.ultimaCopia ? `Última copia: ${new Date(db.ajustes.ultimaCopia).toLocaleDateString('es-ES')}` : 'Aún no has hecho ninguna copia';
 }
 
+const CAMPOS_EN_PDF = ['nombre', 'cif', 'tel', 'email', 'dir', 'cp', 'ciudad']; // los que el cliente ve en el presupuesto
+const todosFirmados = () => db.clientes.flatMap(c => (c.presupuestos || []).filter(p => p.firma));
 window.guardarAjustes = () => {
+    const cambios = {};
     CAMPOS_AJUSTES.forEach(c => {
         const el = document.getElementById(`config-${c}`);
-        if (!el) return;
+        if (!el || el.value === ajustesLeidos[c]) return;
         const v = el.value.trim();
-        db.ajustes[c] = ['email', 'tel', 'cp', 'condiciones'].includes(c) ? v : v.toUpperCase();
+        cambios[c] = ['email', 'tel', 'cp', 'condiciones'].includes(c) ? v : v.toUpperCase();
     });
+    const firmados = CAMPOS_EN_PDF.some(c => cambios[c] !== undefined && cambios[c] !== (db.ajustes[c] || '')) ? todosFirmados() : [];
+    if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos de tu empresa'))) return;
+    Object.assign(db.ajustes, cambios);
     const n = parseInt(document.getElementById('config-nPresu').value);
-    if (n > 0) db.ajustes.nPresu = n;
-    asegurarGuardado(); alert("Guardado"); irAPantalla('inicio');
+    if (n > 0 && n !== ajustesLeidos.nPresu) db.ajustes.nPresu = n;
+    perderFirmas(firmados, 'cambian los datos de la empresa');
+    if (!guardarTodo()) return; // lo escrito sigue en pantalla
+    alert("Guardado"); irAPantalla('inicio');
 };
 
 window.nuevoCliente = () => { prepararFormularioCliente(null); irAPantalla('nuevo-cliente'); };
-window.borrarCliente = (id) => { if (confirm("¿BORRAR?")) { const c = db.clientes.find(x => x.id === id); if (c && typeof limpiarMediosCliente === 'function') limpiarMediosCliente(c); db.clientes = db.clientes.filter(c => c.id !== id); asegurarGuardado(); irAPantalla('clientes'); } };
+window.borrarCliente = (id) => { if (confirm("¿BORRAR?")) { const c = db.clientes.find(x => x.id === id); if (c && typeof limpiarMediosCliente === 'function') limpiarMediosCliente(c); db.clientes = db.clientes.filter(c => c.id !== id); if (guardarTodo()) irAPantalla('clientes'); } };
 
 window.verPresupuestoGuardado = (idPresu) => {
     const p = clienteActual.presupuestos.find(x => x.id === idPresu);
@@ -1084,7 +1157,7 @@ window.verPresupuestoGuardado = (idPresu) => {
     if (!fechaISO && p.fecha) { const m = p.fecha.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) fechaISO = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
     obraEnCurso = {
         nombre: p.nombreObra, lineas: JSON.parse(JSON.stringify(p.lineas)), iva: p.iva != null ? p.iva : 21, fotos: [],
-        presuId: p.id, fecha: fechaISO || hoyISO(), totalManual: t.ajuste ? t.total : null
+        presuId: p.id, base: huellaPresu(p), fecha: fechaISO || hoyISO(), totalManual: t.ajuste ? t.total : null
     };
     abrirPantallaTrabajo();
 };
@@ -1162,12 +1235,16 @@ window.subirLogo = (event) => {
         if (x2 < 0) return alert('Esa imagen sale en blanco sobre el papel. Sube la versión del logo para fondo claro.');
         const r = document.createElement('canvas'); r.width = x2 - x1 + 1; r.height = y2 - y1 + 1;
         r.getContext('2d').drawImage(c, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
+        const firmados = todosFirmados(); if (firmados.length && !confirm(avisoFirmas(firmados, 'el logo'))) return;
         db.ajustes.logo = { url: r.toDataURL('image/jpeg', .92), w: r.width, h: r.height };
-        asegurarGuardado(); renderLogo();
+        perderFirmas(firmados, 'cambia el logo'); guardarTodo(); renderLogo();
     };
     img.src = url;
 };
-window.quitarLogo = () => { if (!confirm('¿Quitar el logo de tus PDF?')) return; delete db.ajustes.logo; asegurarGuardado(); renderLogo(); };
+window.quitarLogo = () => {
+    const firmados = todosFirmados(); if (!confirm(firmados.length ? avisoFirmas(firmados, 'el logo') : '¿Quitar el logo de tus PDF?')) return;
+    delete db.ajustes.logo; perderFirmas(firmados, 'se quita el logo'); guardarTodo(); renderLogo();
+};
 
 // Todas las fotos y firmas, o null si no se pueden leer. Se intenta dos veces, la segunda abriendo de nuevo el almacén
 async function leerMedios() {
@@ -1183,11 +1260,11 @@ const mediosCitados = (d) => d.clientes.flatMap(c => (c.partes || []).flatMap(p 
 
 window.exportarDatos = async () => {
     const datosMedios = await leerMedios(), citados = mediosCitados(db), faltan = datosMedios ? citados.filter(k => !datosMedios[k]).length : 0;
-    const completa = !!datosMedios && !(faltan && faltan === citados.length); // si faltan todas, el almacén no se ha leído bien
-    if (datosMedios && faltan && !confirm(`${faltan === 1 ? 'Falta 1 foto o firma' : `Faltan ${faltan} fotos o firmas`} de ${citados.length} en este móvil.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar la copia sin ${faltan === 1 ? 'ella' : 'ellas'}?${completa ? '' : ' No contará como copia hecha.'}`)) return;
+    const completa = !!datosMedios && !faltan;
+    if (datosMedios && faltan && !confirm(`${faltan === 1 ? 'Falta 1 foto o firma' : `Faltan ${faltan} fotos o firmas`} de ${citados.length} en este móvil.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar la copia sin ${faltan === 1 ? 'ella' : 'ellas'}? No contará como copia completa y te lo seguiré recordando.`)) return;
     if (!datosMedios && !confirm('No se han podido leer las fotos y las firmas.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar mientras tanto una copia SIN fotos ni firmas? No contará como copia hecha.')) return;
-    const nombre = `PRESUPRO_BACKUP_${!completa ? 'SIN_FOTOS_' : faltan ? 'FALTAN_FOTOS_' : ''}${hoyISO()}.json`;
-    const blob = blobCopia(completa ? datosMedios : null);
+    const nombre = `PRESUPRO_BACKUP_${completa ? '' : !datosMedios || faltan === citados.length ? 'SIN_FOTOS_' : 'FALTAN_FOTOS_'}${hoyISO()}.json`;
+    const blob = blobCopia(datosMedios && Object.keys(datosMedios).length ? datosMedios : null);
     let hecho = false;
     try {
         const file = new File([blob], nombre, { type: 'application/json' });
@@ -1199,7 +1276,7 @@ window.exportarDatos = async () => {
     if (!hecho) descargarBlob(blob, nombre);
     if (!completa) return; // el aviso de copia pendiente sigue saliendo
     db.ajustes.ultimaCopia = Date.now();
-    asegurarGuardado();
+    guardarTodo();
     renderAvisoCopia();
     if (!document.getElementById('pantalla-ajustes').classList.contains('hidden')) cargarAjustesEnFormulario();
 };
@@ -1227,29 +1304,67 @@ function contarDatos(d, nM) {
     const pl = (n, u, p) => n + ' ' + (n === 1 ? u : p), suma = (k) => d.clientes.reduce((s, c) => s + (c[k] || []).length, 0);
     return [pl(d.clientes.length, 'cliente', 'clientes'), pl(suma('presupuestos'), 'presupuesto', 'presupuestos'), pl(suma('partes'), 'parte', 'partes'), pl(nM, 'foto o firma', 'fotos y firmas')].join(', ');
 }
+// Repasa la copia entera antes de tocar nada. graves: no se importa. avisos: decide el usuario
+const MAX_COPIA_MB = 200, UNIDADES_OK = new Set(['m²', 'ml', 'ud', 'h', 'm2', 'kg']);
+function revisarCopia(j, imagenes, descartadas) {
+    const graves = [], avisos = [], ids = new Set(), num = (x) => x == null || (typeof x === 'number' && Number.isFinite(x)), raras = new Set(), descuadran = [];
+    const nuevoId = (t, x) => { const k = t + x.id; if (ids.has(k)) graves.push(`Hay dos ${t} con el mismo identificador.`); ids.add(k); };
+    j.clientes.forEach(c => {
+        nuevoId('clientes', c);
+        (c.partes || []).forEach(p => nuevoId('partes', p));
+        (c.presupuestos || []).forEach(p => {
+            nuevoId('presupuestos', p);
+            const nº = `nº ${p.numero} (${c.nombre})`;
+            if (![p.iva, p.subtotal, p.ajuste, p.base, p.cuotaIva, p.total].every(num) || p.iva < 0 || p.iva > 100 || !p.lineas.every(l => [l.cantidad, l.precio, l.subtotal, l.m1, l.m2].every(num))) return graves.push(`El presupuesto ${nº} lleva importes o medidas que no son números.`);
+            p.lineas.forEach(l => { if (l.unidad && !UNIDADES_OK.has(l.unidad)) raras.add(l.unidad); });
+            const t = totalesDePresupuesto(p), lejos = (a, b) => Math.abs((a || 0) - (b || 0)) > 0.021;
+            if (p.lineas.some(l => !l.faltaMO && l.cantidad != null && l.precio != null && lejos(redondear(l.cantidad * l.precio), l.subtotal)) || lejos(p.lineas.reduce((s, l) => s + (l.subtotal || 0), 0) + (t.ajuste || 0), t.base) || lejos(t.base + t.cuotaIva, t.total)) descuadran.push(nº);
+        });
+    });
+    (j.materiales || []).forEach(m => { nuevoId('materiales', m); if (![m.pvp, m.dto].every(num)) graves.push(`El material «${m.nombre}» lleva un precio que no es un número.`); if (m.unidad && !UNIDADES_OK.has(m.unidad)) raras.add(m.unidad); });
+    (j.sistemas || []).forEach(s => { nuevoId('sistemas', s); if (![s.manoObra, s.margen].concat((s.lineas || []).map(l => l.cantidad)).every(num)) graves.push(`El sistema «${s.nombre}» lleva cantidades que no son números.`); });
+    const faltan = mediosCitados(j).filter(k => !imagenes[k]).length;
+    if (descuadran.length) avisos.push(`Los importes no cuadran en: ${descuadran.slice(0, 5).join(', ')}${descuadran.length > 5 ? ` y ${descuadran.length - 5} más` : ''}.`);
+    if (raras.size) avisos.push('Unidades desconocidas: ' + [...raras].slice(0, 5).join(', ') + '.');
+    if (descartadas) avisos.push(`${descartadas === 1 ? '1 imagen dañada no se importa' : descartadas + ' imágenes dañadas no se importan'}.`);
+    if (faltan) avisos.push(`A esta copia le ${faltan === 1 ? 'falta 1 foto o firma' : `faltan ${faltan} fotos o firmas`}: esos documentos quedarán sin ${faltan === 1 ? 'ella' : 'ellas'}. No se usan las de este móvil, porque podrían ser de otro.`);
+    return { graves, avisos };
+}
 window.importarDatos = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
+    if (file.size > MAX_COPIA_MB * 1048576) { event.target.value = ''; return alert(`Ese archivo pasa de ${MAX_COPIA_MB} MB: no parece una copia de PresuPro. No se ha cambiado nada.`); }
     let json; try { json = JSON.parse(await file.text()); } catch (e) { json = null; }
     event.target.value = '';
     if (!copiaValida(json)) return alert('Ese archivo no es una copia de PresuPro o está dañado. No se ha cambiado nada.');
-    const nuevos = json._medios ? soloImagenes(json._medios) : null; delete json._medios; limpiarCopia(json);
+    const traidas = json._medios || {}, nuevos = soloImagenes(traidas), nN = Object.keys(nuevos).length; delete json._medios; limpiarCopia(json);
+    const { graves, avisos } = revisarCopia(json, nuevos, Object.keys(traidas).length - nN);
+    if (graves.length) return alert('Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.\n\n• ' + graves.slice(0, 5).join('\n• '));
     const actuales = await leerMedios();
-    const hay = db.clientes.length || db.materiales.length || db.sistemas.length || Object.keys(db.agenda).length;
-    if (!confirm(`Copia: ${contarDatos(json, Object.keys(nuevos || {}).length)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, Object.keys(actuales || {}).length)}.${nuevos ? '' : '\n\nEsta copia no lleva fotos ni firmas: se quedan las de este móvil.'}${hay ? '\n\nAntes se descargará una copia de lo actual, por si acaso.' + (actuales ? '' : ' Irá SIN fotos ni firmas, porque no se han podido leer.') : ''}\n\n¿Importar?`)) return;
-    if (hay) descargarBlob(blobCopia(actuales), `PRESUPRO_ANTES_DE_IMPORTAR_${actuales ? '' : 'SIN_FOTOS_'}${hoyISO()}.json`);
+    if (!actuales) return alert('No se han podido leer las fotos y firmas de este móvil, y sin ellas no puedo guardarte antes una copia. No se ha cambiado nada.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.');
+    const nA = Object.keys(actuales).length, medicion = leerBorrador();
+    const vacia = (d) => { const x = JSON.parse(JSON.stringify(d)); delete x.ajustes.ultimaCopia; delete x.ajustes.consumos34; return JSON.stringify(x); };
+    const hay = nA > 0 || vacia(db) !== vacia(leerDatos('')); // clientes, empresa, logo, precios, agenda…
+    if (!confirm(`Copia: ${contarDatos(json, nN)}.\n\nSustituye a lo que tienes ahora: ${contarDatos(db, nA)}.${avisos.length ? '\n\n⚠ ' + avisos.join('\n⚠ ') : ''}${medicion && medicion.obra.lineas.length ? `\n\nLa medición sin terminar «${medicion.obra.nombre}» se borrará.` : ''}${hay ? '\n\nAntes se descargará una copia de lo actual.' : ''}\n\n¿Importar?`)) return;
+    if (hay) {
+        const previa = `PRESUPRO_ANTES_DE_IMPORTAR_${hoyISO()}.json`;
+        descargarBlob(blobCopia(actuales), previa);
+        await new Promise(r => setTimeout(r, 1000));
+        if (!confirm(`Se ha descargado la copia de lo que tenías: ${previa}. Comprueba que está guardada.\n\n¿Sustituir ahora los datos?`)) return alert('No se ha cambiado nada.');
+    }
+    const antes = textoGuardado();
+    if (antes !== ultimoTexto) { recogerOtraVentana(); return alert('Mientras tanto se ha guardado algo en otra ventana. No se ha cambiado nada: vuelve a importar.'); }
     json.ajustes = Object.assign({}, AJUSTES_DEFECTO, json.ajustes || {}); if (!json.agenda) json.agenda = {}; if (!json.materiales) json.materiales = []; if (!json.sistemas) json.sistemas = [];
     try {
-        if (nuevos) await medios.anadir(nuevos); // 1) fotos nuevas, sin tocar las que hay
+        await medios.reemplazar(nuevos); // 1) solo las fotos y firmas de la copia, en una operación: o todas o ninguna
         localStorage.setItem('presupro_v3', JSON.stringify(json)); // 2) datos
     } catch (e) {
-        // Si falla el guardado, los datos de antes siguen en su sitio: solo hay que dejar las fotos como estaban
-        try { if (nuevos && actuales) { await medios.anadir(actuales); await medios.conservar(Object.keys(actuales)); } } catch (e2) { }
+        try { await medios.reemplazar(actuales); } catch (e2) { } // los datos de antes siguen en su sitio
         return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
     }
-    if (nuevos && actuales) try { await medios.conservar(Object.keys(nuevos).concat(mediosCitados(json))); } catch (e) { } // 3) ahora sí se quitan las fotos viejas que ya no usa nadie, si están a salvo en la copia de antes
-    db = json;
-    try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, Object.keys(nuevos || {}).length)); } catch (e) { }
+    // 3) nada de lo que estaba a medias pasa a los datos nuevos
+    try { ['presupro_borrador', 'presupro_medidor'].forEach(k => localStorage.removeItem(k)); localStorage.setItem(CLAVE_IMPORTADO, String(Date.now())); } catch (e) { }
+    try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, nN)); } catch (e) { }
     location.reload();
 };
 
