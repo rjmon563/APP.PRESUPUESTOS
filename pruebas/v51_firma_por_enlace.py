@@ -82,24 +82,24 @@ async def main():
                 await g.wait_for_timeout(200)
                 if await g.evaluate("(window.__sh||[]).length")>0: break
             await g.wait_for_timeout(400)
-        S="http://localhost:8961/";CL='clave-de-prueba-no-real-123'
+        S="http://localhost:8961/";CL='clave-de-prueba-no-real-1234567890'
         import urllib.request
         nodo=subprocess.Popen(["node","--no-warnings",os.path.join(D,"pruebas/servidor_prueba.mjs"),"8961"],stdout=subprocess.PIPE);nodo.stdout.readline()
         def srv(r): return urllib.request.urlopen(S+r).read().decode()
         def tabla(): return json.loads(srv("tabla"))
         # La dirección del servidor va vacía en lo publicado: aquí se pone la de pruebas al vuelo, sin tocar los archivos
-        async def ctx2(w=390,h=844,activo=True):
+        async def ctx2(w=390,h=844,activo=True,solo='false'):
             c=await b.new_context(viewport={"width":w,"height":h},has_touch=w<700,device_scale_factor=2,service_workers="block",accept_downloads=True)
             async def f(r):
                 u=r.request.url
-                if activo and '/cifra.js' in u: return await r.fulfill(content_type="text/javascript",body=open(D+"/app/cifra.js",encoding="utf-8").read().replace("const SERVIDOR_FIRMA = ''","const SERVIDOR_FIRMA = '"+S+"'"))
-                if activo and u.split('#')[0].endswith('/firmar/'): return await r.fulfill(content_type="text/html",body=open(D+"/firmar/index.html",encoding="utf-8").read().replace("https://*.workers.dev",S))
+                if activo and '/cifra.js' in u: return await r.fulfill(content_type="text/javascript",body=open(D+"/app/cifra.js",encoding="utf-8").read().replace("const SERVIDOR_FIRMA = ''","const SERVIDOR_FIRMA = '"+S+"'").replace('const FIRMA_SOLO_PRUEBA = true','const FIRMA_SOLO_PRUEBA = '+solo))
+                if activo and u.split('#')[0].endswith('/firmar/'): return await r.fulfill(content_type="text/html",body=open(D+"/firmar/index.html",encoding="utf-8").read().replace("connect-src 'none'","connect-src "+S))
                 await (r.continue_() if u.startswith((U,S,"blob:","data:")) else r.abort())
             await c.route("**/*",f);return c
         VP=lambda sel:f"document.querySelector('{sel}')"
         async def emp(est='borrador',c=None,seed=True):
             g=await pag(c or await ctx2(),init=f"try{{localStorage.setItem('presupro_firma_clave','{CL}')}}catch(e){{}}",seed=seed)
-            if seed: await g.evaluate("(e)=>{const p=db.clientes[0].presupuestos[0];ponerEstado(p,e,'x');asegurarGuardado();abrirPresupuesto(1,5,'inicio')}",est)
+            if seed: await g.evaluate("(e)=>{db.ajustes.tel='600111222';const p=db.clientes[0].presupuestos[0];ponerEstado(p,e,'x');asegurarGuardado();abrirPresupuesto(1,5,'inicio')}",est)
             else: await g.evaluate("abrirPresupuesto(1,5,'inicio')")
             await g.wait_for_timeout(200);g.dlg.clear();return g
         P="db.clientes[0].presupuestos[0]"
@@ -133,7 +133,7 @@ async def main():
             q=await cli(U+"firmar/#"+'A'*43,c=c);ok("A un enlace real con el servicio apagado: mensaje claro",'no está disponible' in await q.evaluate(TX))
         async def p2():
             g=await emp();u=await crear(g);cod=u.split('#')[1];f=tabla()[-1];ok("B crea el enlace: código largo detrás de # y sin número ni nombre",len(cod)==43 and '#' in u and 'numero' not in u and 'Ana' not in u,u)
-            crudo=json.dumps(f);ok("B el servidor no guarda el código ni nada legible",cod not in crudo and 'Ana' not in crudo and 'BCN' not in crudo and '242' not in f['foto'][:0]+crudo.replace(f['foto'],'').replace(str(f['creado']),'').replace(str(f['caduca']),'').replace(str(f['borrar']),'').replace(f['id'],'').replace(f['prueba_h'],'').replace(f['dueno_h'],''),crudo[:200]);ok("B caduca en 14 días",round((f['caduca']-f['creado'])/86400000)==14)
+            crudo=json.dumps(f);ok("B el servidor no guarda el código ni nada legible",not any(x in crudo for x in(cod,'BCN PRUEBA','TABIQUE','242,00','d\'Obra')) and sorted(f)==sorted(['id','prueba_h','dueno_h','estado','creado','caduca','borrar','foto','respuesta','intento','respondido']),crudo[:200]);ok("B caduca en 14 días",round((f['caduca']-f['creado'])/86400000)==14)
             m=await g.evaluate("mensajeEnlace("+P+")");ok("B mensaje escrito: empresa, número, total y sin registrarse",'BCN PRUEBA' in m and 'nº 1' in m and '242,00 €' in m and 'no necesitas registrarte' in m and u in m,m)
             await g.screenshot(path="/tmp/presupro-pruebas/enlace_empresa.png",full_page=True)
             q=await cli(u);t=await q.evaluate(TX);ok("B el cliente ve empresa, número, total y fecha, sin registro",all(x in t for x in('BCN PRUEBA','Presupuesto nº 1','242,00 €','26/12/2026','Ver presupuesto','Firma aquí con el dedo')) and await q.locator("input[type=password]").count()==0,t[:300]);await q.click("summary >> nth=0");t=await q.evaluate(TX);ok("B el detalle se despliega ahí mismo",'TABIQUE' in t and '200,00 €' in t and '42,00 €' in t and 'Ana "la" d\'Obra <x>' in t);await q.screenshot(path="/tmp/presupro-pruebas/cliente.png",full_page=True);await q.click("summary >> nth=0")

@@ -25,9 +25,9 @@
         if (!Cifra.vale(codigo)) return aviso('El enlace no está completo', 'Ábrelo otra vez desde el mensaje que te mandaron. Si sigue igual, pide a la empresa uno nuevo.');
         if (!SERVIDOR_FIRMA) return aviso('Este enlace no está disponible', 'Pide a la empresa que te lo mande otra vez.');
         try { k = await Cifra.derivar(codigo); await enseñar(await servidor.ver()); }
-        catch (e) { if (e.red) sinConexion(); else aviso('No se ha podido abrir el presupuesto', 'Pide a la empresa un enlace nuevo. No se ha firmado nada.'); }
+        catch (e) { if (e.red) sinConexion(e.limite); else aviso('No se ha podido abrir el presupuesto', 'Pide a la empresa un enlace nuevo. No se ha firmado nada.'); }
     }
-    const sinConexion = () => aviso('No hay conexión', 'No se ha podido abrir el presupuesto. Comprueba el wifi o los datos y vuelve a probar. No se ha firmado nada.', h('button', { type: 'button', onclick: () => { pon(h('p', { className: 'centro' }, 'Abriendo el presupuesto…')); empezar(); } }, 'Volver a probar'));
+    const sinConexion = (lleno) => aviso(lleno ? 'Demasiados intentos seguidos' : 'No hay conexión', lleno ? 'Espera un minuto y vuelve a probar. No se ha firmado nada.' : 'No se ha podido abrir el presupuesto. Comprueba el wifi o los datos y vuelve a probar. No se ha firmado nada.', h('button', { type: 'button', onclick: () => { pon(h('p', { className: 'centro' }, 'Abriendo el presupuesto…')); empezar(); } }, 'Volver a probar'));
     async function enseñar(r) {
         if (r.estado === 'caducado') return aviso('Este enlace ha caducado', 'Los enlaces valen 14 días. Pide a la empresa que te mande uno nuevo.');
         if (r.estado === 'anulado') return aviso('Este enlace ya no vale', 'La empresa lo ha anulado, normalmente porque ha cambiado el presupuesto. Pídele el enlace nuevo.');
@@ -48,6 +48,20 @@
         foto.ajuste ? fila('Ajuste / redondeo', foto.ajuste) : null, fila('Base imponible', foto.base), fila(foto.iva ? `IVA ${foto.iva} %` : 'IVA no incluido', foto.cuota), fila('TOTAL', foto.total),
         foto.fuera ? h('p', { className: 'cond' }, h('b', {}, 'No incluido: '), foto.fuera) : null, foto.cond ? h('p', { className: 'cond' }, h('b', {}, 'Condiciones'), '\n' + foto.cond) : null,
         h('p', { className: 'gris', style: 'margin-top:12px' }, [foto.empresa.nombre, foto.empresa.cif, foto.empresa.dir, foto.empresa.tel, foto.empresa.email].filter(Boolean).join(' · ')));
+
+    // Aviso de privacidad. BORRADOR hasta que lo revise la gestoría. Al cambiar el texto, cambiar AVISO: va dentro de la respuesta y dice qué texto leyó el cliente
+    const AVISO = 'borrador-2026-12-27';
+    function privacidad() {
+        const e = foto.empresa, contacto = [e.tel, e.email].filter(Boolean).join(' · '), t = (a, b) => h('p', { className: 'legal' }, h('b', {}, a), h('br'), b);
+        return h('details', { id: 'privacidad' }, h('summary', {}, 'Qué hacemos con tus datos'),
+            t('Quién responde de ellos', [e.nombre, e.cif, e.dir, contacto].filter(Boolean).join(' · ')),
+            t('Para qué', 'Para enseñarte este presupuesto, recoger tu respuesta y guardar constancia de ella. Hace falta para preparar el trabajo que has pedido y, si lo aceptas, hacerlo. No se usan para publicidad.'),
+            t('Qué datos', 'Los del presupuesto (tu nombre y los datos de contacto y de la obra que salen en él) y los de tu respuesta: nombre, firma dibujada o comentario, fecha y hora.'),
+            t('Dónde están', 'El presupuesto y tu respuesta se guardan cifrados en una base de datos de Cloudflare situada en la Unión Europea. La llave va en el enlace que has recibido, así que Cloudflare no puede leerlos. No reenvíes el enlace: quien lo tenga puede abrir el presupuesto.'),
+            t('Datos técnicos', 'Esta página está en GitHub Pages y la respuesta la recoge Cloudflare. Como cualquier web, los dos reciben tu dirección IP y datos técnicos de la conexión, y pueden tratarlos fuera de la Unión Europea. La empresa no los recibe.'),
+            t('Cuánto tiempo', 'Si no contestas, el enlace caduca a los 14 días y se borra 7 después. Si contestas, se borra de internet a los 30 días de recogerlo la empresa, o a los 90 si no lo recoge. La copia de seguridad de la base de datos puede conservarlo, cifrado, 7 días más. La empresa guarda en su móvil y en sus copias el presupuesto y tu respuesta el tiempo que necesite para el trabajo y para cumplir la ley.'),
+            t('Tus derechos', `Puedes pedir ver, corregir, borrar o llevarte tus datos, y oponerte a que se usen o limitarlo${contacto ? ', en ' + contacto : ''}. Si crees que no se ha hecho bien, puedes reclamar a la Agencia Española de Protección de Datos (www.aepd.es).`));
+    }
 
     function lienzo(c, cambio) {
         const g = c.getContext('2d'); let trazos = [], w = 0, alto = 0, dedo = null;
@@ -81,7 +95,7 @@
         async function manda1(tipo, datos, donde) {
             if (enviando) return; quieto(true); donde.textContent = '';
             let r; try { r = await servidor.responder(tipo, datos); }
-            catch (e) { quieto(false); donde.textContent = `No se ha podido confirmar el envío. ${tipo === 'firmado' ? 'Tu firma sigue aquí' : 'Tu respuesta sigue aquí'}: comprueba la conexión y pulsa otra vez.`; return; } // el reintento lleva el mismo número y no duplica
+            catch (e) { quieto(false); donde.textContent = `No se ha podido confirmar el envío. ${tipo === 'firmado' ? 'Tu firma sigue aquí' : 'Tu respuesta sigue aquí'}: ${e.limite ? 'espera un minuto' : 'comprueba la conexión'} y pulsa otra vez.`; return; } // el reintento lleva el mismo número y no duplica
             if (r.error) { quieto(false); donde.textContent = 'No se ha podido enviar. Pulsa otra vez; si sigue igual, avisa a la empresa.'; return; }
             if (r.estado === 'firmado') return firmado(ejemplo ? r.claro : await Cifra.abrir(k, 'respuesta', r.respuesta), r.respondido, !r.mio);
             if (r.estado === 'rechazado' && r.mio) return aviso('Respuesta enviada', `Le hemos dicho a ${foto.empresa.nombre || 'la empresa'} que no lo aceptas o que quieres cambios. No has firmado nada.`, datos.comentario ? h('p', { className: 'gris' }, '«' + datos.comentario + '»') : null, vista(`No aceptado${datos.comentario ? ': «' + datos.comentario + '»' : ''}`));
@@ -93,14 +107,14 @@
             if (f.vacio()) return falta('Falta tu firma en el recuadro.');
             if (!f.vale()) return falta('La firma es demasiado corta. Bórrala y firma otra vez.');
             if (!marca.checked) return falta('Marca la casilla para aceptar el presupuesto.', marca);
-            return manda1('firmado', Object.assign({ v: 1, nombre: n, h: huella, total: foto.total }, f.dibujo()), dice);
+            return manda1('firmado', Object.assign({ v: 1, nombre: n, h: huella, total: foto.total, aviso: AVISO }, f.dibujo()), dice);
         }
-        const rechazar = () => manda1('rechazado', { v: 1, h: huella, comentario: texto.value.trim() }, diceNo);
+        const rechazar = () => manda1('rechazado', { v: 1, h: huella, aviso: AVISO, comentario: texto.value.trim() }, diceNo);
         pon(cabecera(),
             h('div', { className: 'caja' }, h('h2', {}, 'Si estás de acuerdo, escribe tu nombre, firma con el dedo y pulsa «Acepto y firmo»'),
                 h('label', {}, 'Nombre y apellidos', nombre), h('div', { className: 'recuadro' }, c, pista), h('div', { className: 'dos' }, borra, deshace),
-                h('label', { className: 'acepto' }, marca, h('span', {}, `Acepto el presupuesto nº ${foto.numero} por ${foto.total}${foto.iva ? ', IVA incluido' : ', IVA no incluido'}`)), dice, firma,
-                h('p', { className: 'legal' }, `Se guardan tu nombre, tu firma, la fecha y la hora junto a este presupuesto, para ${foto.empresa.nombre || 'la empresa'}. Es una firma dibujada, no un certificado digital. No te pediremos DNI, claves ni datos del banco.`)),
+                h('label', { className: 'acepto' }, marca, h('span', {}, `Acepto el presupuesto nº ${foto.numero} por ${foto.total}${foto.iva ? ', IVA incluido' : ', IVA no incluido'}`)),
+                h('p', { className: 'legal' }, `${foto.empresa.nombre || 'La empresa'} guarda tu nombre, tu firma, la fecha y la hora para dejar constancia de lo que contestas a este presupuesto. Es una firma dibujada, no un certificado digital. No te pediremos DNI, claves ni datos del banco.`), privacidad(), dice, firma),
             h('details', { className: 'caja', style: 'margin-top:0', id: 'no' }, h('summary', {}, 'No lo acepto / quiero cambios'), h('label', {}, '¿Qué cambiarías? (opcional)', texto), diceNo, manda));
     }
 

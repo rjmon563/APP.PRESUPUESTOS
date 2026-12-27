@@ -6,6 +6,8 @@
 
 // Dirección del servidor de firmas. VACÍA = SIN ACTIVAR: no se crea ni se envía ningún enlace real.
 const SERVIDOR_FIRMA = '';
+// true = aunque haya servidor, solo se pueden mandar presupuestos de prueba. Se quita cuando la gestoría haya visto el aviso de privacidad y la prueba en iPhone salga bien
+const FIRMA_SOLO_PRUEBA = true;
 
 const Cifra = (() => {
     const T = new TextEncoder(), D = new TextDecoder();
@@ -30,8 +32,9 @@ const Cifra = (() => {
             const r = await fetch(SERVIDOR_FIRMA, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, clave ? { Authorization: 'Bearer ' + clave } : {}), body: JSON.stringify(Object.assign({ op }, datos)), signal: corte.signal, cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit' });
             const j = await r.json();
             if (r.status >= 500) throw new Error('servidor');
+            if (r.status === 429) { const x = new Error('límite'); x.limite = j.error; throw x; }
             return Object.assign({ http: r.status }, j);
-        } catch (e) { const x = new Error('sin conexión'); x.red = true; throw x; } finally { clearTimeout(reloj); }
+        } catch (e) { const x = new Error('sin conexión'); x.red = true; x.limite = e.limite; throw x; } finally { clearTimeout(reloj); }
     }
     return { azar, sha, vale, derivar, cerrar, abrir, llamar };
 })();

@@ -5,6 +5,9 @@
 
 const CLAVE_FIRMA = 'presupro_firma_clave', COLA_ANULAR = 'presupro_enlaces_anular'; // fuera de presupro_v3: la clave no va en las copias
 const claveFirmaEmpresa = () => { try { return localStorage.getItem(CLAVE_FIRMA) || ''; } catch (e) { return ''; } };
+const CLAVE_BUENA = /^[\w-]{32,200}$/; // la misma regla que el servidor
+const enlacePermitido = (p) => !FIRMA_SOLO_PRUEBA || p.prueba === true;
+const enlacesAbiertos = () => db.clientes.reduce((n, c) => n + (c.presupuestos || []).filter(p => p.enlace && p.enlace.estado === 'pendiente').length, 0);
 const enlaceActivo = () => !!SERVIDOR_FIRMA && !!claveFirmaEmpresa();
 const paginaFirma = (codigo) => new URL('../firmar/', location.href.split('#')[0]).href + '#' + codigo;
 const fechaMs = (ms) => fechaHora(new Date(ms).toISOString());
@@ -28,7 +31,8 @@ function fotoDe(p, c) {
 // ---------- Crear y compartir ----------
 let creandoEnlace = false;
 window.enviarParaFirmar = async () => {
-    const p0 = presuVer, c0 = clienteActual; if (creandoEnlace || !p0 || !enlaceActivo()) return;
+    const p0 = presuVer, c0 = clienteActual; if (creandoEnlace || !p0 || !enlaceActivo() || !enlacePermitido(p0)) return;
+    if (!db.ajustes.nombre || !(db.ajustes.tel || db.ajustes.email)) return alert('Antes pon en Mi empresa tu nombre y un teléfono o correo: el cliente tiene que saber quién guarda sus datos y cómo escribirte.');
     if (p0.firma) return alert('Este presupuesto ya está firmado.');
     if (!manoObraLista(p0, 'el enlace')) return;
     if (p0.enlace && p0.enlace.estado === 'pendiente') return alert('Este presupuesto ya tiene un enlace abierto. Compártelo otra vez o anúlalo antes de crear otro.');
@@ -36,14 +40,14 @@ window.enviarParaFirmar = async () => {
     try {
         const c = Cifra.azar(32), d = Cifra.azar(32), k = await Cifra.derivar(c), papel = papelDe(p0, c0), foto = fotoDe(p0, c0), total = totalesDePresupuesto(p0).total;
         const datos = { id: k.id, pruebaH: await Cifra.sha(k.prueba), duenoH: await Cifra.sha(d), foto: await Cifra.cerrar(k, 'foto', foto) };
-        let r; try { r = await Cifra.llamar('crear', datos, claveFirmaEmpresa()); } catch (e) { r = await Cifra.llamar('crear', datos, claveFirmaEmpresa()); } // el segundo intento no duplica
+        let r; try { r = await Cifra.llamar('crear', datos, claveFirmaEmpresa()); } catch (e) { if (e.limite) throw e; r = await Cifra.llamar('crear', datos, claveFirmaEmpresa()); } // el segundo intento no duplica
         if (!r.ok) { alert(r.error === 'clave' ? 'No se ha creado el enlace: la clave de firma no es la buena. Revísala en Mi empresa.' : 'No se ha creado el enlace. Si el logo pesa mucho, prueba con otro más pequeño.'); return; }
         const cli = db.clientes.find(x => x.id === c0.id), p = cli && (cli.presupuestos || []).find(x => x.id === p0.id);
         if (!p || p.firma || papelDe(p, cli) !== papel) { porAnular({ id: k.id, d }); alert('El presupuesto ha cambiado mientras se creaba el enlace. No se ha guardado: vuelve a pulsar «Enviar para firmar».'); return; }
         p.enlace = { c, d, id: k.id, creado: Date.now(), caduca: r.caduca, papel, h: await Cifra.sha(JSON.stringify(foto)), total, estado: 'pendiente' };
         apuntarHist(p, 'Enlace para firmar creado, vale hasta el ' + fechaMs(r.caduca));
         if (!guardarTodo('El enlace no se ha guardado y no vale.')) porAnular({ id: k.id, d });
-    } catch (e) { alert('No se ha creado el enlace: no hay conexión con el servidor de firmas. No se ha enviado nada al cliente. Vuelve a intentarlo.'); }
+    } catch (e) { alert(e.limite === 'dia' ? 'No se ha creado el enlace: hoy ya se han creado demasiados. Si no has sido tú, cambia la clave de firma.' : e.limite ? 'No se ha creado el enlace: demasiados seguidos. Espera un minuto.' : 'No se ha creado el enlace: no hay conexión con el servidor de firmas. No se ha enviado nada al cliente. Vuelve a intentarlo.'); }
     finally { creandoEnlace = false; if (presuVer) renderPresupuesto(); }
 };
 const mensajeEnlace = (p) => `${db.ajustes.nombre || 'Hola'}: presupuesto nº ${p.numero}, total ${fNum(p.enlace.total)} €. Ábrelo para verlo y firmarlo; no necesitas registrarte.\n\n${paginaFirma(p.enlace.c)}`;
@@ -135,7 +139,7 @@ async function ponRespuesta(r) {
             const p = x.p; p.firma = { nombre, f: cuando, ratio: y.ratio, cond: condAhora(), k, v: 2, enlace: { h: e.h, total: e.total } }; p.firma.doc = docDeFirma(p, x.c);
             p.enlace = { id: e.id, d: e.d, estado: 'firmado' };
             if (estadoDe(p) === 'aceptado') apuntarHist(p, 'Firmado por enlace por ' + nombre); else ponerEstado(p, 'aceptado', 'Firmado por enlace por ' + nombre);
-            dicho = `${nombre} ha firmado el presupuesto nº ${p.numero}, de ${fNum(e.total)} €.`;
+            dicho = `${nombre} ha firmado el presupuesto nº ${p.numero}, de ${fNum(e.total)} €.\n\nExporta una copia en Mi empresa: la firma está en este móvil y del servidor se borra en 30 días.`;
         }
     } else cierra(r.estado === 'anulado' ? 'anulado' : 'caducado', r.estado === 'anulado' ? 'Enlace para firmar anulado' : 'El enlace para firmar ha caducado sin respuesta');
     if (!guardarTodo('Lo que ha contestado el cliente no se ha guardado. Se volverá a recoger.')) { if (imagen) medios.del(imagen); return; }
@@ -147,20 +151,38 @@ async function ponRespuesta(r) {
 // ---------- En pantalla ----------
 window.htmlEnlace = (p) => {
     const e = p.enlace;
+    if (p.acepta && !p.firma && estadoDe(p) === 'aceptado') return `<div class="group enlace-f"><h3>Aceptado por mensaje</h3><div class="kv"><span>Apuntado el</span><span>${fechaHora(p.acepta.f)}</span></div><div class="kv"><span>Total aceptado</span><span>${fNum(p.acepta.total)} €</span></div><p class="small" style="overflow-wrap:anywhere">Huella del presupuesto: ${esc(p.acepta.h)}</p></div>`;
     if (p.firma && p.firma.enlace) return `<div class="group enlace-f"><h3>Firmado por enlace</h3><div class="kv"><span>Nombre</span><span>${esc(p.firma.nombre)}</span></div><div class="kv"><span>Fecha y hora</span><span>${fechaHora(p.firma.f)}</span></div><div class="kv"><span>Total aceptado</span><span>${fNum(p.firma.enlace.total)} €</span></div><p class="small" style="overflow-wrap:anywhere">Huella del presupuesto: ${esc(p.firma.enlace.h)}</p></div>`;
     if (!e) return '';
     if (e.estado === 'pendiente') return `<div class="group enlace-f"><h3>Enlace para firmar</h3><p class="small">${Date.now() >= e.caduca ? 'Ha caducado. Compruébalo por si firmó antes.' : `Vale hasta el ${fechaMs(e.caduca)} y solo para este presupuesto.`} Si cambias el presupuesto, se anula.</p>${btn('btn-primary', 'compartirEnlace()', 'Compartir el enlace')}${btn('btn-light', 'copiarEnlace()', 'Copiar el mensaje')}${btn('btn-light', 'recogerEnlaces(true)', 'Comprobar si ha firmado')}<button class="btn-link-danger" onclick="anularEnlace()">Anular el enlace</button></div>`;
     if (e.estado === 'rechazado') return `<div class="notice enlace-f"><span><b>No lo acepta o quiere cambios</b>, ${fechaHora(e.f)}.${e.comentario ? `<br>«${esc(e.comentario)}»` : ''}</span></div>`;
     return e.estado === 'viejo' || e.estado === 'error' ? `<div class="notice enlace-f"><span>${e.estado === 'viejo' ? 'La firma que llegó por enlace no cubre este presupuesto.' : 'Llegó una firma que no se puede comprobar.'} Pídela otra vez.</span></div>` : '';
 };
-const botonEnlace = (p) => enlaceActivo() && !p.firma && !(p.enlace && p.enlace.estado === 'pendiente') ? btn('btn-dark', 'enviarParaFirmar()', creandoEnlace ? 'Creando el enlace…' : 'Enviar para firmar') : '';
+const botonEnlace = (p) => enlaceActivo() && enlacePermitido(p) && !p.firma && !(p.enlace && p.enlace.estado === 'pendiente') ? btn('btn-dark', 'enviarParaFirmar()', creandoEnlace ? 'Creando el enlace…' : 'Enviar para firmar') : '';
 window.pintarFirmaEnlace = () => {
     const el = document.getElementById('firma-enlace'); if (!el) return;
-    el.innerHTML = `<h3>Firma por enlace</h3>` + (SERVIDOR_FIRMA ? `<p class="small">Pega aquí la clave que creaste para las firmas. Se queda en este móvil y no va en la copia de seguridad.</p><label class="field"><span>Clave de firma</span><input id="firma-clave" type="password" autocomplete="off" placeholder="${claveFirmaEmpresa() ? 'Ya hay una guardada' : ''}"></label>${btn('btn-light', 'guardarClaveFirma()', 'Guardar la clave')}`
+    el.innerHTML = `<h3>Firma por enlace</h3>` + (SERVIDOR_FIRMA ? `<p class="small">${FIRMA_SOLO_PRUEBA ? '<b>Solo para pruebas.</b> Todavía no se puede mandar a clientes. ' : ''}La clave tiene que ser la misma aquí y en Cloudflare. Se queda en este móvil y no va en la copia: si cambias de móvil, escríbela otra vez. No la mandes por ningún chat.</p><label class="field"><span>Clave de firma</span><input id="firma-clave" type="password" autocomplete="off" placeholder="${claveFirmaEmpresa() ? 'Ya hay una guardada' : ''}"></label>${btn('btn-light', 'guardarClaveFirma()', 'Guardar la clave')}${btn('btn-light', 'nuevaClaveFirma()', 'Crear una clave nueva')}${FIRMA_SOLO_PRUEBA && claveFirmaEmpresa() ? btn('btn-light', 'crearPresuPrueba()', 'Crear un presupuesto de prueba') : ''}`
         : `<p class="small"><b>Sin activar.</b> El cliente recibirá un enlace, verá el presupuesto y firmará con el dedo. De momento solo puedes probarlo con un presupuesto de ejemplo: no envía ni guarda nada.</p>`) +
         btn('btn-dark', 'compartirEjemploFirma()', 'Enviar el ejemplo') + `<a class="btn btn-light" href="${esc(paginaFirma('ejemplo'))}" target="_blank" rel="noopener">Verlo aquí</a>`;
+    const n = enlacesAbiertos(), av = document.getElementById('copia-enlaces'); av.classList.toggle('hidden', !n);
+    av.textContent = n ? `⚠ La copia lleva el código y el secreto de ${n === 1 ? '1 enlace para firmar abierto' : n + ' enlaces para firmar abiertos'}. Guárdala como una llave.` : '';
 };
-window.guardarClaveFirma = () => { const v = document.getElementById('firma-clave').value.trim(); if (!v) return; try { localStorage.setItem(CLAVE_FIRMA, v); alert('Clave guardada en este móvil.'); } catch (e) { alert('No se ha guardado: no queda espacio.'); } pintarFirmaEnlace(); };
+// 256 bits al azar. Se copia para pegarla en Cloudflare; mientras no se pegue allí, el servidor la rechaza
+window.nuevaClaveFirma = async () => {
+    if (!confirm(claveFirmaEmpresa() ? '¿Crear una clave nueva? La de ahora deja de servir en cuanto pongas la nueva en Cloudflare. Los enlaces ya enviados siguen valiendo.' : '¿Crear la clave de firma?')) return;
+    const v = Cifra.azar(32); try { localStorage.setItem(CLAVE_FIRMA, v); } catch (e) { return alert('No se ha guardado: no queda espacio.'); }
+    pintarFirmaEnlace();
+    try { await navigator.clipboard.writeText(v); alert('Clave creada, guardada en este móvil y copiada. Pégala ahora en Cloudflare, en el secreto CLAVE_EMPRESA. No la mandes por ningún chat.'); } catch (e) { prompt('Clave creada y guardada. Cópiala para Cloudflare y no la mandes por ningún chat:', v); }
+};
+// Un cliente y un presupuesto inventados, con número aparte: no gasta los tuyos
+window.crearPresuPrueba = () => {
+    const id = Date.now(), n = db.clientes.flatMap(c => c.presupuestos || []).filter(p => p.prueba).length + 1;
+    let c = db.clientes.find(x => x.nombre === 'PRUEBA DE FIRMA'); if (!c) db.clientes.push(c = { id, nombre: 'PRUEBA DE FIRMA', presupuestos: [] });
+    const p = { id: id + 1, numero: 'PRUEBA-' + n, prueba: true, aceptado: false, nombreObra: 'REFORMA DE EJEMPLO', fechaISO: hoyISO(), fecha: fechaES(hoyISO()), lineas: [{ id: 1, tipo: 'tabiques', tarea: 'TABIQUE', cantidad: 25, precio: 38, subtotal: 950, m1: 10, m2: 2.5, unidad: 'm²' }], iva: 21, subtotal: 950, ajuste: 0, base: 950, cuotaIva: 199.5, total: 1149.5 };
+    ponerEstado(p, 'borrador', 'Presupuesto de prueba'); (c.presupuestos || (c.presupuestos = [])).push(p);
+    if (guardarTodo()) abrirPresupuesto(c.id, p.id, 'inicio');
+};
+window.guardarClaveFirma = () => { const v = document.getElementById('firma-clave').value.trim(); if (!v) return; if (!CLAVE_BUENA.test(v)) return alert('Esa clave no vale: tiene que tener 32 caracteres o más, solo letras sin acentos, números, guion o guion bajo.'); try { localStorage.setItem(CLAVE_FIRMA, v); alert('Clave guardada en este móvil.'); } catch (e) { alert('No se ha guardado: no queda espacio.'); } pintarFirmaEnlace(); };
 window.compartirEjemploFirma = async () => {
     const texto = 'Prueba de PresuPro: ábrelo, mira el presupuesto de ejemplo y fírmalo con el dedo. No necesitas registrarte y no se guarda nada.\n\n' + paginaFirma('ejemplo');
     if (navigator.share) { try { await navigator.share({ text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }

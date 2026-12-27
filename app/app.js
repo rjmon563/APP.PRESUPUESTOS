@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '51';
+const VERSION = '52';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -863,7 +863,7 @@ window.guardarDatosCliente = () => {
     if (idEditado && !existente) return alert('Este cliente se ha borrado en otra ventana. No se ha guardado nada.');
     if (existente) {
         Object.keys(datos).forEach(k => { if (v(k) === String(clienteLeido[k]).trim()) delete datos[k]; }); // lo que no se ha tocado aquí se queda como esté
-        const firmados = Object.keys(datos).some(k => datos[k] !== (existente[k] || '')) ? firmadosDe(existente) : [];
+        const firmados = Object.keys(datos).some(k => datos[k] !== (existente[k] || '')) ? firmadosDe(existente).concat(vivosDe(existente)) : [];
         if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos del cliente'))) return;
         Object.assign(existente, datos); // se modifica el mismo objeto: sus presupuestos y partes no se tocan
         perderFirmas(firmados, 'cambian los datos del cliente');
@@ -1165,7 +1165,7 @@ function htmlPresupuesto(p, cli, firmaUrl) {
 
         <table style="width:100%;margin-top:${firmaUrl ? 14 : 36}px;">${firmaUrl ? `<tr><td></td><td></td><td style="height:78px;vertical-align:bottom;text-align:center;"><img src="${firmaUrl}" style="width:${Math.round(Math.min(250, 72 * p.firma.ratio))}px;height:${Math.round(Math.min(250, 72 * p.firma.ratio) / p.firma.ratio)}px;"></td></tr>` : ''}<tr>
             <td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Firma empresa</td><td></td>
-            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado ${p.firma.enlace ? 'por enlace ' : ''}el ${fechaHora(p.firma.f)}${p.firma.enlace ? `<br><span style="font-size:7px;">Huella: ${esc(p.firma.enlace.h.slice(0, 32))} ${esc(p.firma.enlace.h.slice(32))}</span>` : ''}` : ''}</td>`}
+            ${pideAceptar(p) ? `<td style="width:45%;vertical-align:top;padding-top:4px;font-size:10px;line-height:1.4;color:#0f172a;">Para aceptarlo, responde a este mensaje:<br><b>Acepto el presupuesto nº ${esc(p.numero)}, de ${fNum(t.total)} €</b></td>` : `<td style="width:45%;border-top:1px solid #94a3b8;padding-top:4px;font-size:8px;color:#64748b;">Conforme cliente${firmaUrl ? `<br><b style="color:#0f172a;">${esc(p.firma.nombre)}</b> · firmado ${p.firma.enlace ? 'por enlace ' : ''}el ${fechaHora(p.firma.f)}${p.firma.enlace ? `<br><span style="font-size:7px;">Huella: ${esc(p.firma.enlace.h.slice(0, 32))} ${esc(p.firma.enlace.h.slice(32))}</span>` : ''}` : ''}</td>`}
         </tr></table>
     </div>`;
 }
@@ -1317,12 +1317,14 @@ window.guardarAjustes = () => {
     }
     const exTxt = document.getElementById('config-extra').value.trim(), ex = numDec(exTxt);
     if (exTxt !== ajustesLeidos.extra && (!/^\d*([.,]\d+)?$/.test(exTxt) || ex > 100)) return alert('El material de más tiene que ser un número entre 0 y 100. No se ha guardado nada todavía.');
-    const firmados = CAMPOS_EN_PDF.some(c => cambios[c] !== undefined && cambios[c] !== (db.ajustes[c] || '')) ? todosFirmados() : [];
-    if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos de tu empresa'))) return;
+    const cambiado = (c) => cambios[c] !== undefined && cambios[c] !== (db.ajustes[c] || ''), enPdf = CAMPOS_EN_PDF.some(cambiado);
+    // Lo firmado guarda las condiciones que leyó el cliente; lo enviado o aceptado sin firma, no
+    const firmados = (enPdf ? todosFirmados() : []).concat(enPdf || cambiado('condiciones') ? todosVivos() : []);
+    if (firmados.length && !confirm(avisoFirmas(firmados, enPdf ? 'los datos de tu empresa' : 'las condiciones'))) return;
     Object.assign(db.ajustes, cambios);
     if (n !== ajustesLeidos.nPresu) db.ajustes.nPresu = n;
     if (exTxt !== ajustesLeidos.extra) db.ajustes.extraLista = ex;
-    perderFirmas(firmados, 'cambian los datos de la empresa');
+    perderFirmas(firmados, enPdf ? 'cambian los datos de la empresa' : 'cambian las condiciones');
     if (!guardarTodo()) return; // lo escrito sigue en pantalla
     alert("Guardado"); irAPantalla('inicio');
 };
@@ -1364,6 +1366,7 @@ window.calcularResumenIVA = () => {
     const vacio = () => ({ n: 0, base: 0, iva21: 0, iva10: 0, total: 0 });
     const r = { todos: vacio(), aceptados: vacio() };
     db.clientes.forEach(c => (c.presupuestos || []).forEach(p => {
+        if (p.prueba) return; // los de probar la firma no cuentan
         const t = totalesDePresupuesto(p);
         const grupos = p.aceptado ? [r.todos, r.aceptados] : [r.todos];
         grupos.forEach(g => {
@@ -1428,14 +1431,14 @@ window.subirLogo = (event) => {
         if (x2 < 0) return alert('Esa imagen sale en blanco sobre el papel. Sube la versión del logo para fondo claro.');
         const r = document.createElement('canvas'); r.width = x2 - x1 + 1; r.height = y2 - y1 + 1;
         r.getContext('2d').drawImage(c, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
-        const firmados = todosFirmados(); if (firmados.length && !confirm(avisoFirmas(firmados, 'el logo'))) return;
+        const firmados = todosFirmados().concat(todosVivos()); if (firmados.length && !confirm(avisoFirmas(firmados, 'el logo'))) return;
         db.ajustes.logo = { url: r.toDataURL('image/jpeg', .92), w: r.width, h: r.height };
         perderFirmas(firmados, 'cambia el logo'); guardarTodo('El logo no se ha cambiado: sigue el de antes. Libera espacio y súbelo otra vez.'); renderLogo();
     };
     img.src = url;
 };
 window.quitarLogo = () => {
-    const firmados = todosFirmados(); if (!confirm(firmados.length ? avisoFirmas(firmados, 'el logo') : '¿Quitar el logo de tus PDF?')) return;
+    const firmados = todosFirmados().concat(todosVivos()); if (!confirm(firmados.length ? avisoFirmas(firmados, 'el logo') : '¿Quitar el logo de tus PDF?')) return;
     delete db.ajustes.logo; perderFirmas(firmados, 'se quita el logo'); guardarTodo('El logo no se ha quitado.'); renderLogo();
 };
 
@@ -1452,6 +1455,8 @@ const mediosCitados = (d) => d.clientes.flatMap(c => (c.partes || []).flatMap(p 
     .concat((c.presupuestos || []).filter(p => p.firma).map(claveFirma)));
 
 window.exportarDatos = async () => {
+    const abiertos = enlacesAbiertos();
+    if (abiertos && !confirm(`Esta copia lleva el código y el secreto de ${abiertos === 1 ? '1 enlace para firmar abierto' : abiertos + ' enlaces para firmar abiertos'}. Quien la tenga puede abrir ${abiertos === 1 ? 'ese presupuesto' : 'esos presupuestos'}: guárdala como una llave y no la mandes a nadie.\n\n¿Seguir?`)) return;
     const datosMedios = await leerMedios(), citados = mediosCitados(db), faltan = datosMedios ? citados.filter(k => !datosMedios[k]).length : 0;
     const completa = !!datosMedios && !faltan;
     if (datosMedios && faltan && !confirm(`${faltan === 1 ? 'Falta 1 foto o firma' : `Faltan ${faltan} fotos o firmas`} de ${citados.length} en este móvil.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.\n\n¿Guardar la copia sin ${faltan === 1 ? 'ella' : 'ellas'}? No contará como copia completa y te lo seguiré recordando.`)) return;
@@ -1558,6 +1563,7 @@ function revisarDetalle(j, graves, avisos) {
             const txE = (x) => typeof x === 'string' && /^[\w-]{43}$/.test(x), hx = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x), e = p.enlace;
             if (e != null && !(esObj(e) && txE(e.id) && (e.d == null || txE(e.d)) && cad(e.comentario) && fecha(e.f, true) && (e.estado === 'pendiente' ? txE(e.c) && txE(e.d) && hx(e.h) && cad(e.papel) && en(e.caduca, 0, 1e14) && en(e.total, 0, MAX_E) : ['firmado', 'rechazado', 'anulado', 'caducado', 'viejo', 'error'].includes(e.estado)))) { pon(ajustesMal, 'enlace para firmar del presupuesto ' + nº); delete p.enlace; }
             if (esObj(p.firma) && p.firma.enlace != null && !(esObj(p.firma.enlace) && hx(p.firma.enlace.h) && en(p.firma.enlace.total, 0, MAX_E))) { pon(ajustesMal, 'datos de la firma por enlace del presupuesto ' + nº); delete p.firma.enlace; }
+            if (p.acepta != null && !(esObj(p.acepta) && p.acepta.via === 'mensaje' && typeof p.acepta.f === 'string' && !isNaN(Date.parse(p.acepta.f)) && fecha(p.acepta.f, true) && en(p.acepta.total, 0, MAX_E) && hx(p.acepta.h) && estadoDe(p) === 'aceptado')) { pon(ajustesMal, 'aceptación por mensaje del presupuesto ' + nº); delete p.acepta; }
             if (p.estado != null && !ESTADOS[p.estado]) { estadosMal.push(nº); delete p.estado; }
             if (p.hist != null && !(Array.isArray(p.hist) && p.hist.every(h => esObj(h) && cad(h.t) && cad(h.f)))) { pon(fechasMal, nº); delete p.hist; }
             p.lineas.forEach(l => {

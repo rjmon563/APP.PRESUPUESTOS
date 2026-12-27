@@ -2,8 +2,12 @@
 // Guarda textos cifrados que no puede leer: la llave va en el enlace, detrás de #, y nunca llega aquí.
 // Todo es POST con JSON en el cuerpo, para que ni identificadores ni pruebas queden en direcciones ni registros.
 const DIA = 86400000;
-export const PLAZOS = { caduca: 14 * DIA, trasCaducar: 7 * DIA, sinRecoger: 90 * DIA, recogido: 30 * DIA, anulado: 7 * DIA };
+const PLAZOS = { caduca: 14 * DIA, trasCaducar: 7 * DIA, sinRecoger: 90 * DIA, recogido: 30 * DIA, anulado: 7 * DIA };
 const MAX_FOTO = 1000000, MAX_RESPUESTA = 600000;
+const MAX_DIA = 50; // enlaces nuevos en 24 horas: si se filtra la clave, no se puede llenar la base
+// Límites por minuto (wrangler.toml). Son aproximados y cada centro de Cloudflare cuenta por su lado
+const LIMITE = { crear: 'LIM_CREAR', recoger: 'LIM_EMPRESA', anular: 'LIM_EMPRESA', recogido: 'LIM_EMPRESA', ver: 'LIM_VER', responder: 'LIM_RESPONDER' };
+const CLAVE_BUENA = /^[\w-]{32,200}$/;
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))))].map(x => x.toString(16).padStart(2, '0')).join('');
 const b64 = (x) => typeof x === 'string' && /^[\w-]{43}$/.test(x), hex = (x) => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x), cifrado = (x, max) => typeof x === 'string' && x.length <= max && /^[\w-]{16}\.[\w-]+$/.test(x);
 const estadoDe = (f, ahora) => f.estado === 'pendiente' && ahora >= f.caduca ? 'caducado' : f.estado;
@@ -15,14 +19,18 @@ export async function atender(req, env, ahora) {
     if (req.method !== 'POST') return di({ error: 'metodo' }, 405);
     if (Number(req.headers.get('Content-Length')) > MAX_FOTO + 2000) return di({ error: 'grande' }, 413);
     let d; try { d = await req.json(); } catch (e) { return di({ error: 'datos' }, 400); }
-    if (!d || typeof d !== 'object') return di({ error: 'datos' }, 400);
+    if (!d || typeof d !== 'object' || !Object.hasOwn(LIMITE, d.op)) return di({ error: 'datos' }, 400);
+    // La IP solo se usa para contar, resumida y sin guardarla en la base ni en registros
+    const lim = env[LIMITE[d.op]], pasa = async (k) => (await lim.limit({ key: d.op + ':' + (await sha(k)).slice(0, 32) })).success;
+    if (!await pasa('ip:' + (req.headers.get('CF-Connecting-IP') || '')) || (d.op === 'responder' && b64(d.id) && !await pasa('enlace:' + d.id))) return di({ error: 'limite' }, 429);
     const db = env.DB, uno = (sql, ...v) => db.prepare(sql).bind(...v).first(), haz = async (sql, ...v) => (await db.prepare(sql).bind(...v).run()).meta.changes;
     const fila = (id) => uno('SELECT * FROM enlaces WHERE id = ? AND borrar > ?', id, ahora);
 
     if (d.op === 'crear') { // solo la empresa, con su clave
         const c = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-        if (!env.CLAVE_EMPRESA || env.CLAVE_EMPRESA.length < 20 || await sha(c) !== await sha(env.CLAVE_EMPRESA)) return di({ error: 'clave' }, 401);
+        if (!CLAVE_BUENA.test(env.CLAVE_EMPRESA || '') || await sha(c) !== await sha(env.CLAVE_EMPRESA)) return di({ error: 'clave' }, 401);
         if (!b64(d.id) || !hex(d.pruebaH) || !hex(d.duenoH) || !cifrado(d.foto, MAX_FOTO)) return di({ error: 'datos' }, 400);
+        if ((await uno('SELECT COUNT(*) AS n FROM enlaces WHERE creado > ?', ahora - DIA)).n >= MAX_DIA && !await fila(d.id)) return di({ error: 'dia' }, 429);
         const caduca = ahora + PLAZOS.caduca;
         const n = await haz("INSERT INTO enlaces (id, prueba_h, dueno_h, estado, creado, caduca, borrar, foto) VALUES (?, ?, ?, 'pendiente', ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING", d.id, d.pruebaH, d.duenoH, ahora, caduca, caduca + PLAZOS.trasCaducar, d.foto);
         if (n) return di({ ok: true, caduca });
@@ -55,7 +63,6 @@ export async function atender(req, env, ahora) {
         const y = await fila(d.id); if (!y) return di({ estado: 'nada' }, 404);
         return di(Object.assign(cuenta(y), { mio: !!n || (y.intento === d.intento && y.estado === d.tipo) })); // mio: es esta misma respuesta, aunque se perdiera la contestación
     }
-    return di({ error: 'op' }, 400);
 }
 export const limpiar = (env, ahora) => env.DB.prepare('DELETE FROM enlaces WHERE borrar <= ?').bind(ahora).run();
 export default {

@@ -13,3 +13,4 @@ CREATE TABLE IF NOT EXISTS enlaces (
   respondido INTEGER
 );
 CREATE INDEX IF NOT EXISTS por_borrar ON enlaces (borrar);
+CREATE INDEX IF NOT EXISTS por_creado ON enlaces (creado);

@@ -34,6 +34,8 @@ button:disabled { opacity: .55; }
 .acepto input { flex: none; width: 28px; height: 28px; margin: 0; accent-color: #0b3a6e; }
 .aviso { color: #a31515; font-weight: 700; min-height: 1.5em; margin: 0 0 8px; }
 .legal { font-size: 14px; color: #465a6e; margin-top: 14px; }
+#privacidad { margin: 6px 0 10px; border-bottom: 1px solid #d3dae1; }
+#privacidad summary { font-size: 16px; }
 .bien { color: #1c6b34; }
 .huella { font-size: 13px; color: #465a6e; overflow-wrap: anywhere; }
 .papel { position: fixed; left: 0; top: 0; z-index: -1; background: #fff; }

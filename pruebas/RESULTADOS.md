@@ -1,34 +1,35 @@
-# Resultados de las pruebas, versión 51
+# Resultados de las pruebas, versión 52
 
-- Fecha: 27/12/2026 18:13
-- Casos: **456 bien, 0 mal**
+- Fecha: 27/12/2026 18:43
+- Casos: **516 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 712519d573319d5c81d9c535e6d11a0b5ceb93db8dfbb194b18a8dfb93b819db
-- `app/cifra.js` a90b88d0be4417b0ffd1667b94275cccd62e4ad566307b7273c7d6d2413e0dfd
-- `app/enlace.js` 59110395e07b91089aac4f0303a03872e36585f8b829cb1344a64472fce5abbf
-- `app/firma.js` 6353610ce675affcbc33cb06508ea18a902b0f3bb0bd9dd9f6f25abc0589aa0b
-- `app/index.html` bfa7b638feed16bbdc5b8a0dee5f52d87285c9fd319e95c85233e91f92ee0bd2
-- `app/inicio.js` 26b74ebd613f9bf22a58ee787d5bb38fbe2cef719abe5d7f6546f6d4e7965225
+- `app/app.js` f02e63fc3c65049023b322e7733d8a9fa68ea37cb93526a69107f4e116b18379
+- `app/cifra.js` 0243d4d65e0985cd1da86ec4a1480dc631c3642c508eb1b8cc0d71164b028efa
+- `app/enlace.js` 586ebd801627ae9be6dfcceb130e3dca399682f89eaa85f95b672da73342cabc
+- `app/firma.js` 29819ff76dc01153c8960d8205dc8e41b4b828bbb5b21b9075ee60c21d68d465
+- `app/index.html` 5abc357f59cd8cdf2628c5874bc667442dc98c8dd15c842734677060e611c9f0
+- `app/inicio.js` 7fefd3f942d18681ad0aa55eb764b60a0c4b241455679da4d3703e3ea4524899
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` 42e23d79f4b6494653959eb01dfadccc17f6295766c9695f9b084b3320154162
+- `app/service-worker.js` de51bfd88adc5900487375859def9ff7cc9d2cbb182fa1046c32d7246f48e28f
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` cdef9dac96a1be1c188f78792f61e4a5f81683e22df219e070ed726e008e99da
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
 - `firmar/ejemplo.js` 7ba5cbc69bbe4ae8d35ec3c6e87274ba263b813399f8038061015b602814fc53
-- `firmar/firmar.css` 2ab19ee91dbb63a1392f618c3af9dd80a506337b38e8cda40b824ff111c0cbc5
-- `firmar/firmar.js` 35b5cb9076dbe72b87d1b9d37b31a1d959e87777bca5bfde8e3710e2ab98318e
-- `firmar/index.html` 3a3a9cfdfc8c718a1190146e97b2061762c8a368e4e8002ac2b4df20761b3d21
+- `firmar/firmar.css` e927424a9d661e2b00e8fac70c74a83252cc15ac5477823b9db669b2568dab0f
+- `firmar/firmar.js` 68caf8d81d50569396887e0c4154379ab7dfb26a7abe929b36eae3ef13ded347
+- `firmar/index.html` 702a0ac9b8298e7192cee63b7d169c8efe6fb42bcdb1f170016be8857eb93167
 - `index.html` 8c02a3b6cb0059529d48b5140a0c34101d0d0951610ff15fa7bc50a74056716d
-- `servidor/firma/LEEME.md` 3035f88ec5ec543846bda67d9ff54ca3c02dd4468a990564eae56e4297da9a72
-- `servidor/firma/esquema.sql` e9a99befe6e13bf73541de4af34e5f8fe064afd6e8a374f007ce204fcf6415aa
-- `servidor/firma/worker.js` 4a886223a2d589dc7cc807da309a1d10fadb8f8889d34535f415aef376cc9b7b
-- `servidor/firma/wrangler.toml` 5d3f7be34f0527d3d8fc77bb7dedddee814fb19863a32978ea57c5db62dc0dfa
+- `servidor/firma/LEEME.md` 110bc4b8826a371deaaa0ebe13d0ce5b520f8179b6208edf032be2da0ff7af6c
+- `servidor/firma/esquema.sql` 14744fa1f25b8a03a955938d62f88187a9fd4c6de639b7a775c23ed3239365e5
+- `servidor/firma/package.json` 36d2c312c70a522f2ec69867201de346844580bb1d2fb182d949a7bd107e0b87
+- `servidor/firma/worker.js` 2ff743794da772c49a51bb667e4ef49b3340bcf9b273380be361d6f92f96083f
+- `servidor/firma/wrangler.toml` 3ba82b8410661ab2d3e91058fb13f06b2bf83c6add76be625d7db8cdccdc62aa
 
 ## v43_puntos_1_a_4.py
 
@@ -447,7 +448,7 @@
 - BIEN: A en Mi empresa dice que está sin activar y deja probar el ejemplo Firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#qhz4CSqpum5slM1Rl5Br8M6kAZ0RtM3LuXJ_qBGCXQI
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#c8yePMxtuHgLqbtwBSgmfRnT0TX1EZqdpf84w76C0o0
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -486,7 +487,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 18:27 | Modificado después de enviarlo: hay que pedir la aceptación otra v
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 18:57 | Modificado después de enviarlo: hay que pedir la aceptación otra v
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -535,3 +536,68 @@
 - BIEN: L copia con enlace: el bueno entra y el mal formado se quita
 - BIEN: L la clave de firma no va en los datos que se exportan
 - BIEN: L tras cerrar y abrir, el enlace sigue
+
+## v52_condiciones_del_enlace.py
+
+60 casos. Errores de consola: []
+
+- BIEN: 1 crear enlaces: 5 por minuto y luego se corta
+- BIEN: 1 probar claves al azar también se corta
+- BIEN: 1 ver: 40 por minuto, más que crear
+- BIEN: 1 firmar: 10 por minuto
+- BIEN: 1 con la clave filtrada, como mucho 50 enlaces nuevos al día
+- BIEN: 1 una operación inventada no hace nada
+- BIEN: 2 el servidor no escribe registros y los de Cloudflare van apagados
+- BIEN: 2 el servidor solo exporta funciones: con otra cosa Cloudflare no lo arranca
+- BIEN: 2 la página solo puede conectar con la dirección del servidor; hoy, con ninguna
+- BIEN: 1 el cliente ve «demasiados intentos», no que el enlace no existe Demasiados intentos seguidos
+- BIEN: 1   y al volver a probar, se abre
+- BIEN: 1 la empresa ve que hay demasiados seguidos
+- BIEN: 1 clave de 9 caracteres: no vale
+- BIEN: 1 clave de 52 caracteres: no vale
+- BIEN: 1 clave de 32 caracteres: vale
+- BIEN: 1 «Crear una clave nueva»: 43 caracteres al azar, guardada y copiada
+- BIEN: 1 al cambiar la clave, el enlace ya enviado se firma y se recoge igual
+- BIEN: 5 al recoger la firma, recuerda exportar copia
+- BIEN: 6 en modo prueba, un presupuesto normal no puede mandar enlace
+- BIEN: 6 crea uno de prueba con número aparte y sin tocar los demás
+- BIEN: 6 y hace el viaje entero: enlace, firma y recogida BCN PRUEBA
+- BIEN: 6 no cuenta en el resumen
+- BIEN: 6 duplicarlo da uno normal, que no puede mandar enlace
+- BIEN: 3 aviso de privacidad completo, antes de firmar
+- BIEN: 3   y va por encima del botón de firmar
+- BIEN: 3 queda guardado qué texto leyó borrador-2026-12-27
+- BIEN: 3 sin teléfono ni correo de la empresa no se crea el enlace
+- BIEN: 4 enviado sin firma, cambian los datos del cliente: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 enviado sin firma, cambian los datos de tu empresa: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 enviado sin firma, cambian las condiciones: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 enviado, cambia el logo: igual
+- BIEN: 4 aceptado sin firma, cambian los datos del cliente: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 aceptado sin firma, cambian los datos de tu empresa: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 aceptado sin firma, cambian las condiciones: avisa y, si digo que no, nada cambia
+- BIEN: 4   si confirmo, vuelve a borrador y queda en el historial
+- BIEN: 4 aceptado, cambia el logo: igual
+- BIEN: 4 borrador: no avisa ni cambia de estado
+- BIEN: 4 rechazado: no avisa ni cambia de estado
+- BIEN: 4 cambiar algo que el cliente no lee no avisa
+- BIEN: 4 cambian las condiciones: lo firmado sigue firmado con las suyas y lo enviado vuelve a borrador
+- BIEN: 4 cambia la empresa: un solo aviso para los dos
+- BIEN: 4 aceptado por mensaje desde borrador: guarda fecha y hora, total y huella
+- BIEN: 4 aceptado por mensaje desde enviado: guarda fecha y hora, total y huella
+- BIEN: 4 aceptado por mensaje desde sin: guarda fecha y hora, total y huella
+- BIEN: 4 cambiar solo el extra no la invalida
+- BIEN: 4 cambiar el precio la quita
+- BIEN: 4 si digo que no, no se marca
+- BIEN: 4 sin mano de obra no se da por aceptado
+- BIEN: 4 el PDF lleva número e importe total en la frase
+- BIEN: 4 al importar, la buena entra y la mal formada se quita
+- BIEN: 4 duplicar no arrastra la aceptación
+- BIEN: 5 copia sin enlaces abiertos: sin aviso nuevo
+- BIEN: 5 con un enlace abierto: avisa de que la copia es como una llave y se puede parar
+- BIEN: 5 la copia lleva el enlace y no la clave de la empresa
+- BIEN: 5 y en Mi empresa se ve el aviso junto a Exportar
