@@ -29,7 +29,6 @@ function asegurarSistemas() {
         (s.lineas || []).forEach(l => { if (l.por === 'altoL') l.por = 'altoFondo'; });
     });
 }
-asegurarSistemas();
 
 const materialPorId = (id) => db.materiales.find(m => m.id === id);
 const dtoDe = (m) => (m.dto === null || m.dto === undefined || m.dto === '') ? (Number(db.ajustes.dtoMateriales) || 0) : (Number(m.dto) || 0);
@@ -83,17 +82,53 @@ window.calcSistema = calcSistema;
 
 // ---------- Mano de obra a cero ----------
 // Un sistema con todos los materiales valorados y la mano de obra a 0 no da precio: sería presupuestar solo el material
+// En lo demás (faltan precios, solo montaje, solo encintado, sin material) el precio lo pone el usuario y se comprueba con lo que se sepa
 const soloMaterial = (c) => !c.faltan && c.mat > 0 && !(c.mo > 0);
-const sistemaGuardado = (l) => l.sistema ? db.sistemas.find(s => s.tipo === l.tipo && s.nombre.toLowerCase() === String(l.sistema.nombre).toLowerCase()) : null;
-// Líneas de antes de la versión 38 con el precio pelado del material: no se tocan, solo se avisa
-function precioSoloMaterial(l) {
-    if (l.faltaMO || l.moOK || l.alcance || l.soloMO || !(l.precio > 0)) return null;
-    const s = sistemaGuardado(l); if (!s) return null;
-    const c = calcSistema(s, l); return soloMaterial(c) && l.precio <= c.precio + 0.005 ? { mat: c.precio, margen: c.margen } : null;
+// El sistema de una línea, aunque luego se haya renombrado: por su identificador, por su nombre o, en líneas antiguas, por llevar los mismos materiales
+const sistemaGuardado = (l) => {
+    const f = l.sistema; if (!f) return null;
+    const v = db.sistemas.filter(s => s.tipo === l.tipo), n = String(f.nombre).toLowerCase(), son = (x) => x.map(m => m.matId || m.id).sort().join();
+    return (f.sid && v.find(s => s.id === f.sid)) || v.find(s => s.nombre.toLowerCase() === n) || (!f.sid && f.mats && v.find(s => String(s.ref || '').toLowerCase() === n || son(s.lineas || []) === son(f.mats))) || null;
+};
+// Material que hay en una unidad de esta medida, con los precios de hoy y el margen. Sale de los materiales guardados en la línea:
+// da igual si el sistema se ha renombrado o borrado
+function materialDeLinea(l) {
+    const s = l.sistema; if (!s || !(s.mats || []).length || l.tipo === 'cantoneras' || !tipoSistemaValido(l.tipo) || !(l.cantidad > 0)) return null;
+    const g = sistemaGuardado(l), mo = g ? Number(g.manoObra) || 0 : 0, margen = Number(g ? g.margen : s.margen != null ? s.margen : db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20) || 0; // sin sistema ni margen guardado: el habitual
+    if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan) return { mat: redondear((c.mat + c.extras) * (1 + margen / 100)), margen, mo, faltan: 0 }; }
+    let mat = 0, faltan = 0;
+    matsDeLinea(l, s).forEach(m => {
+        if (!entraMaterial(l, m, false)) return;
+        const x = materialPorId(m.id); if (!x || !(Number(x.pvp) > 0)) { faltan++; return; }
+        mat += m.c * (m.por || l.alcance ? baseMedida(m.por, l) / l.cantidad : 1) * netoMaterial(x);
+    });
+    return { mat: redondear(mat * (1 + margen / 100)), margen, mo, faltan };
 }
+// El precio no pasa del material, o es clavado al del material en una partida sin material: falta la mano de obra
+function precioSoloMaterial(l, k) {
+    if (l.faltaMO || l.moOK || !(l.precio > 0)) return null;
+    k = k || materialDeLinea(l); if (!k || !(k.mat > 0)) return null;
+    if (l.soloMO) return !k.faltan && Math.abs(l.precio - k.mat) <= 0.005 ? { mat: 0, margen: 0, igual: true } : null;
+    return l.precio <= k.mat + 0.005 ? { mat: k.mat, margen: k.margen, faltan: k.faltan } : null;
+}
+// Con material sin valorar y el sistema sin mano de obra no se puede comprobar: hace falta que el usuario lo confirme una vez
+const dudaMO = (l) => {
+    if (l.faltaMO || l.moOK || l.soloMO || l.alcance === 'encintado' || !(l.precio > 0)) return false;
+    const k = materialDeLinea(l); return !!k && k.faltan > 0 && !(k.mo > 0) && !precioSoloMaterial(l, k) && !moVista(l, l.precio);
+};
+const claveMO = (l) => l.tipo + '|' + l.tarea + '|' + claveModo(modoDeLinea(l));
+const moVista = (l, precio) => { const p = (db.ajustes.moVista || {})[claveMO(l)]; return p > 0 && precio >= p; };
+const apuntarMOVista = (l, precio) => { (db.ajustes.moVista || (db.ajustes.moVista = {}))[claveMO(l)] = precio; asegurarGuardado(true); };
+window.siLlevaMO = (id) => { const l = lineaDe(id); if (!l) return; l.moOK = true; apuntarMOVista(l, l.precio); guardarBorrador(); renderMedidas(); };
 const uLinea = (l) => l.unidad || (CONFIG_MEDIDAS[l.tipo] || {}).u || 'm²';
 const htmlFaltaLinea = (l) => {
-    const f = l.faltaMO || precioSoloMaterial(l); if (!f) return '';
+    const f = l.faltaMO || precioSoloMaterial(l);
+    if (!f) return !dudaMO(l) ? '' : `<div class="aviso-l aviso-mo"><span><b>⚠ ¿Lleva tu mano de obra?</b> Faltan precios de materiales y el sistema tiene la mano de obra a 0: no puedo comprobarlo.</span>
+        <button onclick="siLlevaMO(${l.id})">Sí, ${fNum(l.precio)} €/${uLinea(l)} ya la lleva</button><button onclick="editarLinea(${l.id})">No, corregir el precio</button></div>`;
+    if (!(f.mat > 0)) return `<div class="aviso-l aviso-mo"><span><b>⚠ Falta el precio de tu trabajo.</b> ${l.faltaMO ? 'Esta partida no suma.' : 'El precio puesto es justo el del material, y esta partida va sin material.'}</span>
+        <button onclick="ponerManoObra(${l.id})">Poner el precio de mi trabajo</button>${l.faltaMO ? '' : `<button onclick="confirmarSinMO(${l.id})">El precio está bien</button>`}</div>`;
+    if (f.faltan) return `<div class="aviso-l aviso-mo"><span><b>⚠ Falta mano de obra.</b> ${l.faltaMO ? 'Esta partida no suma.' : `${fNum(l.precio)} €/${uLinea(l)} no pasa del material.`} El material son al menos ${fNum(f.mat)} €/${uLinea(l)}, sin contar ${f.faltan} sin precio.</span>
+        <button onclick="ponerPrecioFinal(${l.id})">Poner yo el precio completo</button></div>`;
     return `<div class="aviso-l aviso-mo"><span><b>⚠ Falta mano de obra.</b> ${l.faltaMO ? `Esta partida no suma. Solo el material son ${fNum(f.mat)} €/${uLinea(l)}.` : `${fNum(l.precio)} €/${uLinea(l)} no pasa del material de tu sistema.`}</span>
         <button onclick="ponerManoObra(${l.id})">Poner la mano de obra</button><button onclick="ponerPrecioFinal(${l.id})">Poner yo el precio completo</button><button onclick="confirmarSinMO(${l.id})">Dejarla sin mano de obra</button></div>`;
 };
@@ -102,15 +137,15 @@ window.htmlFaltaMO = (lineas) => {
     return `<p class="total-falta">⚠ El total no está completo: ${n === 1 ? '1 partida no suma' : n + ' partidas no suman'} porque falta la mano de obra.</p>`;
 };
 function cerrarPrecioLinea(l, precio, sinMO) {
-    l.precio = redondear(precio); l.subtotal = redondear(l.cantidad * l.precio); delete l.faltaMO; if (sinMO) l.moOK = true; else delete l.moOK;
+    l.precio = redondear(precio); l.subtotal = redondear(l.cantidad * l.precio); delete l.faltaMO; delete l.difAplicada; if (sinMO) l.moOK = true; else delete l.moOK;
     obraEnCurso.totalManual = null; guardarBorrador(); renderMedidas();
 }
 const lineaDe = (id) => obraEnCurso.lineas.find(x => x.id === id);
 window.ponerManoObra = (id) => {
     const l = lineaDe(id), f = l && (l.faltaMO || precioSoloMaterial(l)); if (!f) return;
-    const s = sistemaGuardado(l), u = uLinea(l), t = prompt(`Mano de obra en €/${u}. Se suma al material${f.margen ? ` y lleva tu margen del ${aTexto(f.margen)} %` : ''}.`, s && s.manoObra > 0 ? aTexto(s.manoObra) : ''); if (t === null) return;
+    const s = sistemaGuardado(l), u = uLinea(l), t = prompt(!(f.mat > 0) ? `Precio de tu trabajo en €/${u}, sin material.` : `Mano de obra en €/${u}. Se suma al material${f.margen ? ` y lleva tu margen del ${aTexto(f.margen)} %` : ''}.`, s && s.manoObra > 0 ? aTexto(s.manoObra) : ''); if (t === null) return;
     const mo = numDec(t); if (!(mo > 0)) return alert('Escribe un importe mayor que 0.');
-    if (s && !(Number(s.manoObra) > 0) && confirm(`¿Guardar ${fNum(mo)} €/${(CONFIG_MEDIDAS[l.tipo] || {}).u} de mano de obra también en tu sistema «${s.nombre}» para las próximas veces?`)) { s.manoObra = mo; asegurarGuardado(); }
+    if (s && f.mat > 0 && !l.alcance && !(Number(s.manoObra) > 0) && confirm(`¿Guardar ${fNum(mo)} €/${(CONFIG_MEDIDAS[l.tipo] || {}).u} de mano de obra también en tu sistema «${s.nombre}» para las próximas veces?`)) { s.manoObra = mo; asegurarGuardado(); }
     cerrarPrecioLinea(l, f.mat + mo * (1 + (Number(f.margen) || 0) / 100));
     recordarPrecio(l.tipo, l.tarea, l.precio, claveModo(modoDeLinea(l)));
 };
@@ -119,21 +154,67 @@ window.ponerPrecioFinal = (id) => {
     const t = prompt(`Tu precio completo en €/${uLinea(l)}, con material y mano de obra.`, ''); if (t === null) return;
     const p = numDec(t); if (!(p > 0)) return alert('Escribe un precio mayor que 0.');
     const corto = p <= f.mat; if (corto && !confirm(`${fNum(p)} € no pasa del material, que ya son ${fNum(f.mat)}. ¿Es correcto?`)) return;
-    cerrarPrecioLinea(l, p, corto);
+    cerrarPrecioLinea(l, p, corto || f.faltan > 0); if (f.faltan && !corto) apuntarMOVista(l, p);
     if (!corto) recordarPrecio(l.tipo, l.tarea, l.precio, claveModo(modoDeLinea(l)));
 };
 window.confirmarSinMO = (id) => {
     const l = lineaDe(id), f = l && (l.faltaMO || precioSoloMaterial(l)); if (!f) return;
     const p = l.faltaMO ? f.mat : l.precio;
+    if (f.igual) { if (confirm(`¿${fNum(p)} €/${uLinea(l)} es el precio de tu trabajo, sin material?`)) cerrarPrecioLinea(l, p, true); return; }
     if (confirm(`La partida se queda en ${fNum(p)} €/${uLinea(l)}, solo el material. Tu trabajo no se cobra en ella.\n\n¿Seguro?`)) cerrarPrecioLinea(l, p, true);
 };
-// Puerta única antes del PDF y de la firma
-window.manoObraLista = (p, que) => {
+// ---------- Precio y compra real ----------
+// El precio del sistema sale de consumos medios. Aquí se compara, en euros, con lo que piden las medidas reales de la partida.
+// No se toca ningún precio: se marca la partida y el usuario decide si suma la diferencia
+const nMedida = (n, u) => fNum(n) + ' ' + (u === 'ml' ? 'm' : uTxt(u));
+function faltaPrecio(l) {
+    if (!l.sistema || !(l.sistema.mats || []).length || l.soloMO || l.alcance === 'encintado' || l.faltaMO || !tipoSistemaValido(l.tipo) || l.tipo === 'cantoneras' || !(l.cantidad > 0)) return null;
+    const det = [], sin = []; let mas = 0, valorados = 0;
+    matsDeLinea(l, l.sistema).forEach(m => {
+        if (!entraMaterial(l, m, false)) return;
+        const real = medidaReal(l, l.sistema, m).q, cobra = m.c * (m.por ? baseMedida(m.por, l) : l.cantidad), x = materialPorId(m.id), neto = x ? netoMaterial(x) : 0;
+        if (neto > 0) { mas += (real - cobra) * neto; valorados++; }
+        if (real - cobra > 0.005) (neto > 0 ? det : sin).push({ n: m.n, u: m.u, real, cobra });
+    });
+    if (!det.length && !(sin.length && valorados)) return null;
+    const g = sistemaGuardado(l), margen = Number(g ? g.margen : l.sistema.margen) || 0;
+    let eur = redondear(mas * (1 + margen / 100)) - (l.difAplicada || 0);
+    if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan && c.mo > 0) eur = Math.min(eur, c.precio * l.cantidad + redondear(mas * (1 + margen / 100)) - l.subtotal); } // tu precio ya cubre todo o parte
+    eur = redondear(eur);
+    return eur > 0 ? { eur, det, sin, margen } : sin.length && !l.difAplicada ? { eur: 0, det: [], sin, margen } : null;
+}
+const precioConDif = (l, eur) => Math.ceil(Number(((l.subtotal + eur) / l.cantidad * 100).toFixed(4))) / 100; // hacia arriba, para cubrirla entera
+const htmlFaltaPrecio = (l) => {
+    const f = faltaPrecio(l); if (!f) return '';
+    const uno = (d) => `<br>${esc(d.n)}: la obra pide ${nMedida(d.real, d.u)} y el precio cuenta ${nMedida(d.cobra, d.u)}.`, u = uLinea(l);
+    if (!f.eur) return `<div class="aviso-l"><span>La obra pide más material del que cuenta el precio medio.${f.sin.map(uno).join('')}<br>Ponle precio en «Mis materiales y precios» y te digo cuánto es en euros.</span></div>`;
+    return `<div class="aviso-l aviso-dif"><span><b>⚠ El precio se queda corto en ${fNum(f.eur)} €</b>${f.margen ? `, con tu margen del ${aTexto(f.margen)} %` : ''}.${f.det.concat(f.sin).map(uno).join('')}${f.sin.length ? `<br>Sin contar ${f.sin.length === 1 ? 'el material' : 'los ' + f.sin.length + ' materiales'} sin precio.` : ''}</span>
+        <button onclick="aplicarDiferencia(${l.id})">Sumar ${fNum(f.eur)} € al precio<small>de ${fNum(l.precio)} a ${fNum(precioConDif(l, f.eur))} €/${u}</small></button></div>`;
+};
+window.aplicarDiferencia = (id) => {
+    const l = lineaDe(id), f = l && faltaPrecio(l); if (!f || !f.eur) return;
+    l.precio = precioConDif(l, f.eur); l.subtotal = redondear(l.cantidad * l.precio); l.difAplicada = redondear((l.difAplicada || 0) + f.eur);
+    obraEnCurso.totalManual = null; guardarBorrador(); renderMedidas();
+};
+window.htmlPreciosCortos = (lineas) => {
+    const v = lineas.map(faltaPrecio).filter(f => f && f.eur); if (!v.length) return '';
+    return `<p class="total-falta aviso-dif">⚠ ${v.length === 1 ? '1 partida tiene' : v.length + ' partidas tienen'} el precio por debajo de lo que pide la obra: faltan ${fNum(v.reduce((a, f) => a + f.eur, 0))} €. Está marcado en cada partida.</p>`;
+};
+
+// Puerta única antes del PDF y de la firma. Lo que ya se ha confirmado al guardar no se pregunta dos veces seguidas
+let puertaPasada = '';
+window.manoObraLista = (p, que, nuevo) => {
+    const h = huella(p.lineas); if (puertaPasada === h) { puertaPasada = ''; return true; }
     const lista = (v) => v.map(l => '• ' + tituloLinea(l) + (l.zona ? ' (' + l.zona + ')' : '')).join('\n');
     const faltan = p.lineas.filter(l => l.faltaMO);
-    if (faltan.length) { alert(`No saco ${que}: falta la mano de obra y estas partidas no suman.\n\n${lista(faltan)}\n\nEl presupuesto está guardado. Toca «Abrir y modificar» y pon la mano de obra.`); return false; }
-    const dudas = p.firma ? [] : p.lineas.filter(precioSoloMaterial);
-    return !dudas.length || confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no pasa del material. Parece que falta la mano de obra.\n\n${lista(dudas)}\n\n¿Seguir de todas formas?`);
+    if (faltan.length) { alert(`No saco ${que}: falta la mano de obra y estas partidas no suman.\n\n${lista(faltan)}\n\n${nuevo ? 'No se ha gastado número de presupuesto. La medición sigue abierta: pon la mano de obra y vuelve a pulsar PDF.' : 'El presupuesto está guardado. Toca «Abrir y modificar» y pon la mano de obra.'}`); return false; }
+    if (p.firma) return true;
+    const dudas = p.lineas.filter(l => precioSoloMaterial(l)), sinVer = p.lineas.filter(dudaMO), cortos = p.lineas.map(l => ({ l, f: faltaPrecio(l) })).filter(x => x.f && x.f.eur);
+    if (dudas.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no pasa del material. Parece que falta la mano de obra.\n\n${lista(dudas)}\n\n¿Seguir de todas formas?`)) return false;
+    if (sinVer.length && !confirm(`Revisa antes de sacar ${que}: en estas partidas faltan precios de materiales y no puedo comprobar que lleven tu mano de obra.\n\n${lista(sinVer)}\n\n¿La llevan?`)) return false;
+    if (cortos.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas está por debajo de lo que pide la obra.\n\n${cortos.map(x => '• ' + tituloLinea(x.l) + (x.l.zona ? ' (' + x.l.zona + ')' : '') + ': faltan ' + fNum(x.f.eur) + ' €').join('\n')}\n\nPuedes sumarlo con el botón de cada partida.\n\n¿Seguir con el precio como está?`)) return false;
+    if (nuevo) puertaPasada = h;
+    return true;
 };
 window.sistemasDeTipo = (t) => (db.sistemas || []).filter(s => s.tipo === t);
 
@@ -263,8 +344,40 @@ window.abrirSistema = (id) => {
     sisEd = clonar(s); sisBase = huella(s); irAPantalla('sistema'); renderEditorSistema();
 };
 
+// De aquí salen los montantes contados y los avisos de altura: se guardan en el sistema, no dependen de cómo se llame
+const llevaMontante = (s) => (s.lineas || []).some(l => { const m = materialPorId(l.matId); return m && /^montante/i.test(nomTec({ n: m.nombre, u: m.unidad, b: l.b })); });
+const conGeo = (s) => TIPOS_DE_PIE.includes(s.tipo) || (s.tipo === 'techos' && !!dato(s, 'luz'));
+function avisosGeo(s) {
+    if (!conGeo(s)) return [];
+    const paso = pasoDe(s), nom = pasoDe(s.nombre), r = [];
+    if (llevaMontante(s) && !paso) r.push('Sin la separación, los montantes salen por consumo medio: no se cuentan uno a uno y pueden faltar.');
+    if (!llevaMontante(s) && paso && !refDe(s)) r.push('Ningún material se reconoce como montante, así que no se cuentan. Su nombre tiene que empezar por «Montante» y llevar el ancho: Montante 48.');
+    if (nom && paso && nom !== paso) r.push(`El nombre dice a ${nom * 1000} y la separación puesta es ${paso * 1000}. Vale la puesta aquí.`);
+    if (llevaMontante(s) && ['tabiques', 'trasdosados'].includes(s.tipo) && !alturaMax(s)) r.push('Sin la altura máxima no te aviso si la pared es demasiado alta.');
+    return r;
+}
+function htmlGeo(s) {
+    if (!conGeo(s)) return '';
+    const paso = pasoDe(s), alt = alturaMax(s), luz = dato(s, 'luz'), mult = dato(s, 'mult') || 1;
+    const sel = (t, k, v, ops) => `<label class="field"><span>${t}</span><select class="input" onchange="sisGeo('${k}', this.value)">${ops.map(([x, n]) => `<option value="${x}" ${Number(x) === Number(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    return `<div class="group" id="sis-geo"><h3>Montantes y altura</h3><p class="small" style="margin:0 0 6px">Van guardados en el sistema: puedes cambiarle el nombre sin perderlos.</p>
+        ${sel('Separación entre montantes', 'paso', paso, [[0, 'Sin indicar'], [0.4, '400 mm'], [0.5, '500 mm'], [0.6, '600 mm']].concat(paso && ![0.4, 0.5, 0.6].includes(paso) ? [[paso, paso * 1000 + ' mm']] : []))}
+        ${sel('Montantes en cada posición', 'mult', mult, [[1, 'Uno'], [2, 'Dos (en H, en cajón o doble estructura)']])}
+        ${s.tipo === 'tabiques' ? sel('Estructura', 'dob', doble(s), [[1, 'Una'], [2, 'Doble (dos canales en el suelo)']]) : ''}
+        ${s.tipo === 'techos' ? `<label class="field"><span>Ancho máximo sin cuelgues (m)</span><input inputmode="decimal" value="${aTexto(luz)}" oninput="sisGeo('luz', this.value)"></label>`
+        : `<label class="field"><span>Altura máxima (m), según el fabricante</span><input inputmode="decimal" value="${alt ? aTexto(alt[0]) : ''}" placeholder="Sin indicar" oninput="sisGeo('alt', this.value)"></label>`}
+        <div id="sis-geo-aviso"></div></div>`;
+}
+window.sisGeo = (k, v) => {
+    const n = numDec(v);
+    if (k === 'alt') { const a = alturaMax(sisEd); sisEd.alt = n > 0 ? (a && a[0] === n ? a.slice() : [n]) : []; }
+    else if (k === 'luz') { if (n > 0) sisEd.luz = n; } else sisEd[k] = n;
+    pintarAvisoGeo();
+};
+const pintarAvisoGeo = () => { const el = document.getElementById('sis-geo-aviso'); if (el) el.innerHTML = avisosGeo(sisEd).map(t => `<p class="falta-mo">⚠ ${esc(t)}</p>`).join(''); };
+
 function renderEditorSistema() {
-    const u = unidadSis();
+    const u = unidadSis(), ref = refDe(sisEd), dif = cambiosTabla(sisEd);
     document.getElementById('sistema-titulo').textContent = sisEd.id ? 'Editar sistema' : 'Nuevo sistema';
     const lineas = sisEd.lineas.map((l, i) => {
         const m = materialPorId(l.matId);
@@ -282,9 +395,11 @@ function renderEditorSistema() {
         <label class="field"><span>Se ofrece al medir en</span><select id="sis-tipo" class="input" onchange="sisEd_set('tipo', this.value); renderEditorSistema()">
             ${TIPOS_SISTEMA().map(t => `<option value="${t}" ${t === sisEd.tipo ? 'selected' : ''}>${CONFIG_MEDIDAS[t].n} (€/${CONFIG_MEDIDAS[t].u})</option>`).join('')}</select></label>
         <div class="group"><h3>${dependeDeMedidas(sisEd) ? 'Materiales' : 'Materiales por ' + u}</h3>${dependeDeMedidas(sisEd) ? '<p class="small" style="margin:0 0 6px">Por m², salvo donde se indica.</p>' : ''}
-            ${habitualDe(sisEd.nombre) && habitualDe(sisEd.nombre).fuente ? `<p class="small" style="margin:0 0 6px">Consumos: ${esc(habitualDe(sisEd.nombre).fuente)}.${habitualDe(sisEd.nombre).nota ? ' ' + esc(habitualDe(sisEd.nombre).nota) : ''}</p>` : ''}
+            ${ref && ref.fuente ? `<p class="small" style="margin:0 0 6px">Consumos: ${esc(ref.fuente)}.${ref.nota ? ' ' + esc(ref.nota) : ''}</p>` : ''}
+            ${dif.length ? `<details class="small"><summary>Consumos distintos a los de la tabla (${dif.length})</summary>${dif.map(esc).join('<br>')}<br><button class="btn-link" onclick="sisPonerTabla()">Poner los de la tabla</button></details>` : ''}
             ${lineas || '<p class="small">Añade los materiales y cuánto entra de cada uno por ' + u + '.</p>'}
             <button class="btn btn-light" style="margin-top:10px" onclick="sisElegirMaterial()">+ Añadir material</button></div>
+        ${htmlGeo(sisEd)}
         <div class="group"><h3>Mano de obra y extras</h3>
             ${sisEd.horas ? `<p class="small-p" style="margin-top:0">Referencia: ${aTexto(sisEd.horas)} h de trabajo por ${u} (oficial + ayudante). Multiplícalo por tu coste por hora.</p>` : ''}
             <label class="field"><span>Mano de obra (€/${u})</span><input inputmode="decimal" value="${aTexto(sisEd.manoObra || '')}" placeholder="0" oninput="sisEd_set('manoObra', numDec(this.value))"></label>
@@ -294,11 +409,11 @@ function renderEditorSistema() {
         <div class="total-card" id="sis-resumen"></div>
         <button class="btn btn-primary" style="margin-top:18px" onclick="guardarSistema()">Guardar sistema</button>
         ${sisEd.id ? '<button class="btn btn-light" style="margin-top:10px" onclick="duplicarSistema()">Duplicar</button><button class="btn-link-danger" onclick="borrarSistema()">Borrar este sistema</button>' : ''}`;
-    actualizarResumenSis();
+    actualizarResumenSis(); pintarAvisoGeo();
 }
 window.renderEditorSistema = renderEditorSistema;
 
-window.sisEd_set = (campo, v) => { sisEd[campo] = v; actualizarResumenSis(); };
+window.sisEd_set = (campo, v) => { sisEd[campo] = v; actualizarResumenSis(); if (campo === 'nombre') pintarAvisoGeo(); };
 
 function actualizarResumenSis() {
     const el = document.getElementById('sis-resumen'); if (!el) return;
@@ -347,6 +462,8 @@ window.guardarSistema = () => {
     if (!nombre) { alert('Ponle un nombre al sistema.'); return; }
     if (!sisEd.lineas.length && !(Number(sisEd.manoObra) > 0)) { alert('Añade al menos un material o la mano de obra.'); return; }
     const s = clonar(sisEd); s.nombre = nombre;
+    if (conGeo(s) && llevaMontante(s) && !pasoDe(s) && !confirm('Este sistema lleva montantes y no tiene puesta la separación: no se contarán uno a uno y pueden faltar.\n\n¿Guardarlo así?')) return;
+    completarSistema(s); if (s.tab && ordenada(s.tab) !== ordenada(consumosDe(s))) s.tab = 0; // consumos cambiados a mano: las correcciones de la tabla no lo tocan
     s.extras = s.extras.filter(e => (e.nombre || '').trim() || Number(e.importe) > 0);
     const nuevo = !s.id;
     if (s.id) { const i = db.sistemas.findIndex(x => x.id === s.id); if (i >= 0 && huella(db.sistemas[i]) !== sisBase) return alert('Este sistema se ha cambiado en otra ventana. Para no pisarlo no se ha guardado: pulsa «Duplicar» para guardar lo tuyo como copia, o sal y ábrelo otra vez.'); if (i >= 0) db.sistemas[i] = s; else db.sistemas.push(s); }
@@ -357,7 +474,7 @@ window.guardarSistema = () => {
     irAPantalla('sistemas');
 };
 window.duplicarSistema = () => {
-    const s = clonar(sisEd); s.id = idN(); s.nombre = (s.nombre || 'Sistema') + ' (copia)';
+    const s = clonar(sisEd); s.id = idN(); s.nombre = (s.nombre || 'Sistema') + ' (copia)'; completarSistema(s);
     db.sistemas.push(s); if (!guardarTodo()) return; sisEd = clonar(s); sisBase = huella(s); renderEditorSistema(); window.scrollTo(0, 0);
 };
 window.borrarSistema = () => {
@@ -367,7 +484,8 @@ window.borrarSistema = () => {
 
 // ---------- Al medir: elegir sistema ----------
 const grupoSistema = (n) => {
-    const s = habitualDe(n); if (!s) return 'Tuyos';
+    const s = habitualDe(n) || habitualDe((db.sistemas.find(x => x.nombre === n) || {}).ref); if (!s) return 'Tuyos';
+    n = s.nombre;
     if (s.tipo === 'tabiques') return /2x/.test(n) ? 'Doble estructura' : / en H /.test(n) ? 'Montantes en H' : /3 placas/.test(n) ? 'Tres placas por cara' : /2 placas/.test(n) ? 'Dos placas por cara' : 'Una placa por cara';
     if (s.tipo === 'techos') return s.luz ? 'Sin cuelgues, de pared a pared' : /doble estructura|Sierra/.test(n) ? 'Colgado, doble estructura' : 'Colgado o con maestra';
     if (s.tipo === 'trasdosados') return /autoportante/.test(n) ? 'Autoportante, con montante' : 'Anclado o pegado al muro';
@@ -544,7 +662,7 @@ const PARTIDA_SISTEMAS = [
 // Versión 34: todos los sistemas llevan un 5 % de más en placa, y la cinta y la pasta van por m² de cara vista, con una o más placas.
 // Se corrige una vez en quien ya los tenga cargados; lo que haya cambiado a mano se respeta.
 const CINTA_ANTES = [0.9, 1.3, 1.5, 1.6, 1.65, 1.7, 1.89, 2.6, 3.15, 3.2, 3.78, 6.3], PASTA_ANTES = [0.2, 0.3, 0.36, 0.4, 0.42, 0.423, 0.45, 0.5, 0.6, 0.72, 0.8, 0.81, 0.84, 0.9, 1, 1.1, 1.22];
-(function igualarConsumos() {
+function igualarConsumos() {
     if (db.ajustes.consumos34) return; db.ajustes.consumos34 = true;
     db.sistemas.forEach(s => {
         const p = PARTIDA_SISTEMAS.find(x => x.nombre.toLowerCase() === String(s.nombre).toLowerCase()), pl = p && p.lineas.find(l => /^placa1/.test(l[0])); if (!pl) return;
@@ -556,26 +674,73 @@ const CINTA_ANTES = [0.9, 1.3, 1.5, 1.6, 1.65, 1.7, 1.89, 2.6, 3.15, 3.2, 3.78, 
         const capas = Math.round(pl[1] / 1.05); if (Math.abs(pl[1] - capas * 1.05) > 0.001) return;
         (s.lineas || []).forEach(l => { const m = db.materiales.find(x => x.id === l.matId), c = Number(l.cantidad); if (m && /^placa est/i.test(m.nombre) && (c === capas || (capas === 4 && c === 4.1))) l.cantidad = pl[1]; });
     });
-})();
+}
 
 const tieneSistema = (nombre) => db.sistemas.some(s => s.nombre.toLowerCase() === nombre.toLowerCase());
 window.partidaDeTipo = (t) => PARTIDA_SISTEMAS.filter(p => p.tipo === t && !tieneSistema(p.nombre));
 
 // Añade un sistema habitual con sus materiales (sin precio). Si un material ya existe con el mismo nombre, se reutiliza.
+const materialPartida = (k) => db.materiales.find(x => x.nombre.toLowerCase() === PARTIDA_MATERIALES[k][0].toLowerCase());
+function idDePartida(k) {
+    const [nombre, unidad] = PARTIDA_MATERIALES[k];
+    let m = materialPartida(k);
+    if (!m) { m = { id: idN(), nombre, unidad, pvp: 0, dto: null }; db.materiales.push(m); }
+    return m.id;
+}
 function anadirPartida(p) {
-    const idDe = (k) => {
-        const [nombre, unidad] = PARTIDA_MATERIALES[k];
-        let m = db.materiales.find(x => x.nombre.toLowerCase() === nombre.toLowerCase());
-        if (!m) { m = { id: idN(), nombre, unidad, pvp: 0, dto: null }; db.materiales.push(m); }
-        return m.id;
-    };
     const margen = db.ajustes.margenSistemas != null ? db.ajustes.margenSistemas : 20;
-    const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q, por]) => Object.assign({ matId: idDe(k), cantidad: q }, por ? { por } : {})) };
+    const s = { id: idN(), nombre: p.nombre, tipo: p.tipo, horas: p.horas, manoObra: 0, extras: [], margen, lineas: p.lineas.map(([k, q, por]) => Object.assign({ matId: idDePartida(k), cantidad: q }, por ? { por } : {})) };
     if (p.forma) s.forma = p.forma;
     ['mult', 'alt', 'luz'].forEach(k => { if (p[k]) s[k] = p[k]; });
-    db.sistemas.push(s);
+    db.sistemas.push(s); completarSistema(s);
     return s;
 }
+
+// ---------- Datos propios de cada sistema y correcciones de la tabla ----------
+// paso: separación de montantes · alt: altura máxima · mult: montantes por posición · dob: estructuras · luz: ancho sin cuelgues
+// ref: sistema habitual del que sale, aunque se renombre · tab y geo0: lo que decía la tabla al cargarlo (0 = consumos cambiados a mano)
+const CLAVES_GEO = ['paso', 'alt', 'mult', 'dob', 'luz'];
+const geoDe = (p) => ({ paso: pasoDe(p.nombre), alt: alturaMax({ nombre: p.nombre, alt: p.alt }) || undefined, mult: p.mult || 1, dob: /\b2x\d/i.test(p.nombre) ? 2 : 1, luz: p.luz });
+const ordenada = (v) => JSON.stringify(v.map(x => [x[0], Number(x[1])].concat(x[2] ? [x[2]] : [])).sort((a, b) => a[0] < b[0] ? -1 : 1));
+const consumosDe = (s) => (s.lineas || []).map(l => { const m = materialPorId(l.matId), n = String(m ? m.nombre : '').toLowerCase(), k = l.k || Object.keys(PARTIDA_MATERIALES).find(x => PARTIDA_MATERIALES[x][0].toLowerCase() === n); return [k || '?' + l.matId, l.cantidad, l.por]; });
+const refDe = (s) => s.ref ? habitualDe(s.ref) : habitualDe(s.nombre);
+function completarSistema(s) {
+    const p = refDe(s);
+    if (p && !s.ref) s.ref = p.nombre;
+    if (s.paso == null) { const v = pasoDe(s.nombre); if (v || p) s.paso = v; }
+    if (s.dob == null) s.dob = doble(s);
+    if (s.alt == null) { const v = alturaMax(s) || (p && alturaMax(p)); if (v) s.alt = v.slice(); }
+    if (p) ['mult', 'luz'].forEach(k => { if (s[k] == null && p[k]) s[k] = p[k]; });
+    (s.lineas || []).forEach(l => { const m = materialPorId(l.matId); if (m && formatoDe(m.nombre, m.unidad)) l.b = m.nombre; });
+    if (!p) return;
+    const mios = ordenada(consumosDe(s)), hoy = ordenada(p.lineas);
+    // Cargado antes de la versión 44: si coincide con la tabla de entonces, no está cambiado a mano (hasta el 29/10 no llevaba fijaciones)
+    if (s.tab === undefined) s.tab = mios === hoy || mios === ordenada(p.lineas.filter(x => x[0] !== 'fij')) ? consumosDe(s).map(x => x.filter(y => y !== undefined)) : 0;
+    if (s.tab) { (s.lineas || []).forEach((l, i) => { if (!l.k) { const k = consumosDe(s)[i][0]; if (k[0] !== '?') l.k = k; } }); }
+    const g = geoDe(p); if (!s.geo0) s.geo0 = g;
+    CLAVES_GEO.forEach(k => { const a = JSON.stringify(s.geo0[k]); if (a !== JSON.stringify(g[k]) && JSON.stringify(s[k]) === a) s[k] = clonarGeo(g[k]); });
+    s.geo0 = g;
+    if (!s.tab || ordenada(s.tab) !== mios || mios === hoy) return;
+    // Un material nuevo sin precio dejaría el sistema sin precio: entonces no se cambia solo, se avisa en el editor
+    const nuevos = p.lineas.filter(x => !s.lineas.some(l => l.k === x[0])), sinPrecio = nuevos.some(x => !(Number((materialPartida(x[0]) || {}).pvp) > 0));
+    if (sinPrecio && !calcSistema(s).faltan) return;
+    ponerTabla(s, p);
+}
+const clonarGeo = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+// Pone los consumos de la tabla. Ni los precios, ni la mano de obra, ni el margen se tocan
+function ponerTabla(s, p) {
+    const de = consumosDe(s);
+    s.lineas = p.lineas.map(([k, q, por]) => { const i = de.findIndex(x => x[0] === k), v = i >= 0 ? s.lineas[i] : { matId: idDePartida(k) }, l = { matId: v.matId, k, cantidad: q }, m = materialPorId(v.matId); if (por) l.por = por; if (m && formatoDe(m.nombre, m.unidad)) l.b = m.nombre; else if (v.b) l.b = v.b; return l; });
+    s.tab = p.lineas.map(x => x.slice());
+}
+// Diferencias entre los consumos de un sistema y la tabla de hoy, para enseñarlas en el editor
+function cambiosTabla(s) {
+    const p = refDe(s); if (!p) return [];
+    const mios = consumosDe(s), n = (k) => PARTIDA_MATERIALES[k] ? PARTIDA_MATERIALES[k][0] : 'otro material';
+    return p.lineas.filter(x => { const m = mios.find(y => y[0] === x[0]); return !m || Number(m[1]) !== x[1] || (m[2] || '') !== (x[2] || ''); }).map(x => { const m = mios.find(y => y[0] === x[0]); return `${n(x[0])}: ${m ? 'tienes ' + aTexto(m[1]) + ' y la tabla dice ' : 'la tabla lleva '}${aTexto(x[1])}`; });
+}
+window.sisPonerTabla = () => { const p = refDe(sisEd); if (p && confirm('Se ponen los consumos de la tabla en este sistema. Tus precios, la mano de obra y el margen no cambian.\n\n¿Seguir?')) { ponerTabla(sisEd, p); renderEditorSistema(); } };
+window.prepararSistemas = () => { asegurarSistemas(); igualarConsumos(); db.sistemas.forEach(completarSistema); };
 
 // Añade todos los sistemas habituales que falten. No toca lo que ya tienes.
 window.cargarSistemasPartida = () => {
@@ -600,8 +765,8 @@ window.cerrarAvisoSistemas = () => { marcarAvisoSistemasVisto(); renderAvisoSist
 // ---------- Lista de materiales de la obra (para pedir al almacén, sin precios) ----------
 // Al medir se guarda en la línea una foto de los consumos: si luego cambias o borras el sistema, la lista no cambia.
 window.fotoSistema = (s) => ({
-    nombre: s.nombre, forma: s.tipo === 'cajones' ? s.forma : undefined, mult: s.mult, alt: s.alt, luz: s.luz,
-    mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0, por: l.por } : null; }).filter(Boolean)
+    nombre: s.nombre, sid: s.id, margen: Number(s.margen) || 0, forma: s.tipo === 'cajones' ? s.forma : undefined, paso: s.paso, dob: s.dob, mult: s.mult, alt: s.alt, luz: s.luz,
+    mats: (s.lineas || []).map(l => { const m = materialPorId(l.matId); return m ? { id: m.id, n: m.nombre, u: m.unidad, c: Number(l.cantidad) || 0, por: l.por, b: l.b } : null; }).filter(Boolean)
 });
 
 // Solo encintado: por m² de cara, 1,5 m de cinta y 0,46 kg de pasta (Q2, ficha Pladur LU), igual en todos. El tabique lleva dos caras.
@@ -691,22 +856,28 @@ function piezasPara(metros, altura, largo) {
 
 // ---------- Datos del sistema para contar montantes y avisar ----------
 const habitualDe = (nombre) => PARTIDA_SISTEMAS.find(p => p.nombre.toLowerCase() === String(nombre || '').toLowerCase());
-const pasoDe = (n) => { const m = / a (400|500|600)\b/i.exec(n || ''); return m ? Number(m[1]) / 1000 : 0; };
-const dato = (s, k) => s && s[k] || (habitualDe(s && s.nombre) || {})[k];
+// Separación, altura y conteo van guardados en el sistema. El nombre solo se mira en las medidas de antes de la versión 44
+const pasoDe = (s) => { if (s && typeof s === 'object') { if (s.paso != null) return s.paso; s = s.nombre; } const m = / a (400|500|600)\b/i.exec(s || ''); return m ? Number(m[1]) / 1000 : 0; };
+const dato = (s, k) => s && s[k] != null ? s[k] : (habitualDe(s && s.nombre) || {})[k];
+const doble = (s) => dato(s, 'dob') || (/\b2x\d/i.test(s.nombre) ? 2 : 1); // estructuras seguidas: 1 o 2
+// Un material renombrado sigue contando como lo que es (b = su nombre de catálogo)
+const nomTec = (m) => m.b && !formatoDe(m.n, m.u) ? m.b : m.n;
+// Largos de cada pared (o techo) cuando se ha medido sumando varios: se cuentan por separado
+const panos = (l) => { const a = Number(l.m1) || 0, t = l.tramos || []; return t.length > 1 && Math.abs(t.reduce((x, y) => x + y, 0) - a) < 0.02 ? t : [a]; };
 // Altura máxima de tabique [montante normal, montantes en H]: Knauf W11.es 01/2021, págs. 3 y 4. Trasdosado suelto: W62.es 11/2026
 const ALTURAS = {
     1: { 48: { 600: [2.6, 3], 400: [2.8, 3.35] }, 70: { 600: [3.2, 3.8], 400: [3.55, 4.2] }, 90: { 600: [3.75, 4.45], 400: [4.15, 4.9] } },
     2: { 48: { 600: [3.05, 3.65], 400: [3.4, 4] }, 70: { 600: [3.85, 4.6], 400: [4.25, 5.05] }, 90: { 600: [4.5, 5.35], 400: [4.95, 5.9] } }
 };
 const alturaMax = (s) => {
-    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a;
+    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a[0] ? a : null;
     if (/^Trasdosado autoportante 48\/35 a 400 · 1 placa de 15/i.test(n)) return [2.35, 2.8];
     const m = /^Tabique (?:sencillo|doble) (48|70|90)\b.* a (400|600)\b.*?(\d) placas? de/i.exec(n);
     return m && ALTURAS[m[3]] ? ALTURAS[m[3]][m[1]][m[2]] : null;
 };
 // Refuerzo de cada hueco, ajustable en la lista de materiales: montantes por hueco y lo que dobla el canal a cada lado del dintel
 const ajusteHueco = () => { const a = db.ajustes, n = Number(a.huecoMont), v = Number(a.huecoVuelta); return { mont: a.huecoMont != null && n >= 0 ? n : 2, vuelta: a.huecoVuelta != null && v >= 0 ? v : 0.2 }; };
-const cuentaHuecos = (l) => TIPOS_DE_PIE.includes(l.tipo) && l.alcance !== 'encintado' && !!l.sistema && l.sistema.mats.some(m => /^(montante|canal)/i.test(m.n));
+const cuentaHuecos = (l) => TIPOS_DE_PIE.includes(l.tipo) && l.alcance !== 'encintado' && !!l.sistema && l.sistema.mats.some(m => /^(montante|canal)/i.test(nomTec(m)));
 // Huecos con su ancho y tipo. Si solo se saben los m², se toma el lado del cuadrado y se cuenta dintel y antepecho: que sobre y no falte
 const medidasHuecos = (l) => {
     const med = l.huecosMed || [], li = l.huecosLista || [];
@@ -719,26 +890,38 @@ function canalReal(l, s, n) {
     if (l.tipo === 'techos') {
         if (dato(s, 'luz')) return canal ? { recto: 2 * Math.max(a, b), din: 0 } : null; // sin cuelgues: canal en las dos paredes donde apoyan los montantes
         if (!perfilBorde) return null;
-        const t = (l.tramos || []).length > 1 && Math.abs(l.tramos.reduce((x, y) => x + y, 0) - a) < 0.02 ? l.tramos : [a]; // varios techos sumados: cada uno con su perímetro
-        return { recto: t.reduce((x, y) => x + 2 * (y + b), 0), din: 0 };
+        return { recto: panos(l).reduce( // varios techos sumados: cada uno con su perímetro
+            (x, y) => x + 2 * (y + b), 0), din: 0 };
     }
     if (!TIPOS_DE_PIE.includes(l.tipo) || !(canal || perfilBorde)) return null;
-    const k = /\b2x\d/i.test(s.nombre) ? 2 : 1, aj = ajusteHueco();
+    const k = doble(s), aj = ajusteHueco();
     const din = canal && !perfilBorde ? k * medidasHuecos(l).reduce((x, h) => x + (h.est && !h.t || h.t === 'v' ? 2 : 1) * (h.a + 2 * aj.vuelta), 0) : 0;
     return { recto: 2 * k * a, din };
 }
-// Montantes de un paño contados uno a uno: reparto, el del final y 2 por hueco. El consumo medio se queda corto en paredes pequeñas
+// Montantes contados uno a uno en cada pared: reparto, el del final y 2 por hueco. En una esquina, cada pared lleva el suyo
 function montantesContados(l, s) {
-    const paso = pasoDe(s.nombre), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
+    const paso = pasoDe(s), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
     const k = dato(s, 'mult') || 1, luz = dato(s, 'luz');
     if (l.tipo === 'techos') return luz ? { n: k * (Math.ceil(Math.max(a, b) / paso - 1e-6) + 1), h: Math.min(a, b) } : null; // enteros de pared a pared
     if (!TIPOS_DE_PIE.includes(l.tipo)) return null;
-    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + ajusteHueco().mont * medidasHuecos(l).length), h: b };
+    return { n: k * (panos(l).reduce((x, y) => x + Math.ceil(y / paso - 1e-6) + 1, 0) + ajusteHueco().mont * medidasHuecos(l).length), h: b };
+}
+// Tiras de placa de 1,20 en cada pared. El recorte de una cara se aprovecha en otra de la misma pared, no en la de al lado
+function tirasPlaca(l, m) {
+    const b = Number(l.m2) || 0, hojas = Math.round(m.c / 1.05); // caras por capas; el 5 % de más no cuenta
+    if (!TIPOS_DE_PIE.includes(l.tipo) || l.alcance === 'encintado' || !(l.m1 > 0 && b > 0 && hojas > 0) || m.u !== 'm2' || !/^placa/i.test(nomTec(m))) return 0;
+    const tiras = panos(l).reduce((x, a) => { const ent = Math.floor(a / ANCHO_PLACA + 1e-6), r = a - ent * ANCHO_PLACA; return x + ent * hojas + (r > 0.01 ? Math.ceil(hojas / Math.floor(ANCHO_PLACA / r + 1e-6)) : 0); }, 0);
+    return Math.max(0, tiras - (l.huecosLista || []).reduce((x, h) => x + h, 0) * hojas / (ANCHO_PLACA * b));
+}
+// Lo que pide un material en una medida: por consumo medio y por medidas reales. Vale el que pida más
+function medidaReal(l, s, m) {
+    const n = nomTec(m), medio = m.c * baseMedida(m.por, l), cr = m.u === 'ml' && !m.por ? canalReal(l, s, n) : null, mt = /^montante/i.test(n) ? montantesContados(l, s) : null, ti = tirasPlaca(l, m);
+    return { medio, cr, mt, ti, q: Math.max(medio, cr ? cr.recto + cr.din : mt ? mt.n * mt.h : ti * ANCHO_PLACA * l.m2 || 0) };
 }
 
 // ---------- Tipo de placa: en tabiques, cada cara la suya ----------
 const PLACAS = { h1: 'hidrófuga (verde, H1)', df: 'ignífuga (rosa, DF)', acu: 'acústica', dur: 'alta dureza', multi: 'multiuso (Habito, Diamant, Omnia)' };
-const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(m.n); return m.u === 'm2' && g ? g[1] : ''; };
+const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(nomTec(m)); return m.u === 'm2' && g ? g[1] : ''; };
 // El mismo material aunque se guardara con el nombre de antes: «hidrófuga (H1)», «cortafuego (DF)»
 const nombrePlaca = (n) => n.toLowerCase().replace(/cortafuegos?/, 'ignífuga').replace(/\s*\([^)]*\)/g, '').trim();
 const matsConPlacas = (l, s) => {
@@ -763,7 +946,7 @@ window.textoPlacas = textoPlacas;
 window.avisosLinea = (l) => {
     const s = l.sistema, r = []; if (!s || l.alcance === 'encintado' || !(l.m1 > 0 && l.m2 > 0)) return r;
     const de = (ok, val) => PARTIDA_SISTEMAS.filter(p => p.tipo === l.tipo && ok(p)).sort((x, y) => val(x) - val(y)).slice(0, 2).map(p => ({ n: p.nombre, hasta: val(p) }));
-    const una = / 1 placa de/i.test(s.nombre), lejos = pasoDe(s.nombre) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
+    const hojas = s.mats.reduce((x, m) => x + (grosorPlaca(m) ? m.c / 1.05 : 0), 0), una = Math.round(hojas) === (l.tipo === 'tabiques' ? 2 : 1), lejos = pasoDe(s) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
     const mx = l.tipo === 'tabiques' || l.tipo === 'trasdosados' ? alturaMax(s) : null;
     if (mx && l.m2 > mx[0]) {
         const op = de(p => { const y = alturaMax(p); return y && l.m2 <= y[0] && !(alic && / 1 placa de/.test(p.nombre) && pasoDe(p.nombre) > 0.4); }, p => alturaMax(p)[0]);
@@ -786,7 +969,7 @@ window.htmlFichaLinea = (l) => {
     const av = avisosLinea(l).map(a => `<div class="aviso-l"><span>⚠ ${esc(a.t)}</span>${a.op.map(o => `<button onclick="cambiarSistemaLinea(${l.id}, ${PARTIDA_SISTEMAS.findIndex(p => p.nombre === o.n)})">${esc(o.n)}${o.hasta ? `<small>hasta ${fNum(o.hasta)} m</small>` : ''}</button>`).join('')}</div>`).join('');
     const sinAncho = cuentaHuecos(l) ? medidasHuecos(l).filter(h => h.est).length : 0;
     const avH = sinAncho ? `<div class="aviso-l"><span>${sinAncho === 1 ? 'Un hueco sin ancho' : sinAncho + ' huecos sin ancho'}: el canal del dintel va calculado a ojo, por arriba.</span><button onclick="abrirPlacas(${l.id})">Poner el ancho</button></div>` : '';
-    return htmlFaltaLinea(l) + (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${['Tipo de placa', cuentaHuecos(l) && medidasHuecos(l).length ? 'huecos' : '', l.tipo === 'tabiques' ? 'alicatado' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}</button>` : '') + av + avH;
+    return htmlFaltaLinea(l) + htmlFaltaPrecio(l) + (llevaPlaca(l) ? `<button class="btn-placa" onclick="abrirPlacas(${l.id})">${['Tipo de placa', cuentaHuecos(l) && medidasHuecos(l).length ? 'huecos' : '', l.tipo === 'tabiques' ? 'alicatado' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' y $1')}</button>` : '') + av + avH;
 };
 // Cambia el sistema de una línea ya medida. El precio lo pone siempre el usuario: no se toca
 window.cambiarSistemaLinea = (id, i) => {
@@ -794,7 +977,8 @@ window.cambiarSistemaLinea = (id, i) => {
     const s = db.sistemas.find(x => x.tipo === p.tipo && x.nombre.toLowerCase() === p.nombre.toLowerCase()) || anadirPartida(p), viejo = l.sistema.nombre;
     if (String(l.tarea).toUpperCase() === viejo.toUpperCase()) { l.tarea = s.nombre.toUpperCase(); l.nombre = `${(CONFIG_MEDIDAS[l.tipo] || {}).i || ''} ${l.tarea}${l.zona ? ' - ' + l.zona : ''}`; }
     l.sistema = fotoSistema(s); limpiarPlacas(l);
-    if (l.faltaMO) { const c = calcSistema(s, l); if (!c.faltan) { l.faltaMO = { mat: c.precio, margen: c.margen }; } }
+    delete l.moOK; delete l.difAplicada;
+    if (l.faltaMO && l.faltaMO.mat > 0) { const k = materialDeLinea(l); if (k) l.faltaMO = { mat: k.mat, margen: k.margen, faltan: k.faltan }; }
     asegurarGuardado(); guardarBorrador(); renderMedidas();
     if (!l.faltaMO) alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);
 };
@@ -828,7 +1012,7 @@ const extraLista = () => Number(db.ajustes.extraLista) || 0;
 // Materiales que entran según lo que se hace en la línea
 const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
 // Cajón por ml: solo cuentan los consumos por metro. Si las cantoneras se miden aparte, el guardavivos no se cuenta dos veces.
-const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
+const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(nomTec(m))) && (!l.alcance || esDeEncintado(nomTec(m)) === (l.alcance === 'encintado'));
 
 // Acabado Q4: además de las juntas, enlucido a toda la placa. 1,7 kg por m² y mm de grosor (Knauf, hoja K497a.de)
 const KG_ENLUCIDO = 1.7;
@@ -840,7 +1024,7 @@ const enlucidoQ4 = (l) => {
 
 // Pasta de juntas según el acabado: 0,38 · 0,46 · 0,50 kg por m² de cara (Pladur LU). Sin acabado, como Q2
 const PASTA_Q = { 'Q1': 0.38, 'Q2': 0.46, 'Q3-UNE': 0.5, 'Q3-EURO': 0.5, 'Q4': 0.5 };
-const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(m.n) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
+const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(nomTec(m)) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
 
 // Peso aproximado de lo que se compra, con las fichas de Pladur: kg por m² de placa [13 mm, 15 mm] y kg por metro de perfil
 const KG_PLACA = [[/omnia|habito|diamant|multiuso/i, [12.6, 15.1]], [/dureza/i, [11.5, 13.5]], [/ac[uú]stic|fon\b/i, [12.4, 0]], [/fuego|ign[ií]f|\bdf\b/i, [10.3, 12.5]], [/est[aá]ndar|h1|hidr[oó]f/i, [8.7, 10.8]]];
@@ -848,13 +1032,13 @@ const KG_PERFIL = [[/^montante\D*48/i, .57], [/^montante\D*70/i, .68], [/^montan
 const PIEZA_MENUDA = /^(cinta|banda|tornillo|fijaciones|horquilla|pieza|cuelgue|caballete|conector|empalme|cruceta|remache|anclaje|guardavivos|varilla)/i;
 function pesoLista(mats) {
     let kg = 0; const sin = [];
-    mats.forEach(m => {
+    mats.map(m => Object.assign({}, m, { n: m.t || m.n, nombre: m.n })).forEach(m => {
         if (PIEZA_MENUDA.test(m.n)) return;
         let k = 0;
         if (m.u === 'm2' && /^placa/i.test(m.n)) { const g = /\b(12,5|13|15)\b/.exec(m.n), x = KG_PLACA.find(y => y[0].test(m.n)); k = g && x ? x[1][g[1] === '15' ? 1 : 0] : 0; }
         else if (m.u === 'ml') { const x = KG_PERFIL.find(y => y[0].test(m.n)); k = x ? x[1] : 0; }
         else if (m.u === 'kg') k = 1;
-        if (!k) { sin.push(m.n); return; }
+        if (!k) { sin.push(m.nombre); return; }
         kg += k * (!m.f ? m.q : m.f.cant ? m.piezas * m.f.cant : m.piezas * m.largo * m.f.ancho);
     });
     return { kg: Math.ceil(kg / 5) * 5, sin };
@@ -871,12 +1055,11 @@ function calcListaObra(lineas, extra) {
         if (!s || !s.mats.length) { sin.push(l); return; }
         matsDeLinea(l, s).forEach(m => {
             if (!entraMaterial(l, m, hayCantoneras)) return;
-            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
-            const medio = m.c * baseMedida(m.por, l), cr = m.u === 'ml' && !m.por ? canalReal(l, s, m.n) : null;
-            const q = cr ? Math.max(medio, cr.recto + cr.din) : medio; // por largo real o por consumo medio: vale el que pida más
+            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, t: nomTec(m), u: m.u, q: 0, mas: 0, usos: [], largo: 0 };
+            const real = medidaReal(l, s, m), { medio, cr, mt, ti } = real, q = cr ? real.q : medio;
+            x.mas += real.q - q; // lo que añade contar por piezas, para el coste
             if (cr) { const c = x.canal || (x.canal = { recto: 0, din: 0, medio: 0, techo: l.tipo === 'techos' }); c.recto += cr.recto; c.din += cr.din; c.medio += Math.max(0, q - cr.recto - cr.din); }
-            const mt = /^montante/i.test(m.n) ? montantesContados(l, s) : null;
-            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : 0 });
+            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : ti, paredes: panos(l).length });
             if (mt && l.tipo === 'techos') x.enteros = true;
             if (m.largo) x.largo = m.largo; // largo elegido a mano
             mapa.set(k, x);
@@ -885,11 +1068,11 @@ function calcListaObra(lineas, extra) {
     // Siempre hacia arriba: más vale que sobre que volver al almacén
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
-        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100) }, f = formatoDe(x.n, x.u);
+        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
         if (x.canal) r.como = textoCanal(x.canal);
         if (!f) return r;
         if (f.lana) {
-            r.lana = x.largo || lanaPorNombre(x.n);
+            r.lana = x.largo || lanaPorNombre(x.t);
             const e = LANAS[r.lana - 1];
             if (e) { r.f = { cant: e[1], uno: e[2], varios: e[2] + 's', lana: e[0] }; r.piezas = arriba(x.q / e[1]); }
             return r;
@@ -904,7 +1087,12 @@ function calcListaObra(lineas, extra) {
         const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), !o.n ? 0 : o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : o.n * o.h / L), 0));
         if (x.enteros && !f.largos.includes(x.largo)) r.largo = f.largos.filter(L => L >= alt).sort((a, b) => piezas(a) * a - piezas(b) * b || a - b)[0] || r.largo;
         r.piezas = piezas(r.largo);
-        if (x.usos.some(o => o.n)) { r.contados = x.usos.reduce((a, o) => a + o.n, 0); r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0)); }
+        if (x.usos.some(o => o.n)) {
+            r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0));
+            if (/^montante/i.test(x.t)) r.contados = x.usos.reduce((a, o) => a + o.n, 0);
+            const np = x.usos.reduce((a, o) => a + o.paredes, 0), en = np === 1 ? 'en la pared' : `en ${np} paredes, una a una`;
+            if (r.piezas > r.medio && !x.enteros) r.como = r.contados ? `${r.contados} montantes contados ${en}` : `tiras de placa contadas ${en}`;
+        }
         return r;
     }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
     return { mats, sin };
@@ -924,7 +1112,7 @@ window.htmlMaterialesObra = () => {
     const r = calcListaObra(lineas, extraLista());
     if (!r.mats.length && !r.sin.length) return '';
     let coste = 0, sinPrecio = 0;
-    r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += m.neto * netoMaterial(x); else sinPrecio++; });
+    r.mats.forEach(m => { const x = db.materiales.find(y => y.id + '|' + y.unidad === m.k); if (x && Number(x.pvp) > 0) coste += (m.neto + (m.mas || 0)) * netoMaterial(x); else sinPrecio++; });
     const pie = !r.mats.length ? '' : (txtPeso(r.mats) ? `<p class="small">${esc(txtPeso(r.mats))}</p>` : '') + (coste > 0 && !cliente ? `<p class="small">Coste de materiales con tus precios: <b>${fNum(coste)} €</b>${sinPrecio ? `, sin contar ${sinPrecio} sin precio` : ''}. Sin IVA; solo lo ves tú.</p>` : '') +
         '<button class="btn btn-dark" style="margin-top:12px" onclick="abrirListaObra(' + !!cliente + ')">' + (cliente ? 'Enviar esta lista al cliente' : 'Ajustar y enviar la lista') + '</button>';
     const sin = r.sin.map(l => `<div class="kv lista-mat"><span>⚠ ${esc(l.tarea)}<small>${esc([(CONFIG_MEDIDAS[l.tipo] || {}).n, l.zona].filter(Boolean).join(' · '))} · sin materiales</small></span><button class="btn-elegir" onclick="asignarSistema(${l.id})">Elegir sistema</button></div>`).join('');
@@ -1020,3 +1208,5 @@ window.copiarListaObra = async () => {
     try { await navigator.clipboard.writeText(textoListaObra()); b.textContent = '✓ Copiado'; }
     catch (e) { b.textContent = 'No se pudo copiar'; }
 };
+
+prepararSistemas();

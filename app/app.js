@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '43';
+const VERSION = '44';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -52,6 +52,7 @@ function leerDatos(txt) {
     if (!d.clientes) d.clientes = [];
     if (!Array.isArray(d.materiales)) d.materiales = [];
     if (!Array.isArray(d.sistemas)) d.sistemas = [];
+    if (d.ajustes.usadoPresu == null) d.ajustes.usadoPresu = Math.max(0, (Number(d.ajustes.nPresu) || 1) - 1); // hasta aquí, dados por usados
     return d;
 }
 let ultimoTexto = null; // lo último leído o guardado desde esta ventana
@@ -143,6 +144,7 @@ const TXT_HUECOS = {
     tramos: 'hasta 4 m² no se descuentan, de 4 a 8 m² al 50 %, más de 8 m² al 100 %'
 };
 const descuentoHueco = (h, crit) => {
+    if (crit === 'no') return 0; // se apuntan para el material, no para el cobro
     if (!TXT_HUECOS[crit] || h > 8) return h;
     return (crit === 'une' ? h < 5 : h <= 4) ? 0 : h / 2;
 };
@@ -255,7 +257,7 @@ function guardarTodo() {
 // Carga unos datos y vuelve a enganchar lo que está abierto. parteMia: se conserva el parte tal como está escrito aquí
 function cargarDatos(txt, parteMia) {
     const d = leerDatos(txt); if (!d) return false;
-    ultimoTexto = txt; db = d; porBorrar = [];
+    ultimoTexto = txt; db = d; porBorrar = []; prepararSistemas();
     if (!clienteActual) return true;
     const c = clienteActual = db.clientes.find(x => x.id === clienteActual.id) || null, de = (p) => p && c && (c.presupuestos || []).find(x => x.id === p.id) || null;
     presuVer = de(presuVer); firmandoP = de(firmandoP);
@@ -292,7 +294,10 @@ function recoger(txt) {
     }
     if (parte) {
         const otro = parteActual;
-        if (!otro && !antes.includes('"id":' + parte.id + ',')) { clienteActual.partes.push(parte); parteActual = parte; } // recién creado aquí: la otra aún no lo conoce
+        if (!otro && !antes.includes('"id":' + parte.id + ',')) { // recién creado aquí: la otra aún no lo conoce
+            if (numeroParteUsado(parte.numero, parte)) { parte.numero = numeroParteSiguiente(); document.getElementById('parte-num').value = numeroAlAbrir = parte.numero; } // la otra ventana ha usado el mismo número
+            clienteActual.partes.push(parte); parteActual = parte;
+        }
         else if (!otro) { abrirExpediente(clienteActual.id); alert(`En otra ventana se ha borrado el parte nº ${parte.numero}. Aquí se ha cerrado.`); }
         else if (JSON.stringify(otro) !== parteTxt) { abrirParte(otro.id); alert(`El parte nº ${otro.numero} se ha cambiado en otra ventana. Aquí tienes lo que se guardó allí: revisa tu último cambio.`); }
         else { clienteActual.partes[clienteActual.partes.indexOf(otro)] = parte; parteActual = parte; }
@@ -434,7 +439,19 @@ window.teclear = (n) => {
             return;
         }
         const falta = calcEstado.modo === 'precio' ? calcEstado.falta : null; // sistema con materiales pero sin mano de obra
-        if (falta && res > 0 && res <= falta.mat && !confirm(`${fNum(res)} €/${confCalc().u} no pasa del material, que ya son ${fNum(falta.mat)}. Tu mano de obra no estaría cobrada.\n\n¿Es correcto ese precio?`)) { actualizarDisplay(); return; }
+        const ctrl = calcEstado.modo === 'precio' && res > 0 ? calcEstado.ctrl : null, vieja0 = calcEstado.editandoId && obraEnCurso.lineas.find(x => x.id === calcEstado.editandoId);
+        let moOK = !!vieja0 && !!vieja0.moOK && vieja0.precio === res, soloMat = false; // moOK: el usuario ha confirmado este precio
+        if (ctrl && !moOK) {
+            const lm = Object.assign({}, calcEstado.medida, { precio: res }), corto = precioSoloMaterial(lm, ctrl);
+            if (corto) {
+                if (!confirm(corto.igual ? `${fNum(res)} €/${confCalc().u} es justo el precio del material, y esta partida va sin material.\n\n¿Es el precio de tu trabajo?` : `${fNum(res)} €/${confCalc().u} no pasa del material, que ya son ${fNum(corto.mat)}. Tu mano de obra no estaría cobrada.\n\n¿Es correcto ese precio?`)) { actualizarDisplay(); return; }
+                moOK = true;
+            } else if (ctrl.faltan && !(ctrl.mo > 0) && !lm.soloMO && lm.alcance !== 'encintado') { // no se puede comprobar: se pregunta una vez por trabajo
+                if (moVista(lm, res)) moOK = true;
+                else if (confirm(`Faltan precios de materiales y este sistema tiene la mano de obra a 0: no puedo comprobar el precio.\n\n¿${fNum(res)} €/${confCalc().u} ya lleva tu mano de obra?\n\nCancelar: la partida queda pendiente, sin sumar.`)) { moOK = true; apuntarMOVista(lm, res); }
+                else soloMat = true;
+            }
+        }
         if (res <= 0 && !enHuecos && !falta) {
             calcEstado.aviso = calcEstado.modo === 'precio' ? 'Escribe el precio antes de pulsar OK.' : 'Escribe la medida antes de pulsar OK.';
             actualizarDisplay();
@@ -451,7 +468,7 @@ window.teclear = (n) => {
                 calcEstado.memoria = valorPrevio(calcEstado.paso === 2 ? calcEstado.previo.m2 : calcEstado.previo.alto);
                 calcEstado.fresco = calcEstado.memoria !== '';
                 abrirCalculadora();
-            } else if (conf.huecos && !enHuecos && (calcEstado.mod || {}).crit !== 'no') {
+            } else if (conf.huecos && !enHuecos) { // se preguntan siempre: aunque no se descuenten del precio, cuentan para el material
                 calcEstado.v2 = res; calcEstado.paso++;
                 const ant = (calcEstado.previo.huecosLista || []).slice(), ult = ant.pop();
                 calcEstado.historialSuma = ant; calcEstado.acumulado = redondear(ant.reduce((a, h) => a + h, 0));
@@ -474,16 +491,19 @@ window.teclear = (n) => {
                 }
                 if (calcEstado.mod && calcEstado.mod.caras === 'dos') calcEstado.totalMetros = redondear(calcEstado.totalMetros * 2);
                 calcEstado.modo = 'precio';
+                calcEstado.medida = Object.assign({ tipo: calcEstado.tipo, tarea: calcEstado.tarea, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros, huecos: calcEstado.huecos, huecosLista: calcEstado.huecosLista, sistema: calcEstado.sistema }, calcEstado.mod);
+                calcEstado.ctrl = typeof materialDeLinea === 'function' ? materialDeLinea(calcEstado.medida) : null;
                 // Sistemas cuyo consumo depende de las medidas (cajones, tabicas): el precio por m² se calcula ahora
                 if (calcEstado.precioPorMedidas) {
                     const s = db.sistemas.find(x => x.id === calcEstado.precioPorMedidas);
                     if (s && !calcEstado.sisSinMO) calcEstado.previo.precio = calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros }).precio;
                 }
                 // Sin mano de obra no se propone el precio del sistema. Uno que ya usaste vale solo si pasa del material
-                if (calcEstado.sisSinMO) {
-                    const s = db.sistemas.find(x => x.id === calcEstado.sisSinMO), c = s && calcSistema(s, { tipo: calcEstado.tipo, m1: calcEstado.v1, m2: calcEstado.v2, fondo: calcEstado.fondo, alto: calcEstado.alto, cantidad: calcEstado.totalMetros });
-                    if (c && !c.faltan) calcEstado.falta = { mat: c.precio, margen: c.margen };
-                    if (calcEstado.falta && !(calcEstado.previo.precio > calcEstado.falta.mat)) calcEstado.previo.precio = null;
+                const k = calcEstado.ctrl, md = calcEstado.mod || {}; calcEstado.falta = null;
+                if (k && (k.faltan || !(k.mo > 0) || md.alcance || md.soloMO)) {
+                    calcEstado.falta = md.soloMO || !(k.mat > 0) && md.alcance === 'encintado' ? { mat: 0, margen: 0 } : { mat: k.mat, margen: k.margen };
+                    if (k.faltan && calcEstado.falta.mat > 0) calcEstado.falta.faltan = k.faltan;
+                    if (!calcEstado.editandoId && calcEstado.previo.precio && precioSoloMaterial(Object.assign({}, calcEstado.medida, { precio: calcEstado.previo.precio }), k)) calcEstado.previo.precio = null;
                 }
                 calcEstado.memoria = valorPrevio(calcEstado.previo.precio);
                 calcEstado.fresco = calcEstado.memoria !== '';
@@ -499,7 +519,9 @@ window.teclear = (n) => {
             };
             while (!calcEstado.editandoId && obraEnCurso.lineas.some(x => x.id === l.id)) l.id++; // varias líneas en el mismo instante
             Object.assign(l, calcEstado.mod);
-            if (calcEstado.falta) { if (!(res > 0)) l.faltaMO = calcEstado.falta; else if (res <= calcEstado.falta.mat) l.moOK = true; }
+            if (calcEstado.falta && !(res > 0)) l.faltaMO = calcEstado.falta;
+            if (soloMat) { l.faltaMO = { mat: res, margen: 0 }; l.precio = 0; l.subtotal = 0; }
+            if (moOK) l.moOK = true;
             if (calcEstado.alto) { l.fondo = calcEstado.fondo; l.alto = calcEstado.alto; }
             if (calcEstado.huecos > 0) l.huecos = calcEstado.huecos;
             if ((calcEstado.huecosLista || []).length) l.huecosLista = calcEstado.huecosLista;
@@ -512,7 +534,7 @@ window.teclear = (n) => {
                 const vieja = idx >= 0 ? obraEnCurso.lineas[idx] : {}; // mismos huecos y mismo largo: siguen valiendo sus medidas
                 if (vieja.huecosMed && JSON.stringify(vieja.huecosLista) === JSON.stringify(l.huecosLista)) l.huecosMed = vieja.huecosMed;
                 if (vieja.tramos && !l.tramos && vieja.m1 === l.m1) l.tramos = vieja.tramos;
-                if (vieja.moOK && vieja.precio === l.precio) l.moOK = true;
+                if (vieja.difAplicada && vieja.precio === l.precio && vieja.cantidad === l.cantidad && vieja.m1 === l.m1 && vieja.m2 === l.m2) l.difAplicada = vieja.difAplicada;
                 if (idx >= 0) obraEnCurso.lineas[idx] = l; else obraEnCurso.lineas.push(l);
             } else { obraEnCurso.lineas.push(l); }
             if (calcEstado.deSistema && !calcEstado.editandoId) uso('linea_sistema');
@@ -570,8 +592,8 @@ function actualizarDisplay() {
     let textoHistorial = calcEstado.acumulado > 0 ? `<span class="calc-acc">Acumulado ${fNum(calcEstado.acumulado)} +</span>` : '';
     const textoPista = (calcEstado.modo === 'precio' && !calcEstado.editandoId) ? (calcEstado.deSistema ? 'Precio de tu sistema. Pulsa OK para mantenerlo.' : 'Último precio que usaste. Pulsa OK para mantenerlo.') : 'Valor anterior. Pulsa OK para mantenerlo.';
     const f = calcEstado.modo === 'precio' && calcEstado.falta;
-    let pista = f && !calcEstado.fresco ? `<span class="calc-hint" style="color:#ffc20e;font-weight:700">Falta tu mano de obra: solo el material son ${fNum(f.mat)} €/${confCalc().u}. Escribe tu precio completo, o pulsa OK y queda pendiente, sin sumar.</span>` : calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
-    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + (TXT_HUECOS[(calcEstado.mod || {}).crit] ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
+    let pista = f && !calcEstado.fresco ? `<span class="calc-hint" style="color:#ffc20e;font-weight:700">${!(f.mat > 0) ? ((calcEstado.mod || {}).soloMO ? 'Precio de tu trabajo, sin material.' : 'Tu precio completo, con tu mano de obra.') : `Falta tu mano de obra: solo el material son ${f.faltan ? 'al menos ' : ''}${fNum(f.mat)} €/${confCalc().u}. Escribe tu precio completo.`} Si pulsas OK en blanco, queda pendiente, sin sumar.</span>` : calcEstado.fresco ? `<span class="calc-hint">${textoPista}</span>` : '';
+    if (calcEstado.modo === 'medida' && !calcEstado.fresco && calcEstado.paso > confCalc().pasos) pista = '<span class="calc-hint">' + ((calcEstado.mod || {}).crit === 'no' ? 'No se quitan del precio: solo sirven para contar bien el material. Pon los m² de cada una separados con +. Si no hay, pulsa OK.' : TXT_HUECOS[(calcEstado.mod || {}).crit] ? 'Pon los m² de cada hueco separados con +. La app aplica los tramos. Si no hay, pulsa OK.' : 'Si no hay o no los descuentas, pulsa OK. Una puerta de 0,80 × 2,10 son 1,68 m².') + '</span>';
     let aviso = calcEstado.aviso ? `<span class="calc-hint" style="color:#ff8a7a;font-weight:700">${esc(calcEstado.aviso)}</span>` : '';
     document.getElementById('calc-display').innerHTML = textoHistorial + visual + pista + aviso;
 }
@@ -580,7 +602,7 @@ function abrirCalculadora() {
     const conf = confCalc();
     let titulo;
     if (calcEstado.modo === 'precio') titulo = `PRECIO €/${conf.u} · ${fNum(calcEstado.totalMetros)} ${conf.u}`;
-    else if (calcEstado.paso > conf.pasos) titulo = 'Puertas y ventanas a descontar (m²)';
+    else if (calcEstado.paso > conf.pasos) titulo = (calcEstado.mod || {}).crit === 'no' ? 'Puertas y ventanas (m²)' : 'Puertas y ventanas a descontar (m²)';
     else if (calcEstado.paso === 3) titulo = `${conf.m3} (${conf.m2}: ${fNum(calcEstado.fondo)})`;
     else titulo = calcEstado.paso === 1 ? conf.m1 : `${conf.m2} (${conf.m1}: ${fNum(calcEstado.v1)})`;
     const ctx = document.getElementById('calc-ctx'); if (ctx) ctx.innerText = [tituloLinea({ tarea: calcEstado.tarea, acabado: (calcEstado.mod || {}).acabado }), calcEstado.zona, (calcEstado.mod || {}).soloMO ? 'sin material' : ''].filter(Boolean).join(' · ');
@@ -628,7 +650,6 @@ window.editarLinea = (id) => {
         tipo: l.tipo, paso: 1, v1: 0, v2: null, memoria: valorPrevio(m1), acumulado: 0,
         zona: conf.sinZona ? '' : (nuevaZona || l.zona).toUpperCase(), tarea: (nuevaTarea || l.tarea).toUpperCase(),
         modo: 'medida', editandoId: id, historialSuma: [], previo: { m2: conSis && conSis.forma ? l.fondo || null : m2, alto: l.alto || null, huecos: l.huecos || null, huecosLista: l.huecosLista || null, precio: l.precio || null }, fresco: true,
-        falta: l.faltaMO || null, sisSinMO: l.faltaMO && typeof sistemaGuardado === 'function' ? (sistemaGuardado(l) || {}).id || null : null,
         sistema: conSis, mod: modoDeLinea(l)
     };
     abrirCalculadora();
@@ -813,7 +834,7 @@ window.renderMedidas = () => {
             </div>${typeof htmlFichaLinea === 'function' ? htmlFichaLinea(l) : ''}
         </div>`;
     }).join('') +
-        (typeof htmlFaltaMO === 'function' ? htmlFaltaMO(obraEnCurso.lineas) : '') +
+        (typeof htmlFaltaMO === 'function' ? htmlFaltaMO(obraEnCurso.lineas) + htmlPreciosCortos(obraEnCurso.lineas) : '') +
         (t.subtotal > 0 ? `<div class="total-card">
             <div class="ruler thin" aria-hidden="true"></div>
             <div class="kv"><span>Suma de partidas</span><span>${fNum(t.subtotal)} €</span></div>
@@ -842,13 +863,19 @@ window.corregirTotal = (valor) => {
 // Para saber si un presupuesto ha cambiado desde que se abrió para modificarlo
 const huellaPresu = (p) => huella([p.nombreObra, p.fecha, p.iva, p.lineas, p.base, p.total, p.firma ? p.firma.f : '']);
 
+// Numeración: un número usado no vuelve a salir, aunque se borre su presupuesto, se importe una copia o se cambie el contador
+const numeroDe = (p) => { const n = parseInt(p.numero, 10); return n > 0 ? n : 0; };
+const ultimoPresuUsado = (d) => d.clientes.reduce((m, c) => (c.presupuestos || []).reduce((x, p) => Math.max(x, numeroDe(p)), m), Number(d.ajustes.usadoPresu) || 0);
+const numeroPresuSiguiente = () => Math.max(Number(db.ajustes.nPresu) || 1, ultimoPresuUsado(db) + 1);
+const tomarNumeroPresu = () => { const n = numeroPresuSiguiente(); db.ajustes.usadoPresu = n; db.ajustes.nPresu = n + 1; return n; };
+
 function preguntarGuardado(numero) {
     return new Promise(resolver => {
         const m = document.getElementById('modal-guardar');
         const fin = (r) => { m.classList.add('hidden'); resolver(r); };
         document.getElementById('guardar-texto').textContent = `Estás editando el presupuesto nº ${numero}.`;
         document.getElementById('guardar-sobrescribir').textContent = `Sobrescribir el nº ${numero}`;
-        document.getElementById('guardar-nuevo').textContent = `Guardar como nuevo (nº ${db.ajustes.nPresu})`;
+        document.getElementById('guardar-nuevo').textContent = `Guardar como nuevo (nº ${numeroPresuSiguiente()})`;
         document.getElementById('guardar-sobrescribir').onclick = () => fin('sobrescribir');
         document.getElementById('guardar-nuevo').onclick = () => fin('nuevo');
         document.getElementById('guardar-volver').onclick = () => fin(null);
@@ -884,6 +911,9 @@ async function guardarObraYPDF() {
         if (eleccion === 'nuevo') existente = null;
     }
 
+    // Un presupuesto nuevo no gasta número si falta mano de obra o si al avisar de los precios decides corregirlos
+    if (!existente && !manoObraLista({ lineas: obraEnCurso.lineas }, 'el PDF', true)) { guardarBorrador(); return; }
+
     const datos = {
         fechaISO, fecha: fechaES(fechaISO), nombreObra: obraEnCurso.nombre, lineas: JSON.parse(JSON.stringify(obraEnCurso.lineas)),
         iva: obraEnCurso.iva, subtotal: t.subtotal, ajuste: t.ajuste, base: t.base, cuotaIva: t.cuotaIva, total: t.total
@@ -898,10 +928,9 @@ async function guardarObraYPDF() {
         else apuntarHist(presu, 'Modificado');
     }
     else {
-        presu = Object.assign({ id: Date.now(), numero: db.ajustes.nPresu, aceptado: false }, datos);
+        presu = Object.assign({ id: Date.now(), numero: tomarNumeroPresu(), aceptado: false }, datos);
         ponerEstado(presu, 'borrador', 'Creado');
         clienteActual.presupuestos.push(presu);
-        db.ajustes.nPresu++;
     }
     if (!guardarTodo()) { guardarBorrador(); return; } // sin guardar no hay PDF ni se gasta número: la medición sigue abierta
     if (!existente) uso('presupuesto');
@@ -1118,7 +1147,7 @@ let ajustesLeidos = {}; // lo que había al abrir «Mi empresa»: solo se guarda
 function cargarAjustesEnFormulario() {
     CAMPOS_AJUSTES.forEach(c => { const el = document.getElementById(`config-${c}`); if (el) { el.value = db.ajustes[c] || ''; ajustesLeidos[c] = el.value; } });
     renderLogo();
-    document.getElementById('config-nPresu').value = ajustesLeidos.nPresu = db.ajustes.nPresu;
+    document.getElementById('config-nPresu').value = ajustesLeidos.nPresu = numeroPresuSiguiente();
     const ver = document.getElementById('version'); if (ver) ver.innerText = 'Versión ' + VERSION;
     const info = document.getElementById('info-copia');
     if (info) info.innerText = db.ajustes.ultimaCopia ? `Última copia: ${new Date(db.ajustes.ultimaCopia).toLocaleDateString('es-ES')}` : 'Aún no has hecho ninguna copia';
@@ -1134,18 +1163,31 @@ window.guardarAjustes = () => {
         const v = el.value.trim();
         cambios[c] = ['email', 'tel', 'cp', 'condiciones'].includes(c) ? v : v.toUpperCase();
     });
+    const n = parseInt(document.getElementById('config-nPresu').value), minimo = ultimoPresuUsado(db) + 1;
+    if (n !== ajustesLeidos.nPresu && !(n >= minimo)) {
+        document.getElementById('config-nPresu').value = ajustesLeidos.nPresu;
+        return alert(`El siguiente nº de presupuesto no puede bajar de ${minimo}: hasta el ${minimo - 1} ya están usados y se repetirían. No se ha guardado nada todavía.`);
+    }
     const firmados = CAMPOS_EN_PDF.some(c => cambios[c] !== undefined && cambios[c] !== (db.ajustes[c] || '')) ? todosFirmados() : [];
     if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos de tu empresa'))) return;
     Object.assign(db.ajustes, cambios);
-    const n = parseInt(document.getElementById('config-nPresu').value);
-    if (n > 0 && n !== ajustesLeidos.nPresu) db.ajustes.nPresu = n;
+    if (n !== ajustesLeidos.nPresu) db.ajustes.nPresu = n;
     perderFirmas(firmados, 'cambian los datos de la empresa');
     if (!guardarTodo()) return; // lo escrito sigue en pantalla
     alert("Guardado"); irAPantalla('inicio');
 };
 
 window.nuevoCliente = () => { prepararFormularioCliente(null); irAPantalla('nuevo-cliente'); };
-window.borrarCliente = (id) => { if (confirm("¿BORRAR?")) { const c = db.clientes.find(x => x.id === id); if (c && typeof limpiarMediosCliente === 'function') limpiarMediosCliente(c); db.clientes = db.clientes.filter(c => c.id !== id); if (guardarTodo()) irAPantalla('clientes'); } };
+window.borrarCliente = (id) => {
+    const c = db.clientes.find(x => x.id === id); if (!c) return;
+    const ps = c.presupuestos || [], pt = c.partes || [], pl = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios), y = (v) => v.length < 2 ? v.join('') : v.slice(0, -1).join(', ') + ' y ' + v[v.length - 1];
+    const fotos = pt.reduce((a, p) => a + (p.fotos || []).length, 0), firmas = pt.filter(p => p.firma).length + ps.filter(p => p.firma).length;
+    const arrastra = [ps.length && pl(ps.length, 'presupuesto', 'presupuestos'), pt.length && pl(pt.length, 'parte', 'partes'), fotos && pl(fotos, 'foto', 'fotos'), firmas && pl(firmas, 'firma', 'firmas')].filter(Boolean);
+    if (!confirm(`¿Borrar a ${c.nombre}?\n\n${arrastra.length ? `Se ${arrastra.length === 1 && /^1 /.test(arrastra[0]) ? 'borra' : 'borran'} también ${y(arrastra)}.` : 'No tiene presupuestos ni partes.'}\n\nNo se puede recuperar.`)) return;
+    limpiarMediosCliente(c); // las fotos y firmas solo se quitan si el guardado va bien
+    db.clientes = db.clientes.filter(x => x.id !== id);
+    if (guardarTodo()) irAPantalla('clientes');
+};
 
 window.verPresupuestoGuardado = (idPresu) => {
     const p = clienteActual.presupuestos.find(x => x.id === idPresu);
@@ -1324,11 +1366,22 @@ function revisarCopia(j, imagenes, descartadas) {
     (j.materiales || []).forEach(m => { nuevoId('materiales', m); if (![m.pvp, m.dto].every(num)) graves.push(`El material «${m.nombre}» lleva un precio que no es un número.`); if (m.unidad && !UNIDADES_OK.has(m.unidad)) raras.add(m.unidad); });
     (j.sistemas || []).forEach(s => { nuevoId('sistemas', s); if (![s.manoObra, s.margen].concat((s.lineas || []).map(l => l.cantidad)).every(num)) graves.push(`El sistema «${s.nombre}» lleva cantidades que no son números.`); });
     const faltan = mediosCitados(j).filter(k => !imagenes[k]).length;
+    const repetidos = (v) => [...new Set(v.filter((x, i) => x && v.indexOf(x) !== i))], rp = repetidos(j.clientes.flatMap(c => (c.presupuestos || []).map(numeroDe))), rt = repetidos(j.clientes.flatMap(c => (c.partes || []).map(p => String(p.numero || '').trim())));
+    if (rp.length) avisos.push(`Números de presupuesto repetidos en la copia: ${rp.slice(0, 5).join(', ')}.`);
+    if (rt.length) avisos.push(`Números de parte repetidos en la copia: ${rt.slice(0, 5).join(', ')}.`);
     if (descuadran.length) avisos.push(`Los importes no cuadran en: ${descuadran.slice(0, 5).join(', ')}${descuadran.length > 5 ? ` y ${descuadran.length - 5} más` : ''}.`);
     if (raras.size) avisos.push('Unidades desconocidas: ' + [...raras].slice(0, 5).join(', ') + '.');
     if (descartadas) avisos.push(`${descartadas === 1 ? '1 imagen dañada no se importa' : descartadas + ' imágenes dañadas no se importan'}.`);
     if (faltan) avisos.push(`A esta copia le ${faltan === 1 ? 'falta 1 foto o firma' : `faltan ${faltan} fotos o firmas`}: esos documentos quedarán sin ${faltan === 1 ? 'ella' : 'ellas'}. No se usan las de este móvil, porque podrían ser de otro.`);
     return { graves, avisos };
+}
+// La numeración sigue por el más alto: ni se repite lo que trae la copia ni lo que ya se usó en este móvil
+function seguirNumeracion(j, aqui) {
+    const a = j.ajustes, n = Number.isInteger(a.nPresu) && a.nPresu > 0 ? a.nPresu : 1;
+    if (!(Number(a.usadoPresu) >= 0) || a.usadoPresu == null) a.usadoPresu = n - 1;
+    a.usadoPresu = Math.max(ultimoPresuUsado(j), ultimoPresuUsado(aqui)); a.nPresu = Math.max(n, a.usadoPresu + 1);
+    const x = a.contParte || {}, z = aqui.ajustes.contParte || {};
+    if (z.y > (x.y || 0) || z.y === x.y && z.n > x.n) a.contParte = { y: z.y, n: z.n };
 }
 window.importarDatos = async (event) => {
     const file = event.target.files[0];
@@ -1355,6 +1408,7 @@ window.importarDatos = async (event) => {
     const antes = textoGuardado();
     if (antes !== ultimoTexto) { recogerOtraVentana(); return alert('Mientras tanto se ha guardado algo en otra ventana. No se ha cambiado nada: vuelve a importar.'); }
     json.ajustes = Object.assign({}, AJUSTES_DEFECTO, json.ajustes || {}); if (!json.agenda) json.agenda = {}; if (!json.materiales) json.materiales = []; if (!json.sistemas) json.sistemas = [];
+    seguirNumeracion(json, db);
     try {
         await medios.reemplazar(nuevos); // 1) solo las fotos y firmas de la copia, en una operación: o todas o ninguna
         localStorage.setItem('presupro_v3', JSON.stringify(json)); // 2) datos

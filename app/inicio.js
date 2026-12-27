@@ -101,7 +101,7 @@ function renderPresupuesto() {
             <button class="enlace" onclick="abrirExpediente(${c.id})">${esc(c.nombre)}</button>
             <p class="ficha-total">${fNum(t.total)} €</p>
             <p class="small">${p.iva ? `Base ${fNum(t.base)} € + IVA ${p.iva} %` : 'IVA no incluido'} · ${p.lineas.length === 1 ? '1 partida' : p.lineas.length + ' partidas'}</p>
-            ${typeof htmlFaltaMO === 'function' ? htmlFaltaMO(p.lineas) : ''}${p.firma ? `<p class="firmado">✓ Firmado por ${esc(p.firma.nombre)} el ${fechaHora(p.firma.f)}</p>` : ''}
+            ${typeof htmlFaltaMO === 'function' ? htmlFaltaMO(p.lineas) + (p.firma ? '' : htmlPreciosCortos(p.lineas)) : ''}${p.firma ? `<p class="firmado">✓ Firmado por ${esc(p.firma.nombre)} el ${fechaHora(p.firma.f)}</p>` : ''}
             <div class="two-btn">${tel ? `<a class="btn btn-light" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">Llamar</a>${telWhatsApp(tel) ? `<a class="btn btn-light" href="https://wa.me/${telWhatsApp(tel)}" target="_blank" rel="noopener">Escribir</a>` : ''}` : btn('btn-light', `editarCliente(${c.id})`, 'Poner su teléfono')}</div>
         </div>
         <p class="sub">Siguiente paso: ${siguientePaso(p).toLowerCase()}</p>
@@ -154,8 +154,7 @@ window.partePresu = async () => {
 window.duplicarPresu = () => {
     const o = presuVer, n = JSON.parse(JSON.stringify(o));
     ['hist', 'estado', 'estadoF', 'firma'].forEach(k => delete n[k]);
-    Object.assign(n, { id: Date.now(), numero: db.ajustes.nPresu, aceptado: false, fechaISO: hoyISO(), fecha: fechaES(hoyISO()) });
-    db.ajustes.nPresu++;
+    Object.assign(n, { id: Date.now(), numero: tomarNumeroPresu(), aceptado: false, fechaISO: hoyISO(), fecha: fechaES(hoyISO()) });
     ponerEstado(n, 'borrador', 'Copia del nº ' + o.numero);
     clienteActual.presupuestos.push(n);
     if (guardarTodo()) presuVer = n;

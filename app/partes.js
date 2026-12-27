@@ -58,6 +58,7 @@ let fotosEnProceso = 0;   // fotos que se están reduciendo y guardando: el PDF 
 let lienzoParte = null;    // recuadro de la firma (ver lienzoFirma en firma.js)
 let nombreFirmado = '';   // quién firmó: si se cambia, la firma ya no vale
 let parteSinGuardar = false;
+let numeroAlAbrir = '';   // para no dejar un número repetido o ya usado al cambiarlo a mano
 let firmaCerrada = false; // el parte ya estaba firmado al abrirlo: no se puede firmar encima
 
 const parteTieneContenido = p =>
@@ -73,6 +74,22 @@ function numeroParteSiguiente() {
     const pref = (db.ajustes.prefParte || '').trim();
     return (pref ? pref + '-' : '') + y + '-' + String(n).padStart(3, '0');
 }
+
+// Un número de parte vale si no lo tiene otro parte ni queda por debajo de los ya usados este año
+const deParte = (t) => /(\d{4})-(\d+)$/.exec(String(t || '').trim());
+function numeroParteUsado(num, p) {
+    const t = String(num || '').trim(), m = deParte(t), c = db.ajustes.contParte || {};
+    if (db.clientes.some(x => (x.partes || []).some(o => o !== p && o.id !== p.id && (String(o.numero || '').trim() === t || m && deParte(o.numero) && deParte(o.numero)[1] === m[1] && +deParte(o.numero)[2] === +m[2])))) return 'ya lo tiene otro parte';
+    return m && c.y === +m[1] && +m[2] <= (c.n || 0) ? 'ya se ha usado' : '';
+}
+// Al dejar el campo. Mientras se escribe no se toca nada ni se mueve el contador
+window.revisarNumeroParte = () => {
+    const p = parteActual; if (!p) return true;
+    const t = String(p.numero || '').trim(); if (t === numeroAlAbrir) return true;
+    const por = t ? numeroParteUsado(t, p) : 'está vacío';
+    if (por) { p.numero = numeroAlAbrir; document.getElementById('parte-num').value = numeroAlAbrir; guardarParte(); alert(`El nº de parte ${t} ${por}. Se queda el ${numeroAlAbrir}.`); return false; }
+    numeroAlAbrir = t; guardarParte(); return true;
+};
 
 // Mantiene el contador al día cuando se guarda un parte (también si se edita el número a mano)
 function registrarContador(numero) {
@@ -92,7 +109,7 @@ function puedeCambiarParte() {
 
 function guardarParte() {
     if (!parteActual) return false;
-    if (parteTieneContenido(parteActual)) registrarContador(parteActual.numero);
+    if (parteTieneContenido(parteActual) && parteActual.numero === numeroAlAbrir) registrarContador(parteActual.numero);
     const p = parteActual, bien = asegurarGuardado(true);
     if (parteActual === p) {
         if (!bien) estadoParte('⚠ SIN GUARDAR: puede que no quede espacio en el móvil. No cierres el parte: libera espacio y toca PDF para reintentarlo.', true);
@@ -158,7 +175,7 @@ window.abrirParte = async (id) => {
     box.classList.toggle('hidden', ps.length === 0);
     document.getElementById('parte-presu').innerHTML = '<option value="">Elegir presupuesto…</option>' +
         ps.slice().reverse().map(p => `<option value="${p.id}">Nº ${esc(p.numero)} · ${esc(p.nombreObra)}</option>`).join('');
-    firmaCerrada = !!parteActual.firma; nombreFirmado = firmaCerrada ? (parteActual.firmante || '').trim() : ''; parteSinGuardar = false; lienzoParte.limpiar();
+    firmaCerrada = !!parteActual.firma; numeroAlAbrir = String(parteActual.numero || '').trim(); nombreFirmado = firmaCerrada ? (parteActual.firmante || '').trim() : ''; parteSinGuardar = false; lienzoParte.limpiar();
     const actual = parteActual;
     parteCarga = (async () => {
         for (const f of actual.fotos || []) {
@@ -179,6 +196,7 @@ window.abrirParte = async (id) => {
 };
 
 window.cerrarParte = () => {
+    revisarNumeroParte();
     const vacio = parteActual && !parteTieneContenido(parteActual);
     if (vacio) clienteActual.partes = clienteActual.partes.filter(x => x.id !== parteActual.id); // parte vacío: no se guarda
     if (!asegurarGuardado(true)) {
@@ -403,6 +421,7 @@ function buildParteBlob(p, cli, fotos, firmaUrl) {
 window.generarPartePDF = async () => {
     if (!parteActual) return;
     if (!parteTieneContenido(parteActual)) return estadoParte('Añade al menos un trabajo, una foto o la firma.', true);
+    if (!revisarNumeroParte()) return;
     const boton = document.getElementById('parte-pdf'); boton.disabled = true; estadoParte('Preparando el PDF…');
     try {
         // El PDF no sale hasta que las fotos del parte estén cargadas y las recién hechas, guardadas (máx. 20 s)

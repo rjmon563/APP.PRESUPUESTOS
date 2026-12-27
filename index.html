@@ -615,6 +615,7 @@ const textoIncluye = (l) => {
 const fNum = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }); // 5.050,00
 const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const descuentoHueco = (h, crit) => {
+    if (crit === 'no') return 0; // se apuntan para el material, no para el cobro
     if (!TXT_HUECOS[crit] || h > 8) return h;
     return (crit === 'une' ? h < 5 : h <= 4) ? 0 : h / 2;
 };
@@ -699,22 +700,28 @@ function piezasPara(metros, altura, largo) {
 
 // ---------- Datos del sistema para contar montantes y avisar ----------
 const habitualDe = (nombre) => PARTIDA_SISTEMAS.find(p => p.nombre.toLowerCase() === String(nombre || '').toLowerCase());
-const pasoDe = (n) => { const m = / a (400|500|600)\b/i.exec(n || ''); return m ? Number(m[1]) / 1000 : 0; };
-const dato = (s, k) => s && s[k] || (habitualDe(s && s.nombre) || {})[k];
+// Separación, altura y conteo van guardados en el sistema. El nombre solo se mira en las medidas de antes de la versión 44
+const pasoDe = (s) => { if (s && typeof s === 'object') { if (s.paso != null) return s.paso; s = s.nombre; } const m = / a (400|500|600)\b/i.exec(s || ''); return m ? Number(m[1]) / 1000 : 0; };
+const dato = (s, k) => s && s[k] != null ? s[k] : (habitualDe(s && s.nombre) || {})[k];
+const doble = (s) => dato(s, 'dob') || (/\b2x\d/i.test(s.nombre) ? 2 : 1); // estructuras seguidas: 1 o 2
+// Un material renombrado sigue contando como lo que es (b = su nombre de catálogo)
+const nomTec = (m) => m.b && !formatoDe(m.n, m.u) ? m.b : m.n;
+// Largos de cada pared (o techo) cuando se ha medido sumando varios: se cuentan por separado
+const panos = (l) => { const a = Number(l.m1) || 0, t = l.tramos || []; return t.length > 1 && Math.abs(t.reduce((x, y) => x + y, 0) - a) < 0.02 ? t : [a]; };
 // Altura máxima de tabique [montante normal, montantes en H]: Knauf W11.es 01/2021, págs. 3 y 4. Trasdosado suelto: W62.es 11/2026
 const ALTURAS = {
     1: { 48: { 600: [2.6, 3], 400: [2.8, 3.35] }, 70: { 600: [3.2, 3.8], 400: [3.55, 4.2] }, 90: { 600: [3.75, 4.45], 400: [4.15, 4.9] } },
     2: { 48: { 600: [3.05, 3.65], 400: [3.4, 4] }, 70: { 600: [3.85, 4.6], 400: [4.25, 5.05] }, 90: { 600: [4.5, 5.35], 400: [4.95, 5.9] } }
 };
 const alturaMax = (s) => {
-    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a;
+    const a = dato(s, 'alt'), n = (s && s.nombre) || ''; if (a) return a[0] ? a : null;
     if (/^Trasdosado autoportante 48\/35 a 400 · 1 placa de 15/i.test(n)) return [2.35, 2.8];
     const m = /^Tabique (?:sencillo|doble) (48|70|90)\b.* a (400|600)\b.*?(\d) placas? de/i.exec(n);
     return m && ALTURAS[m[3]] ? ALTURAS[m[3]][m[1]][m[2]] : null;
 };
 // Refuerzo de cada hueco, ajustable en la lista de materiales: montantes por hueco y lo que dobla el canal a cada lado del dintel
 const ajusteHueco = () => { const a = db.ajustes, n = Number(a.huecoMont), v = Number(a.huecoVuelta); return { mont: a.huecoMont != null && n >= 0 ? n : 2, vuelta: a.huecoVuelta != null && v >= 0 ? v : 0.2 }; };
-const cuentaHuecos = (l) => TIPOS_DE_PIE.includes(l.tipo) && l.alcance !== 'encintado' && !!l.sistema && l.sistema.mats.some(m => /^(montante|canal)/i.test(m.n));
+const cuentaHuecos = (l) => TIPOS_DE_PIE.includes(l.tipo) && l.alcance !== 'encintado' && !!l.sistema && l.sistema.mats.some(m => /^(montante|canal)/i.test(nomTec(m)));
 // Huecos con su ancho y tipo. Si solo se saben los m², se toma el lado del cuadrado y se cuenta dintel y antepecho: que sobre y no falte
 const medidasHuecos = (l) => {
     const med = l.huecosMed || [], li = l.huecosLista || [];
@@ -727,26 +734,38 @@ function canalReal(l, s, n) {
     if (l.tipo === 'techos') {
         if (dato(s, 'luz')) return canal ? { recto: 2 * Math.max(a, b), din: 0 } : null; // sin cuelgues: canal en las dos paredes donde apoyan los montantes
         if (!perfilBorde) return null;
-        const t = (l.tramos || []).length > 1 && Math.abs(l.tramos.reduce((x, y) => x + y, 0) - a) < 0.02 ? l.tramos : [a]; // varios techos sumados: cada uno con su perímetro
-        return { recto: t.reduce((x, y) => x + 2 * (y + b), 0), din: 0 };
+        return { recto: panos(l).reduce( // varios techos sumados: cada uno con su perímetro
+            (x, y) => x + 2 * (y + b), 0), din: 0 };
     }
     if (!TIPOS_DE_PIE.includes(l.tipo) || !(canal || perfilBorde)) return null;
-    const k = /\b2x\d/i.test(s.nombre) ? 2 : 1, aj = ajusteHueco();
+    const k = doble(s), aj = ajusteHueco();
     const din = canal && !perfilBorde ? k * medidasHuecos(l).reduce((x, h) => x + (h.est && !h.t || h.t === 'v' ? 2 : 1) * (h.a + 2 * aj.vuelta), 0) : 0;
     return { recto: 2 * k * a, din };
 }
-// Montantes de un paño contados uno a uno: reparto, el del final y 2 por hueco. El consumo medio se queda corto en paredes pequeñas
+// Montantes contados uno a uno en cada pared: reparto, el del final y 2 por hueco. En una esquina, cada pared lleva el suyo
 function montantesContados(l, s) {
-    const paso = pasoDe(s.nombre), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
+    const paso = pasoDe(s), a = Number(l.m1) || 0, b = Number(l.m2) || 0; if (!paso || !(a > 0 && b > 0)) return null;
     const k = dato(s, 'mult') || 1, luz = dato(s, 'luz');
     if (l.tipo === 'techos') return luz ? { n: k * (Math.ceil(Math.max(a, b) / paso - 1e-6) + 1), h: Math.min(a, b) } : null; // enteros de pared a pared
     if (!TIPOS_DE_PIE.includes(l.tipo)) return null;
-    return { n: k * (Math.ceil(a / paso - 1e-6) + 1 + ajusteHueco().mont * medidasHuecos(l).length), h: b };
+    return { n: k * (panos(l).reduce((x, y) => x + Math.ceil(y / paso - 1e-6) + 1, 0) + ajusteHueco().mont * medidasHuecos(l).length), h: b };
+}
+// Tiras de placa de 1,20 en cada pared. El recorte de una cara se aprovecha en otra de la misma pared, no en la de al lado
+function tirasPlaca(l, m) {
+    const b = Number(l.m2) || 0, hojas = Math.round(m.c / 1.05); // caras por capas; el 5 % de más no cuenta
+    if (!TIPOS_DE_PIE.includes(l.tipo) || l.alcance === 'encintado' || !(l.m1 > 0 && b > 0 && hojas > 0) || m.u !== 'm2' || !/^placa/i.test(nomTec(m))) return 0;
+    const tiras = panos(l).reduce((x, a) => { const ent = Math.floor(a / ANCHO_PLACA + 1e-6), r = a - ent * ANCHO_PLACA; return x + ent * hojas + (r > 0.01 ? Math.ceil(hojas / Math.floor(ANCHO_PLACA / r + 1e-6)) : 0); }, 0);
+    return Math.max(0, tiras - (l.huecosLista || []).reduce((x, h) => x + h, 0) * hojas / (ANCHO_PLACA * b));
+}
+// Lo que pide un material en una medida: por consumo medio y por medidas reales. Vale el que pida más
+function medidaReal(l, s, m) {
+    const n = nomTec(m), medio = m.c * baseMedida(m.por, l), cr = m.u === 'ml' && !m.por ? canalReal(l, s, n) : null, mt = /^montante/i.test(n) ? montantesContados(l, s) : null, ti = tirasPlaca(l, m);
+    return { medio, cr, mt, ti, q: Math.max(medio, cr ? cr.recto + cr.din : mt ? mt.n * mt.h : ti * ANCHO_PLACA * l.m2 || 0) };
 }
 
 // ---------- Tipo de placa: en tabiques, cada cara la suya ----------
 const PLACAS = { h1: 'hidrófuga (verde, H1)', df: 'ignífuga (rosa, DF)', acu: 'acústica', dur: 'alta dureza', multi: 'multiuso (Habito, Diamant, Omnia)' };
-const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(m.n); return m.u === 'm2' && g ? g[1] : ''; };
+const grosorPlaca = (m) => { const g = /^placa est[aá]ndar\D*?(13|15)\s?mm/i.exec(nomTec(m)); return m.u === 'm2' && g ? g[1] : ''; };
 // El mismo material aunque se guardara con el nombre de antes: «hidrófuga (H1)», «cortafuego (DF)»
 const nombrePlaca = (n) => n.toLowerCase().replace(/cortafuegos?/, 'ignífuga').replace(/\s*\([^)]*\)/g, '').trim();
 const matsConPlacas = (l, s) => {
@@ -771,7 +790,7 @@ window.textoPlacas = textoPlacas;
 window.avisosLinea = (l) => {
     const s = l.sistema, r = []; if (!s || l.alcance === 'encintado' || !(l.m1 > 0 && l.m2 > 0)) return r;
     const de = (ok, val) => PARTIDA_SISTEMAS.filter(p => p.tipo === l.tipo && ok(p)).sort((x, y) => val(x) - val(y)).slice(0, 2).map(p => ({ n: p.nombre, hasta: val(p) }));
-    const una = / 1 placa de/i.test(s.nombre), lejos = pasoDe(s.nombre) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
+    const hojas = s.mats.reduce((x, m) => x + (grosorPlaca(m) ? m.c / 1.05 : 0), 0), una = Math.round(hojas) === (l.tipo === 'tabiques' ? 2 : 1), lejos = pasoDe(s) > 0.4, alic = l.tipo === 'tabiques' && l.alicatado;
     const mx = l.tipo === 'tabiques' || l.tipo === 'trasdosados' ? alturaMax(s) : null;
     if (mx && l.m2 > mx[0]) {
         const op = de(p => { const y = alturaMax(p); return y && l.m2 <= y[0] && !(alic && / 1 placa de/.test(p.nombre) && pasoDe(p.nombre) > 0.4); }, p => alturaMax(p)[0]);
@@ -836,7 +855,7 @@ const extraLista = () => Number(db.ajustes.extraLista) || 0;
 // Materiales que entran según lo que se hace en la línea
 const esDeEncintado = (n) => /^(cinta de|pasta(?! de agarre)|guardavivos)/i.test(n);
 // Cajón por ml: solo cuentan los consumos por metro. Si las cantoneras se miden aparte, el guardavivos no se cuenta dos veces.
-const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(m.n)) && (!l.alcance || esDeEncintado(m.n) === (l.alcance === 'encintado'));
+const entraMaterial = (l, m, hayCantoneras) => !(l.porMl && !m.por && !l.m2) && !(hayCantoneras && l.alcance === 'encintado' && /^guardavivos/i.test(nomTec(m))) && (!l.alcance || esDeEncintado(nomTec(m)) === (l.alcance === 'encintado'));
 
 // Acabado Q4: además de las juntas, enlucido a toda la placa. 1,7 kg por m² y mm de grosor (Knauf, hoja K497a.de)
 const KG_ENLUCIDO = 1.7;
@@ -848,7 +867,7 @@ const enlucidoQ4 = (l) => {
 
 // Pasta de juntas según el acabado: 0,38 · 0,46 · 0,50 kg por m² de cara (Pladur LU). Sin acabado, como Q2
 const PASTA_Q = { 'Q1': 0.38, 'Q2': 0.46, 'Q3-UNE': 0.5, 'Q3-EURO': 0.5, 'Q4': 0.5 };
-const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(m.n) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
+const matsDeLinea = (l, s) => matsConPlacas(l, s).map(m => l.alcance === 'encintado' && PASTA_Q[l.acabado] && /^pasta de juntas/i.test(nomTec(m)) ? Object.assign({}, m, { c: m.c * PASTA_Q[l.acabado] / 0.46 }) : m).concat(enlucidoQ4(l));
 
 // Peso aproximado de lo que se compra, con las fichas de Pladur: kg por m² de placa [13 mm, 15 mm] y kg por metro de perfil
 const KG_PLACA = [[/omnia|habito|diamant|multiuso/i, [12.6, 15.1]], [/dureza/i, [11.5, 13.5]], [/ac[uú]stic|fon\b/i, [12.4, 0]], [/fuego|ign[ií]f|\bdf\b/i, [10.3, 12.5]], [/est[aá]ndar|h1|hidr[oó]f/i, [8.7, 10.8]]];
@@ -856,13 +875,13 @@ const KG_PERFIL = [[/^montante\D*48/i, .57], [/^montante\D*70/i, .68], [/^montan
 const PIEZA_MENUDA = /^(cinta|banda|tornillo|fijaciones|horquilla|pieza|cuelgue|caballete|conector|empalme|cruceta|remache|anclaje|guardavivos|varilla)/i;
 function pesoLista(mats) {
     let kg = 0; const sin = [];
-    mats.forEach(m => {
+    mats.map(m => Object.assign({}, m, { n: m.t || m.n, nombre: m.n })).forEach(m => {
         if (PIEZA_MENUDA.test(m.n)) return;
         let k = 0;
         if (m.u === 'm2' && /^placa/i.test(m.n)) { const g = /\b(12,5|13|15)\b/.exec(m.n), x = KG_PLACA.find(y => y[0].test(m.n)); k = g && x ? x[1][g[1] === '15' ? 1 : 0] : 0; }
         else if (m.u === 'ml') { const x = KG_PERFIL.find(y => y[0].test(m.n)); k = x ? x[1] : 0; }
         else if (m.u === 'kg') k = 1;
-        if (!k) { sin.push(m.n); return; }
+        if (!k) { sin.push(m.nombre); return; }
         kg += k * (!m.f ? m.q : m.f.cant ? m.piezas * m.f.cant : m.piezas * m.largo * m.f.ancho);
     });
     return { kg: Math.ceil(kg / 5) * 5, sin };
@@ -879,12 +898,11 @@ function calcListaObra(lineas, extra) {
         if (!s || !s.mats.length) { sin.push(l); return; }
         matsDeLinea(l, s).forEach(m => {
             if (!entraMaterial(l, m, hayCantoneras)) return;
-            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, u: m.u, q: 0, usos: [], largo: 0 };
-            const medio = m.c * baseMedida(m.por, l), cr = m.u === 'ml' && !m.por ? canalReal(l, s, m.n) : null;
-            const q = cr ? Math.max(medio, cr.recto + cr.din) : medio; // por largo real o por consumo medio: vale el que pida más
+            const k = m.id + '|' + m.u, x = mapa.get(k) || { k, n: m.n, t: nomTec(m), u: m.u, q: 0, mas: 0, usos: [], largo: 0 };
+            const real = medidaReal(l, s, m), { medio, cr, mt, ti } = real, q = cr ? real.q : medio;
+            x.mas += real.q - q; // lo que añade contar por piezas, para el coste
             if (cr) { const c = x.canal || (x.canal = { recto: 0, din: 0, medio: 0, techo: l.tipo === 'techos' }); c.recto += cr.recto; c.din += cr.din; c.medio += Math.max(0, q - cr.recto - cr.din); }
-            const mt = /^montante/i.test(m.n) ? montantesContados(l, s) : null;
-            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : 0 });
+            x.q += q; x.usos.push({ q, h: mt ? mt.h : alturaDe(l), n: mt ? mt.n : ti, paredes: panos(l).length });
             if (mt && l.tipo === 'techos') x.enteros = true;
             if (m.largo) x.largo = m.largo; // largo elegido a mano
             mapa.set(k, x);
@@ -893,11 +911,11 @@ function calcListaObra(lineas, extra) {
     // Siempre hacia arriba: más vale que sobre que volver al almacén
     const arriba = (n) => Math.ceil(Number((n * (1 + extra / 100)).toFixed(4)));
     const mats = [...mapa.values()].map(x => {
-        const r = { k: x.k, n: x.n, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100) }, f = formatoDe(x.n, x.u);
+        const r = { k: x.k, n: x.n, t: x.t, u: x.u, q: arriba(x.q), neto: x.q * (1 + extra / 100), mas: x.mas * (1 + extra / 100) }, f = formatoDe(x.t, x.u);
         if (x.canal) r.como = textoCanal(x.canal);
         if (!f) return r;
         if (f.lana) {
-            r.lana = x.largo || lanaPorNombre(x.n);
+            r.lana = x.largo || lanaPorNombre(x.t);
             const e = LANAS[r.lana - 1];
             if (e) { r.f = { cant: e[1], uno: e[2], varios: e[2] + 's', lana: e[0] }; r.piezas = arriba(x.q / e[1]); }
             return r;
@@ -912,7 +930,12 @@ function calcListaObra(lineas, extra) {
         const piezas = (L) => arriba(x.usos.reduce((a, o) => a + Math.max(porConsumo(o, L), !o.n ? 0 : o.h <= L ? o.n / Math.floor(L / o.h + 1e-6) : o.n * o.h / L), 0));
         if (x.enteros && !f.largos.includes(x.largo)) r.largo = f.largos.filter(L => L >= alt).sort((a, b) => piezas(a) * a - piezas(b) * b || a - b)[0] || r.largo;
         r.piezas = piezas(r.largo);
-        if (x.usos.some(o => o.n)) { r.contados = x.usos.reduce((a, o) => a + o.n, 0); r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0)); }
+        if (x.usos.some(o => o.n)) {
+            r.medio = arriba(x.usos.reduce((a, o) => a + porConsumo(o, r.largo), 0));
+            if (/^montante/i.test(x.t)) r.contados = x.usos.reduce((a, o) => a + o.n, 0);
+            const np = x.usos.reduce((a, o) => a + o.paredes, 0), en = np === 1 ? 'en la pared' : `en ${np} paredes, una a una`;
+            if (r.piezas > r.medio && !x.enteros) r.como = r.contados ? `${r.contados} montantes contados ${en}` : `tiras de placa contadas ${en}`;
+        }
         return r;
     }).filter(x => x.q > 0).sort((a, b) => a.n.localeCompare(b.n, 'es'));
     return { mats, sin };
@@ -991,13 +1014,13 @@ function calcular(){
   var t=E.tipo, enc=E.alcance==="encintado", cant=t==="cantoneras", ts=tramos($("largo").value), L=redondear(ts.reduce(function(a,b){return a+b;},0)), H=val("alto"), F=val("fondo"), av="", M2=E.m2?L:0; if(M2) L=H?M2/H:M2;
   var hs=[], lista=[]; [["puerta","Puerta"],["ventana","Ventana"]].forEach(function(h){ var q=Math.round(val(h[0]+"-q")), a=val(h[0]+"-a"), b=val(h[0]+"-h"); for(var i=0;i<q&&i<30&&a*b>0;i++){ hs.push({n:h[1],a:a,h:b}); lista.push(redondear(a*b)); } });
   if(!TIPOS[t].huecos){ hs=[]; lista=[]; }
-  var crit=$("crit").value, l={ id:1, tipo:t, tarea:"", m1:L, alcance:E.alcance||undefined }, u="m²", como="";
+  var crit=$("crit").value, l={ id:1, tipo:t, tarea:"", m1:L, alcance:E.alcance||undefined, tramos:ts.length>1&&!M2?ts:undefined }, u="m²", como="";
   if(cant){ l.m2=null; l.cantidad=L; u="ml"; como=fNum(L)+" ml"; l.sistema={nombre:"Cantonera",mats:[{id:"gv",n:DATOS.materiales.guardavivos[0],u:"ml",c:1}]}; delete l.alcance; }
   else if(t==="cajones"){
     if(enc){ l.m2=null; l.cantidad=L; l.porMl=true; u="ml"; como=fNum(L)+" ml de cajón"; }
     else { var fo=sisDe(t).find(function(x){return x.nombre===elegido[t];}).forma, d=redondear(F+H*(fo==="U"?2:1)); l.fondo=F; l.alto=H; l.m2=d; l.cantidad=redondear(L*d); como=fNum(L)+" × ("+fNum(F)+" + "+(fo==="U"?"2 × ":"")+fNum(H)+") = "+fNum(l.cantidad)+" m²"; if(!F) av="Pon el fondo del cajón."; }
   } else {
-    l.m2=H; var bruta=M2||redondear(L*H), quitar=crit==="no"?0:sumaHuecos(lista,crit);
+    l.m2=H; var bruta=M2||redondear(L*H), quitar=sumaHuecos(lista,crit);
     if(lista.length&&lista.reduce(function(a,b){return a+b;},0)>=bruta&&bruta>0) av="Los huecos ocupan toda la pared: revisa las medidas.";
     l.cantidad=redondear(bruta-quitar); if(quitar) l.huecos=quitar; if(lista.length){ l.huecosLista=lista; l.huecosMed=hs.map(function(q){ return {a:q.a,t:q.n==="Puerta"?"p":"v"}; }); }
     como=(M2?"":fNum(L)+" × "+fNum(H)+" = ")+fNum(bruta)+" m²"+(lista.length?(quitar?" − "+fNum(quitar)+" m² de huecos":" (los huecos no se descuentan)"):"");
@@ -1015,7 +1038,7 @@ function calcular(){
   var sx=enc||cant?{}:sisDe(t).find(function(x){return x.nombre===elegido[t];}), k2=sx.mult||1, paso=pasoDe(l.sistema.nombre), nota="";
   r.mats.forEach(function(m){ if(!m.contados) return; m.cont=m.contados;
     if(sx.luz) nota="Montantes enteros de "+fNum(Math.min(L,H))+" m, en el sentido corto: "+m.cont+".";
-    else if(m.piezas>m.medio){ var hu=ajusteHueco().mont*k2*hs.length; nota="Montantes contados en esta pared: "+(m.cont-hu)+" de reparto"+(hu?" + "+hu+" de los huecos":"")+". Por consumo medio saldrían "+m.medio+"."; }
+    else if(m.piezas>m.medio){ var hu=ajusteHueco().mont*k2*hs.length; nota="Montantes contados "+(panos(l).length>1?"en "+panos(l).length+" paredes, una a una":"en esta pared")+": "+(m.cont-hu)+" de reparto"+(hu?" + "+hu+" de los huecos":"")+". Por consumo medio saldrían "+m.medio+"."; }
     else delete m.cont; });
   // Altura, luz y alicatado
   var ojo=[], mx=(t==="tabiques"||t==="trasdosados")&&!enc&&!av?altMax(l.sistema.nombre):null, una=/ 1 placa /.test(l.sistema.nombre);
