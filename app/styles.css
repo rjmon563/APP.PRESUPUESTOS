@@ -400,4 +400,5 @@ a.btn { color: inherit; text-decoration: none; }
 .sin-guardar.hidden { display: none; }
 .sin-guardar .sg-b { display: flex; gap: 8px; } .sin-guardar button { flex: 1; min-height: 44px; background: #fff; color: #a83a32; border-radius: 10px; font-weight: 800; }
 .tapa-import { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 28px; background: #e9edf1; color: var(--ink); text-align: center; }
-.compra-ent summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.sobrante h3 { margin-bottom: 4px; } .sobrante .check-l { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px dashed #cdd6dd; } .sobrante .check-l input { width: 24px; height: 24px; flex: none; } .sobrante .check-l small { display: block; color: var(--muted); }
+.sobrante summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; text-decoration: underline; cursor: pointer; }

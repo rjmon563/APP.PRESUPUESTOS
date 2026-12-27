@@ -163,55 +163,97 @@ window.confirmarSinMO = (id) => {
     if (f.igual) { if (confirm(`¿${fNum(p)} €/${uLinea(l)} es el precio de tu trabajo, sin material?`)) cerrarPrecioLinea(l, p, true); return; }
     if (confirm(`La partida se queda en ${fNum(p)} €/${uLinea(l)}, solo el material. Tu trabajo no se cobra en ella.\n\n¿Seguro?`)) cerrarPrecioLinea(l, p, true);
 };
-// ---------- Precio y compra real ----------
-// El precio del sistema sale de consumos medios. Aquí se compara, en euros, con lo que piden las medidas reales de la partida.
-// No se toca ningún precio: se marca la partida y el usuario decide si suma la diferencia
+// ---------- Precio y material real ----------
+// Son dos cosas distintas y no se mezclan:
+//  · Falta por geometría: lo que la partida gasta de verdad y el precio, que sale de consumos medios, no cuenta. Se puede sumar al precio
+//  · Sobrante por comprar entero: lo que queda de cajas, rollos, sacos, placas y barras. Se lo lleva el instalador: es stock y no se cobra,
+//    salvo los materiales que marque para cobrar enteros (obra.enteros)
+// Ningún precio cambia solo: se marca la partida y el usuario pulsa. l.difAplicada es lo que ya lleva sumado su precio
 const nMedida = (n, u) => fNum(n) + ' ' + (u === 'ml' ? 'm' : uTxt(u));
-// El material se compra entero: cajas, rollos, sacos, placas y barras. Se mira en toda la obra, porque una caja sirve para varias
-// partidas, y lo que sobra hasta completar la compra se reparte entre ellas según lo que gasta cada una
-function compraEntera(lineas) {
-    const v = lineas.filter(l => !l.soloMO && l.cantidad > 0 && tipoSistemaValido(l.tipo) && sistemaDeLinea(l)), hay = v.some(l => l.tipo === 'cantoneras'), uso = new Map(), out = new Map();
-    v.forEach(l => { const s = sistemaDeLinea(l); matsDeLinea(l, s).forEach(m => { if (entraMaterial(l, m, hay)) uso.set(m.id + '|' + m.u, (uso.get(m.id + '|' + m.u) || 0) + medidaReal(l, s, m).q); }); });
+const margenDe = (l) => { const g = sistemaGuardado(l), s = l.sistema || {}; return Number(g ? g.margen : s.margen != null ? s.margen : db.ajustes.margenSistemas) || 0; };
+const precioNeto = (id) => { const x = materialPorId(id); return x ? netoMaterial(x) : 0; };
+const gastaMaterial = (l) => !l.soloMO && l.cantidad > 0 && tipoSistemaValido(l.tipo) && !!sistemaDeLinea(l);
+// Lo que se compra entero es de toda la obra: una caja sirve para varias partidas y se cuenta una vez
+function cuentasObra(lineas, enteros) {
+    const v = lineas.filter(gastaMaterial), hay = v.some(l => l.tipo === 'cantoneras'), uso = new Map();
+    v.forEach(l => { const s = sistemaDeLinea(l); matsDeLinea(l, s).forEach(m => {
+        if (!entraMaterial(l, m, hay)) return;
+        const k = m.id + '|' + m.u, x = uso.get(k) || { k, id: m.id, n: m.n, gasto: 0, de: [] }, q = medidaReal(l, s, m).q;
+        x.gasto += q; x.de.push({ l, q }); uso.set(k, x);
+    }); });
+    const cu = { sobras: [], sinPrecio: [], cobrar: new Map(), sinSitio: 0 }, marcados = new Set(enteros || []);
     calcListaObra(v, 0).mats.forEach(r => {
-        const gasto = uso.get(r.k); if (!r.f || !r.piezas || !(gasto > 0)) return;
-        const trae = r.piezas * (r.f.cant || r.largo * r.f.ancho);
-        if (trae - gasto > 0.005) out.set(r.k, { parte: (trae - gasto) / gasto, trae, txt: `${piezasTxt(r)} de ${formatoTxt(r)}` });
+        const x = uso.get(r.k); if (!x || !r.f || !r.piezas || !(x.gasto > 0)) return;
+        const sobra = r.piezas * (r.f.cant || r.largo * r.f.ancho) - x.gasto, neto = precioNeto(x.id); if (!(sobra > 0.005)) return;
+        if (!(neto > 0)) { cu.sinPrecio.push(x.n); return; }
+        const parte = (de) => { const t = de.reduce((a, y) => a + y.q, 0); return de.map(y => ({ l: y.l, e: sobra * neto * y.q / t * (1 + margenDe(y.l) / 100) })); };
+        const cobra = marcados.has(r.k), venta = parte(x.de).reduce((a, y) => a + y.e, 0);
+        cu.sobras.push({ k: r.k, n: x.n, u: r.u, sobra, txt: `${piezasTxt(r)} de ${formatoTxt(r)}`, coste: sobra * neto, venta, cobra });
+        if (!cobra) return;
+        // Se cobra entre las partidas que ya tienen precio: ninguna parte se queda en una partida pendiente
+        const con = x.de.filter(y => !y.l.faltaMO && y.l.precio > 0); if (!con.length) { cu.sinSitio += venta; return; }
+        parte(con).forEach(y => cu.cobrar.set(y.l, (cu.cobrar.get(y.l) || 0) + y.e));
     });
-    out.partidas = v.length; return out;
+    return cu;
 }
-function faltaPrecio(l, compra) {
-    if (!l.sistema || !(l.sistema.mats || []).length || l.soloMO || l.alcance === 'encintado' || l.faltaMO || !tipoSistemaValido(l.tipo) || l.tipo === 'cantoneras' || !(l.cantidad > 0)) return null;
-    const det = [], sin = [], enteros = []; let mas = 0, sobra = 0, valorados = 0;
-    matsDeLinea(l, l.sistema).forEach(m => {
+// Precio sin lo sumado, y precio con otra cantidad sumada. Siempre se parte del primero: sumar y quitar no acumula céntimos
+const precioBase = (l) => l.difAplicada ? Math.floor(Number(((l.precio - l.difAplicada / l.cantidad) * 100).toFixed(4))) / 100 : l.precio;
+const precioConDif = (l, eur) => Math.ceil(Number(((precioBase(l) + ((l.difAplicada || 0) + eur) / l.cantidad) * 100).toFixed(4))) / 100;
+// eur > 0: al precio le falta · eur < 0: lleva sumado de más
+function faltaPrecio(l, cu) {
+    if (!gastaMaterial(l) || l.faltaMO || !(l.precio > 0)) return null;
+    const det = [], sin = [], s = sistemaDeLinea(l), margen = margenDe(l); let mas = 0, valorados = 0;
+    if (l.alcance !== 'encintado' && l.tipo !== 'cantoneras') matsDeLinea(l, s).forEach(m => {
         if (!entraMaterial(l, m, false)) return;
-        const real = medidaReal(l, l.sistema, m).q, cobra = m.c * (m.por ? baseMedida(m.por, l) : l.cantidad), x = materialPorId(m.id), neto = x ? netoMaterial(x) : 0, ent = compra.get(m.id + '|' + m.u);
-        if (neto > 0) { mas += (real - cobra) * neto; valorados++; if (ent) { const e = real * ent.parte * neto; sobra += e; enteros.push({ n: m.n, txt: ent.txt, e }); } }
+        const real = medidaReal(l, s, m).q, cobra = m.c * (m.por ? baseMedida(m.por, l) : l.cantidad), neto = precioNeto(m.id);
+        if (neto > 0) { mas += (real - cobra) * neto; valorados++; }
         if (real - cobra > 0.005) (neto > 0 ? det : sin).push({ n: m.n, u: m.u, real, cobra });
     });
-    if (!det.length && !enteros.length && !(sin.length && valorados)) return null;
-    const g = sistemaGuardado(l), margen = Number(g ? g.margen : l.sistema.margen) || 0, todo = redondear((mas + sobra) * (1 + margen / 100));
-    let eur = todo - (l.difAplicada || 0);
-    if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan && c.mo > 0) eur = Math.min(eur, c.precio * l.cantidad + todo - l.subtotal); } // tu precio ya cubre todo o parte
-    eur = redondear(eur);
-    return eur > 0 ? { eur, det, sin, enteros, sobra: Math.min(eur, redondear(sobra * (1 + margen / 100))), margen, varias: compra.partidas > 1 } : sin.length && !l.difAplicada ? { eur: 0, det: [], sin, enteros: [], margen } : null;
+    const geoTodo = det.length ? redondear(mas * (1 + margen / 100)) : 0, geo = Math.max(0, geoTodo), ent = redondear(cu.cobrar.get(l) || 0), tocan = Math.max(0, redondear(geoTodo + ent)), lleva = l.difAplicada || 0;
+    let eur = redondear(tocan - lleva);
+    if (eur > 0) { const g = sistemaGuardado(l); if (g && !l.alcance) { const c = calcSistema(g, l); if (!c.faltan && c.mo > 0) eur = Math.max(0, redondear(eur - Math.max(0, precioBase(l) - c.precio) * l.cantidad)); } } // tu precio, sin lo sumado, ya cubre todo o parte
+    if (!eur) return sin.length && valorados && !lleva ? { eur: 0, geo: 0, ent: 0, det: [], sin, margen, tocan, lleva } : null;
+    const pGeo = Math.max(0, Math.min(eur, redondear(geo - lleva)));
+    return { eur, geo: pGeo, ent: eur > 0 ? redondear(eur - pGeo) : 0, det, sin, margen, tocan, lleva };
 }
-const precioConDif = (l, eur) => Math.ceil(Number(((l.subtotal + eur) / l.cantidad * 100).toFixed(4))) / 100; // hacia arriba, para cubrirla entera
+const cuentasAqui = () => cuentasObra(obraEnCurso.lineas, obraEnCurso.enteros);
 const htmlFaltaPrecio = (l) => {
-    const f = faltaPrecio(l, compraEntera(obraEnCurso.lineas)); if (!f) return '';
-    const uno = (d) => `<br>${esc(d.n)}: la obra pide ${nMedida(d.real, d.u)} y el precio cuenta ${nMedida(d.cobra, d.u)}.`, u = uLinea(l);
+    const f = faltaPrecio(l, cuentasAqui()); if (!f) return '';
+    const uno = (d) => `<br>${esc(d.n)}: la obra pide ${nMedida(d.real, d.u)} y el precio cuenta ${nMedida(d.cobra, d.u)}.`, u = uLinea(l), m = f.margen ? `, con tu margen del ${aTexto(f.margen)} %` : '';
     if (!f.eur) return `<div class="aviso-l"><span>La obra pide más material del que cuenta el precio medio.${f.sin.map(uno).join('')}<br>Ponle precio en «Mis materiales y precios» y te digo cuánto es en euros.</span></div>`;
-    return `<div class="aviso-l aviso-dif"><span><b>⚠ El precio se queda corto en ${fNum(f.eur)} €</b>${f.margen ? `, con tu margen del ${aTexto(f.margen)} %` : ''}.${f.det.concat(f.sin).map(uno).join('')}${f.sin.length ? `<br>Sin contar ${f.sin.length === 1 ? 'el material' : 'los ' + f.sin.length + ' materiales'} sin precio.` : ''}</span>
-        ${f.enteros.length ? `<details class="compra-ent"><summary>${fNum(f.sobra)} € son por comprar entero</summary>${f.enteros.map(e => `${esc(e.n)}: ${esc(e.txt)}, ${fNum(e.e * (1 + f.margen / 100))} €`).join('<br>')}<br>${f.varias ? 'La compra es para toda la obra; los euros, la parte de esta partida.' : 'Lo que sobra al comprar cajas, rollos, sacos, placas y barras enteras.'}</details>` : ''}
-        <button onclick="aplicarDiferencia(${l.id})">Sumar ${fNum(f.eur)} € al precio<small>de ${fNum(l.precio)} a ${fNum(precioConDif(l, f.eur))} €/${u}</small></button></div>`;
+    const cambio = `<small>de ${fNum(l.precio)} a ${fNum(precioConDif(l, f.eur))} €/${u}</small></button></div>`;
+    if (f.eur < 0) return `<div class="aviso-l aviso-dif"><span><b>⚠ Revisa: el precio lleva ${fNum(-f.eur)} € de más.</b> Le sumaste ${fNum(f.lleva)} € y con las partidas de ahora ${f.tocan ? 'tocan ' + fNum(f.tocan) + ' €' : 'no toca nada'}. El sobrante que te llevas no se cobra, y un envase compartido se cobra una sola vez.</span>
+        <button onclick="aplicarDiferencia(${l.id})">Quitar ${fNum(-f.eur)} € del precio${cambio}`;
+    return `<div class="aviso-l aviso-dif"><span>${f.geo ? `<b>⚠ Falta por geometría: ${fNum(f.geo)} €</b>${m}.${f.det.concat(f.sin).map(uno).join('')}${f.sin.length ? `<br>Sin contar ${f.sin.length === 1 ? 'el material' : 'los ' + f.sin.length + ' materiales'} sin precio.` : ''}` : ''}${f.ent ? `${f.geo ? '<br>' : ''}<b>Material que cobras entero: ${fNum(f.ent)} €</b>${m}.` : ''}</span>
+        <button onclick="aplicarDiferencia(${l.id})">Sumar ${fNum(f.eur)} € al precio${cambio}`;
 };
 window.aplicarDiferencia = (id) => {
-    const l = lineaDe(id), f = l && faltaPrecio(l, compraEntera(obraEnCurso.lineas)); if (!f || !f.eur) return;
-    l.precio = precioConDif(l, f.eur); l.subtotal = redondear(l.cantidad * l.precio); l.difAplicada = redondear((l.difAplicada || 0) + f.eur);
+    const l = lineaDe(id), f = l && faltaPrecio(l, cuentasAqui()); if (!f || !f.eur) return;
+    const p = precioConDif(l, f.eur), d = redondear((l.difAplicada || 0) + f.eur);
+    l.precio = p; l.subtotal = redondear(l.cantidad * p); if (d > 0) l.difAplicada = d; else delete l.difAplicada;
     obraEnCurso.totalManual = null; guardarBorrador(); renderMedidas();
 };
-window.htmlPreciosCortos = (lineas) => {
-    const compra = compraEntera(lineas), v = lineas.map(l => faltaPrecio(l, compra)).filter(f => f && f.eur); if (!v.length) return '';
-    return `<p class="total-falta aviso-dif">⚠ ${v.length === 1 ? '1 partida tiene' : v.length + ' partidas tienen'} el precio por debajo de lo que pide la obra: faltan ${fNum(v.reduce((a, f) => a + f.eur, 0))} €. Está marcado en cada partida.</p>`;
+window.htmlPreciosCortos = (lineas, enteros) => {
+    const cu = cuentasObra(lineas, enteros), v = lineas.map(l => faltaPrecio(l, cu)).filter(f => f && f.eur), a = v.filter(f => f.eur > 0), b = v.filter(f => f.eur < 0), suma = (x) => fNum(Math.abs(x.reduce((t, f) => t + f.eur, 0))), n = (x) => x.length === 1 ? '1 partida' : x.length + ' partidas';
+    return (a.length ? `<p class="total-falta aviso-dif">⚠ Al precio de ${n(a)} le faltan ${suma(a)} €. Está marcado en cada partida.</p>` : '') +
+        (b.length ? `<p class="total-falta aviso-dif">⚠ El precio de ${n(b)} lleva ${suma(b)} € de más. Revísalo en cada partida.</p>` : '');
+};
+// Lo que te llevas al terminar: solo información. Se puede marcar un material que no vayas a reutilizar, caduque o se quede el cliente
+var sobranteAbierto = false;
+window.htmlSobrante = () => {
+    const cu = cuentasAqui(); if (!cu.sobras.length) return '';
+    const t = (v, k) => redondear(v.reduce((a, x) => a + x[k], 0)), mio = cu.sobras.filter(x => !x.cobra), suyo = cu.sobras.filter(x => x.cobra);
+    return `<div class="group sobrante"><h3>Sobrante que te llevas: ${fNum(t(mio, 'venta'))} €</h3>
+        <p class="small">${mio.length ? `Es tu stock y no se cobra en este presupuesto. A ti te cuesta <b>${fNum(t(mio, 'coste'))} €</b>; con tu margen serían ${fNum(t(mio, 'venta'))} €.` : 'Has marcado todo para cobrarlo entero.'}</p>
+        ${suyo.length ? `<p class="small"><b>Marcado para cobrar entero: ${fNum(t(suyo, 'venta'))} €</b> (coste ${fNum(t(suyo, 'coste'))} €). Se suma con el botón de cada partida.${cu.sinSitio > 0.005 ? ` ${fNum(cu.sinSitio)} € esperan a que pongas precio a la partida que lo usa.` : ''}</p>` : ''}
+        <details ${sobranteAbierto ? 'open' : ''} ontoggle="sobranteAbierto = this.open"><summary>Ver materiales, o cobrar alguno entero</summary>
+        <p class="small">Marca solo lo que no puedas reutilizar, caduque o se quede el cliente.</p>
+        ${cu.sobras.map(x => `<label class="check-l"><input type="checkbox" ${x.cobra ? 'checked' : ''} onchange="marcarEntero('${esc(x.k)}', this.checked)"><span>${esc(x.n)}<small>Compras ${esc(x.txt)} y sobran ${nMedida(x.sobra, x.u)}. Coste ${fNum(x.coste)} €, con margen ${fNum(x.venta)} €</small></span></label>`).join('')}
+        ${cu.sinPrecio.length ? `<p class="small">Sin contar, porque no tienen precio: ${esc(cu.sinPrecio.join(', '))}.</p>` : ''}</details></div>`;
+};
+window.marcarEntero = (k, si) => {
+    const v = (obraEnCurso.enteros || []).filter(x => x !== k); if (si) v.push(k);
+    obraEnCurso.enteros = v; guardarBorrador(); renderMedidas();
 };
 
 // Puerta única antes del PDF y de la firma. Lo que ya se ha confirmado al guardar no se pregunta dos veces seguidas
@@ -222,10 +264,10 @@ window.manoObraLista = (p, que, nuevo) => {
     const faltan = p.lineas.filter(l => l.faltaMO);
     if (faltan.length) { alert(`No saco ${que}: falta la mano de obra y estas partidas no suman.\n\n${lista(faltan)}\n\n${nuevo ? 'No se ha gastado número de presupuesto. La medición sigue abierta: pon la mano de obra y vuelve a pulsar PDF.' : 'El presupuesto está guardado. Toca «Abrir y modificar» y pon la mano de obra.'}`); return false; }
     if (p.firma) return true;
-    const compra = compraEntera(p.lineas), dudas = p.lineas.filter(l => precioSoloMaterial(l)), sinVer = p.lineas.filter(dudaMO), cortos = p.lineas.map(l => ({ l, f: faltaPrecio(l, compra) })).filter(x => x.f && x.f.eur);
+    const cu = cuentasObra(p.lineas, p.enteros), dudas = p.lineas.filter(l => precioSoloMaterial(l)), sinVer = p.lineas.filter(dudaMO), cortos = p.lineas.map(l => ({ l, f: faltaPrecio(l, cu) })).filter(x => x.f && x.f.eur);
     if (dudas.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no pasa del material. Parece que falta la mano de obra.\n\n${lista(dudas)}\n\n¿Seguir de todas formas?`)) return false;
     if (sinVer.length && !confirm(`Revisa antes de sacar ${que}: en estas partidas faltan precios de materiales y no puedo comprobar que lleven tu mano de obra.\n\n${lista(sinVer)}\n\n¿La llevan?`)) return false;
-    if (cortos.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas está por debajo de lo que pide la obra.\n\n${cortos.map(x => '• ' + tituloLinea(x.l) + (x.l.zona ? ' (' + x.l.zona + ')' : '') + ': faltan ' + fNum(x.f.eur) + ' €').join('\n')}\n\nPuedes sumarlo con el botón de cada partida.\n\n¿Seguir con el precio como está?`)) return false;
+    if (cortos.length && !confirm(`Revisa antes de sacar ${que}: el precio de estas partidas no cuadra con el material de la obra.\n\n${cortos.map(x => '• ' + tituloLinea(x.l) + (x.l.zona ? ' (' + x.l.zona + ')' : '') + (x.f.eur > 0 ? ': faltan ' : ': lleva de más ') + fNum(Math.abs(x.f.eur)) + ' €').join('\n')}\n\nPuedes ajustarlo con el botón de cada partida.\n\n¿Seguir con el precio como está?`)) return false;
     if (nuevo) puertaPasada = h;
     return true;
 };
@@ -990,7 +1032,7 @@ window.cambiarSistemaLinea = (id, i) => {
     const s = db.sistemas.find(x => x.tipo === p.tipo && x.nombre.toLowerCase() === p.nombre.toLowerCase()) || anadirPartida(p), viejo = l.sistema.nombre;
     if (String(l.tarea).toUpperCase() === viejo.toUpperCase()) { l.tarea = s.nombre.toUpperCase(); l.nombre = `${(CONFIG_MEDIDAS[l.tipo] || {}).i || ''} ${l.tarea}${l.zona ? ' - ' + l.zona : ''}`; }
     l.sistema = fotoSistema(s); limpiarPlacas(l);
-    delete l.moOK; delete l.difAplicada;
+    delete l.moOK; // lo ya sumado al precio sigue apuntado: si con el sistema nuevo toca otra cantidad, se avisa
     if (l.faltaMO && l.faltaMO.mat > 0) { const k = materialDeLinea(l); if (k) l.faltaMO = { mat: k.mat, margen: k.margen, faltan: k.faltan }; }
     asegurarGuardado(); guardarBorrador(); renderMedidas();
     if (!l.faltaMO) alert(`Sistema cambiado. El precio sigue en ${fNum(l.precio)} €/${l.unidad || unidadDe(l.tipo)}: revísalo.`);

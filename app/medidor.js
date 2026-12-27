@@ -23,13 +23,27 @@ function guardarMedidor() {
 function juntarMedidor(txt) {
     const filasDe = (t) => { try { const g = JSON.parse(t); return g && Array.isArray(g.filas) ? g.filas : []; } catch (e) { return []; } };
     const base = new Set(filasDe(visto[CLAVE_MEDIDOR]).map(f => f.id)), otras = filasDe(txt), alli = new Set(otras.map(f => f.id)), aqui = new Set(medidor.filas.map(f => f.id));
+    const objDe = (t) => { try { return JSON.parse(t) || {}; } catch (e) { return {}; } }, b0 = objDe(visto[CLAVE_MEDIDOR]), o = objDe(txt), notas = [];
     const nuevas = otras.filter(f => !aqui.has(f.id) && !base.has(f.id)), fuera = medidor.filas.filter(f => base.has(f.id) && !alli.has(f.id));
     visto[CLAVE_MEDIDOR] = txt;
-    if (!nuevas.length && !fuera.length) return '';
+    // Tramos, pestaña y unidad: si aquí no hay nada empezado, se toma lo de allí; si lo hay, se queda lo de aquí y se dice qué había allí
+    const js = JSON.stringify, tO = Array.isArray(o.tramos) ? o.tramos.filter(x => x > 0) : [], cambia = (k) => o[k] && o[k] !== (b0[k] || (k === 'uni' ? 'm' : 'm2')) && o[k] !== medidor[k];
+    const tramosAlli = js(tO) !== js(b0.tramos || []) && js(tO) !== js(medidor.tramos), libre = js(medidor.tramos) === js(b0.tramos || []) && !elM('a').value.trim() && !elM('b').value.trim();
+    if (libre) {
+        if (tramosAlli) { medidor.tramos = tO; notas.push(tO.length ? `Los tramos sin añadir de allí (${tO.map(fNum).join(' + ')}) pasan aquí.` : 'Los tramos sin añadir ya se han usado allí.'); }
+        if (['m2', 'techo', 'ml'].includes(o.modo) && cambia('modo')) { medidor.modo = o.modo; notas.push('Aquí se abre la misma pestaña que allí.'); }
+        if (['m', 'cm'].includes(o.uni) && cambia('uni')) { medidor.uni = o.uni; notas.push(`La unidad pasa a ${o.uni === 'cm' ? 'centímetros' : 'metros'}, como allí.`); }
+    } else {
+        if (tramosAlli && tO.length) notas.push(`Allí había tramos sin añadir: ${tO.map(fNum).join(' + ')}. Aquí se quedan los tuyos: apúntalos si los necesitas.`);
+        if (cambia('uni') || (o.uni && o.uni !== medidor.uni && (notas.length || nuevas.length))) notas.push(`Ojo: allí se mide en ${o.uni === 'cm' ? 'centímetros' : 'metros'} y aquí en ${medidor.uni === 'cm' ? 'centímetros' : 'metros'}.`);
+        if (cambia('modo')) notas.push('Allí está abierta otra pestaña; aquí sigues en la tuya.');
+    }
+    const resto = notas.length ? ' ' + notas.join(' ') : '';
+    if (!nuevas.length && !fuera.length) return resto && 'Se está midiendo también en otra ventana.' + resto;
     medidor.filas = medidor.filas.filter(f => !fuera.includes(f)).concat(nuevas.map(f => Object.assign({ k: 'm2' }, f)));
     medidor.filas = medidor.filas.filter(f => !f.de || medidor.filas.some(x => x.id === f.de));
     const n = (v, a, b) => v.length === 1 ? a : v.length + ' ' + b;
-    return `Se está midiendo también en otra ventana. ${[nuevas.length && `De allí ${n(nuevas, 'entra 1 medida', 'medidas entran')}`, fuera.length && `${n(fuera, 'sale 1 medida', 'medidas salen')} porque allí se ${fuera.length === 1 ? 'ha' : 'han'} borrado o pasado al presupuesto`].filter(Boolean).join(' y ')}. Las de aquí siguen todas: revísalas.`;
+    return `Se está midiendo también en otra ventana. ${[nuevas.length && `De allí ${n(nuevas, 'entra 1 medida', 'medidas entran')}`, fuera.length && `${n(fuera, 'sale 1 medida', 'medidas salen')} porque allí se ${fuera.length === 1 ? 'ha' : 'han'} borrado o pasado al presupuesto`].filter(Boolean).join(' y ')}. Las de aquí siguen todas: revísalas.` + resto;
 }
 window.recogerMedidor = () => {
     const txt = leerSuelto(CLAVE_MEDIDOR); if (!txt || txt === visto[CLAVE_MEDIDOR]) return;

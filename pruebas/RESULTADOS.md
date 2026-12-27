@@ -1,0 +1,329 @@
+# Resultados de las pruebas, versión 46
+
+- Fecha: 27/12/2026 10:04
+- Casos: **283 bien, 0 mal**
+- Archivos con errores de consola o sin terminar: 0
+- Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
+- Se repite con `python3 pruebas/correr.py`
+
+## Archivos probados (SHA-256)
+
+- `app/app.js` 2581d943f96c0285f7c54368519aace9551a564275b37fa399c219ff2ad6f4da
+- `app/firma.js` e815cf6a2c72a57786867ad19d1c729eaca76ba8282e47676dba6f3eca545178
+- `app/index.html` 6082c2435b80598e9283dd8e809f6f7752e25192602bfef630c1c793963673bd
+- `app/inicio.js` 4059c2bbec8c020b3f74d1970eeac2a648f669494b3cf8eb8567195346f09905
+- `app/medidor.js` 6b2629295f3382e3c8d93c7f2a9d5728d748a3270d0d121287a4e0f3316bd9cd
+- `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
+- `app/service-worker.js` f8ccb0e3face31460b215df489cf253eaf0f6dddd876c148d57b66390bd07b68
+- `app/sistemas.js` aab282bb5a0c4dcc7e8d8b7d20bc991fed90081bc30551f8f7bb4148dd8e4b88
+- `app/styles.css` 2ef2818ac59b0fdc4a9fc19697534cca8b10f61548f424cd5163fdf2bd6c5356
+- `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
+- `index.html` e96fd7e8653be3be425c2f391228b860940cc500acfffd8e455d05b5d5b97f81
+
+## v43_puntos_1_a_4.py
+
+67 casos. Errores de consola: []
+
+- BIEN: 1 Mi empresa
+- BIEN: 1   y al reintentar guarda
+- BIEN: 1 cliente nuevo
+- BIEN: 1   y al reintentar entra una vez
+- BIEN: 1 presupuesto: sin PDF y sin gastar número
+- BIEN: 1   y al reintentar usa un número una vez
+- BIEN: 1 duplicar
+- BIEN: 1 marcar enviado/aceptado
+- BIEN: 1 borrar presupuesto
+- BIEN: 1 quitar firma del presupuesto
+- BIEN: 1 borrar cliente
+- BIEN: 1 borrar parte
+- BIEN: 1 sistema
+- BIEN: 1 material
+- BIEN: 1 firma del presupuesto: sigue abierta y sin firmar
+- BIEN: 1   y al reintentar queda firmado
+- BIEN: 1 firma del parte
+- BIEN: 1 parte sin guardar: avisa y no saca PDF
+- BIEN: 1   no deja salir sin preguntar
+- BIEN: 1   y al reintentar queda guardado
+- BIEN: 1 número de parte no se gasta si no se guardó
+- BIEN: 2 cliente borrado con parte abierto: no resucita
+- BIEN: 2 cliente borrado midiendo: la medición sigue
+- BIEN: 2 cliente borrado con su ficha abierta
+- BIEN: 2 mismo presupuesto, guardo como nuevo
+- BIEN: 2 mismo presupuesto, cancelo
+- BIEN: 2 mismo parte: avisa y carga lo último
+- BIEN: 2 guardar sin haber recogido lo otro: no pisa
+- BIEN: 2 cambian el presupuesto mientras firma
+- BIEN: 2 cambia otra cosa mientras firma: la firma sigue
+- BIEN: 2 Mi empresa en las dos: se quedan los dos cambios
+- BIEN: 3 cambiar nombre del cliente
+- BIEN: 3 cambiar NIF del cliente
+- BIEN: 3 cambiar dirección del cliente
+- BIEN: 3 cambiar empresa: nombre
+- BIEN: 3 cambiar empresa: cif
+- BIEN: 3 cambiar empresa: dir
+- BIEN: 3 cambiar empresa: tel
+- BIEN: 3 cambiar empresa: email
+- BIEN: 3 cambiar solo las condiciones no la quita
+- BIEN: 3 quitar o cambiar el logo
+- BIEN: 3 corregir a rechazado
+- BIEN: 3 corregir a borrador
+- BIEN: 3 corregir a enviado
+- BIEN: 3 abrir y guardar igual no la quita
+- BIEN: 3 modificar la obra
+- BIEN: 3 número cambiado por otra vía: no sale el PDF firmado
+- BIEN: 3 PDF del presupuesto sin la imagen: pregunta
+- BIEN: 3 PDF del parte sin la imagen: pregunta
+- BIEN: 3 parte: cambio el firmante y digo que no
+- BIEN: 3 parte: cambio el firmante y digo que sí
+- BIEN: 4 borrador y medidor limpios
+- BIEN: 4 copia previa descargada
+- BIEN: 4 copia sin fotos: no usa las del móvil y avisa
+- BIEN: 4 copia sin una firma: no usa la del móvil
+- BIEN: 4 rechaza: importe que no es número Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: IVA de 900 Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: dos clientes con el mismo id Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: precio de material roto Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 avisa y deja decidir: importes que no cuadran Copia: 1 cliente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa y deja decidir: unidad desconocida Copia: 1 cliente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa y deja decidir: imagen dañada Copia: 1 cliente, 1 presupuesto, 1 parte, 1 foto o firma.
+- BIEN: 4 archivo roto
+- BIEN: 4 con solo datos de empresa también guarda copia previa
+- BIEN: 4 móvil vacío: importa sin copia previa 1
+- BIEN: 4 sin espacio al importar: todo sigue como estaba
+- BIEN: 4 importar en una ventana: la otra se recarga y no devuelve la medición
+
+## v43_regresion.py
+
+30 casos. Errores de consola: []
+
+- BIEN: 1 numeración
+- BIEN: 2 datos dañados
+- BIEN: 3 sin espacio
+- BIEN: 3 con espacio borra el borrador
+- BIEN: 4 copia normal
+- BIEN: 4 falta una: no cuenta como completa
+- BIEN: 4 faltan todas
+- BIEN: y sin _medios
+- BIEN: 4 cancelar no guarda
+- BIEN: 4 importar parcial no usa la del móvil y avisa
+- BIEN: 4 importar buena quita las que sobran
+- BIEN: 6 mi copia entra igual
+- BIEN: 5 dos ventanas
+- BIEN: 4 veneno en los números: rechazada Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 6 copia envenenada: no se ejecuta nada
+- BIEN: 6 id manipulado, rechazada
+- BIEN: 7 montantes web
+- BIEN: 8 firmado: digo que no
+- BIEN: 9 tocar no reescribe Este parte ya está firmado. Para firmarlo otra vez, toca «Borrar firma».
+- BIEN: 8 el nombre tampoco sin confirmar
+- BIEN: 8 firmado: digo que sí
+- BIEN: 10 roce en parte La firma es demasiado corta. Firma otra vez.
+- BIEN: firma normal en parte
+- BIEN: dos trazos valen
+- BIEN: fallo al guardar: no queda firmado NO SE HA GUARDADO la firma. Libera espacio en el móvil y que firme otra vez.
+- BIEN: 10 roce en presupuesto La firma es demasiado corta. Firma otra vez.
+- BIEN: firma normal en presupuesto
+- BIEN: 12 atrás cierra la firma
+- BIEN: foto nueva entra
+- BIEN: PDF del parte sale
+
+## v44_puntos_6_a_10.py
+
+45 casos. Errores de consola: []
+
+- BIEN: 6 «No quitar» pregunta los huecos
+- BIEN: 6 se cobran 25 m² y el material sale igual que quitándolos
+- BIEN: 6 web y aplicación: mismo material con «no quitar»
+- BIEN: 6 web y aplicación iguales en 106 medidas
+- BIEN: 7 cuatro paredes de 1 m: 12 sumadas y 12 por separado
+- BIEN: 7 placa igual sumada que por separado
+- BIEN: 7 lo explica 12 montantes contados en 4 paredes, una a una
+- BIEN: 7 en la web también 12 Montantes contados en 4 paredes, una a una: 12 de reparto. Por consumo medio saldrían 8.
+- BIEN: 8 renombrar un sistema no pierde montantes ni avisos
+- BIEN: 8 renombrar el material tampoco
+- BIEN: 8 sistema nuevo sin separación: el editor lo advierte y pregunta
+- BIEN: 8 con los datos puestos cuenta y avisa sin mirar el nombre
+- BIEN: 8 corrección de la tabla: llega sin tocar precios
+- BIEN: 8 llega aunque lo hayas renombrado
+- BIEN: 8 cambiado a mano: no se toca
+- BIEN: 8 y el editor enseña la diferencia
+- BIEN: 8 botón de poner los de la tabla
+- BIEN: 8 sistemas ya cargados: reciben sus datos al abrir
+- BIEN: 8 sistema de octubre sin fijaciones, con precio
+- BIEN: 8 sistema de octubre sin fijaciones, sin precio
+- BIEN: 9 faltan precios, digo que no lleva mano de obra: pendiente
+- BIEN: 9 faltan precios, confirmo: vale
+- BIEN: 9   el mismo precio no se vuelve a preguntar
+- BIEN: 9 faltan precios, en blanco: pendiente
+- BIEN: 9 solo montaje, precio por debajo del material
+- BIEN: 9 solo montaje, en blanco: pendiente
+- BIEN: 9 solo montaje, precio bueno: sin preguntas
+- BIEN: 9 sin material, en blanco: pendiente
+- BIEN: 9 sin material, precio normal: sin preguntas
+- BIEN: 9 solo encintado, en blanco: pendiente
+- BIEN: 9 línea antigua con el sistema renombrado o borrado: avisa igual
+- BIEN: 9 PDF con partida pendiente: no gasta número y la medición sigue
+- BIEN: 9 puesta la mano de obra: sale con su número
+- BIEN: 9 sistema completo: igual que antes y sin preguntas
+- BIEN: 10 borrar cliente dice nombre y qué arrastra ¿Borrar a Ana "la" d'Obra <x>?
+- BIEN: 10 no deja bajar el contador
+- BIEN: 10 si lo subo por error y no lo he usado, puedo volver
+- BIEN: 10 número borrado no se repite
+- BIEN: 10 dos ventanas: presupuestos sin repetir
+- BIEN: 10 dos ventanas: partes sin repetir
+- BIEN: 10 nº de parte repetido a mano: no deja
+- BIEN: 10 subirlo a mano sí, y sigue desde ahí 2026-041
+- BIEN: 10 nº de parte por debajo de lo usado: no deja El nº de parte 2026-030 ya se ha usado. Se queda el 2026-041.
+- BIEN: 10 importar una copia más vieja no repite números
+- BIEN: 10 copia con números repetidos: avisa Copia: 1 cliente, 2 presupuestos, 1 parte, 0 fotos y firmas.
+
+## v45_residuales.py
+
+91 casos. Errores de consola: []
+
+- BIEN: 1 medición sin espacio: avisa y se queda en pantalla
+- BIEN: 1   no repite la alerta en cada cambio
+- BIEN: 1   copiar se lleva las medidas *OBRA*
+- BIEN: 1   al salir a Inicio sigue disponible Medición sin terminar y SIN GUARDAR: OBRA
+- BIEN: 1   empezar otra avisa de que se pierde La medición «OBRA» NO está guardada. Si sigues, se perderá.
+- BIEN: 1   reintentar sin espacio lo dice
+- BIEN: 1   reintentar con espacio guarda y quita el aviso
+- BIEN: 1 medidor sin espacio: avisa y no pierde nada
+- BIEN: 1   y al reintentar se guarda
+- BIEN: 1 notas sin espacio: avisa
+- BIEN: 1   si después falla otra cosa, la nota no se pierde
+- BIEN: 1   y al reintentar se guarda
+- BIEN: 1 calendario sin espacio: avisa y sigue escrito
+- BIEN: 1 recordar precio sin espacio: avisa
+- BIEN: 1 quitar logo
+- BIEN: 1 borrar parte
+- BIEN: 1 historial de recordatorio
+- BIEN: 1 fecha de última copia
+- BIEN: 1 quitar firma del parte sin espacio: lo dice y sigue firmado LA FIRMA NO SE HA QUITADO: no se ha podido guardar. El parte sigue firmado y sin cambios
+- BIEN: 2 ventana abierta sin datos: no pisa los primeros datos de otra
+- BIEN: 2 medición en dos ventanas: pregunta y, si digo que no, no pisa
+- BIEN: 2   no vuelve a preguntar en cada cambio
+- BIEN: 2   si acepto, sustituye
+- BIEN: 2   y la otra también se entera
+- BIEN: 2   una ventana no borra la medición de la otra
+- BIEN: 2 medidor en dos ventanas: se juntan y no se pierde lo tecleado
+- BIEN: 2   a la vez: entra lo nuevo de las dos y sale lo borrado allí
+- BIEN: 2 notas tecleadas: la ventana no se recarga
+- BIEN: 2   notas cambiadas en las dos: avisa y se guardan las dos
+- BIEN: 2 calendario abierto: no se recarga y se pone al día
+- BIEN: 2 con texto en un buscador tampoco se recarga
+- BIEN: 2   sin nada escrito sí se pone al día
+- BIEN: 2 importan en otra ventana mientras mido: avisa, no se pierde y ya no guarda
+- BIEN: 2 firman en las dos: el reintento no borra la firma buena
+- BIEN: 2 lo mismo en el parte
+- BIEN: 3 firma buena: el PDF sale sin preguntas
+- BIEN: 3 cambia unidad de una línea: no sale el PDF
+- BIEN: 3 cambia desglose con el mismo total: no sale el PDF
+- BIEN: 3 cambia ajuste: no sale el PDF
+- BIEN: 3 cambia condiciones firmadas: no sale el PDF
+- BIEN: 3 cambia quién firmó: no sale el PDF
+- BIEN: 3 cambia una cantidad: no sale el PDF
+- BIEN: 3 PDF desde la medición: también se comprueba
+- BIEN: 3 firmas hechas en la 43 y la 44 siguen valiendo
+- BIEN: 3 firma sin huella: pregunta
+- BIEN: 3 falta la imagen: pregunta como antes
+- BIEN: 3 parte sin nombre: no deja firmar Antes de firmar, escribe el nombre de quien firma.
+- BIEN: 3 parte con nombre: firma
+- BIEN: 3   y saca el PDF sin preguntas
+- BIEN: 3   cambiar el nombre avisa; si digo que no, sigue
+- BIEN: 3 parte firmado, cambia cliente: avisa y retira
+- BIEN: 3 parte firmado, cambia empresa: avisa y retira
+- BIEN: 3 parte firmado, cambia logo: avisa y retira
+- BIEN: 3 parte cambiado por otra vía: no sale el PDF
+- BIEN: 4 importación normal: entra todo
+- BIEN: 4 se cierra tras apuntarla y antes de los datos: al abrir, entra todo
+- BIEN: 4 se cierra con los datos puestos y las fotos no: al abrir, entra todo
+- BIEN: 4 fallan las fotos: no entra nada
+- BIEN: 4 falla el apunte: no entra nada
+- BIEN: 4 fallan los datos: no entra nada
+- BIEN: 4 si después se guardó otra cosa, manda lo guardado
+- BIEN: 4 copia incompleta: entra lo que trae
+- BIEN: 4   aviso que se queda y recordatorio encendido ✓ Copia recuperada: 1 cliente, 1 presupuesto, 1 parte, 1 foto o firma.
+- BIEN: 4   sigue tras recargar hasta que lo cierro, y el recordatorio no se apaga
+- BIEN: 4 rechaza: precio negativo Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: medida negativa Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: total negativo Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: importe disparatado Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: firma sin fecha Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: firma sin nombre Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: foto con medidas a cero Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: cantidad negativa en un parte Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: cliente con id de texto Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: material con descuento 150 Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: sistema con mano de obra negativa Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 rechaza: partida con tarea que no es texto Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.
+- BIEN: 4 avisa: estado desconocido puesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: fecha imposible uesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: firma del futuro tiguas que no se pueden comprobar: parte 2026-001
+- BIEN: 4 avisa: firmado sin aceptar guas que no se pueden comprobar: parte 2026-001
+- BIEN: 4 avisa: firma que no coincide F sin quitarlas: presupuesto nº 1
+- BIEN: 4 avisa: firma sin huella fotos y firmas.
+- BIEN: 4 avisa: partidas con id repetido e tienes ahora: 1 cliente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: fotos con id repetido fotos y firmas.
+- BIEN: 4 avisa: parte firmado sin nombre te, 2 fotos y firmas.
+- BIEN: 4 avisa: IVA 4 , 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: ajustes fuera de rango esto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: logo dañado : 1 cliente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: fecha de copia del futuro ente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+- BIEN: 4 avisa: imagen que no es una imagen rte, 2 fotos y firmas.
+- BIEN: 4 avisa: nada en una copia normal Copia: 1 cliente, 1 presupuesto, 1 parte, 2 fotos y firmas.
+
+## v46_sobrante_y_residuales.py
+
+50 casos. Errores de consola: []
+
+- BIEN: 1 ejemplo: falta por geometría 18,74 €
+- BIEN: 1 ejemplo: sobrante 80,60 € con margen y 67,17 € de coste, solo información
+- BIEN: 1 en pantalla, separados
+- BIEN: 1 un solo botón de sumar, y es el de la geometría
+- BIEN: 1 la lista de compra sigue en envases enteros
+- BIEN: 1 al sumar, solo entra la geometría
+- BIEN: 1 marcar todo no cambia el precio solo; quedan 80,60 € por sumar
+- BIEN: 1 todo marcado: 99,34 €
+- BIEN: 1 al desmarcar avisa de que lleva 80,60 € de más ⚠ Revisa: el precio lleva 80,60 € de más. Le sumaste 99,34 € y con las partidas de ahora tocan 18,74 
+- BIEN: 1 y al quitarlo vuelve justo a 48,52 48.52
+- BIEN: 1 todo marcado de una vez: botón de 99,34 €
+- BIEN: 1 marcar solo la pasta: 35,36 € y el resto me lo llevo
+- BIEN: 1 partida que ya sumó 99,34 en la 45: avisa de los 80,60 €
+- BIEN: 1 añado otra partida que comparte envases: no toca el precio y avisa
+- BIEN: 1 con dos partidas: suma = geometría + un solo sobrante
+- BIEN: 1 al poner al día, nada pendiente
+- BIEN: 1 puestas al día: suma = geometría + un solo sobrante
+- BIEN: 1 quito la segunda: avisa otra vez
+- BIEN: 1 y vuelve a 99,34 € y 51,96 €/m²
+- BIEN: 1 encintado: también lleva su parte de cinta y pasta
+- BIEN: 1 con encintado: suma = geometría + un solo sobrante
+- BIEN: 1   y sin restos
+- BIEN: 1 con una partida pendiente de mano de obra: suma = geometría + un solo sobrante
+- BIEN: 1   la pendiente no se queda parte de nada
+- BIEN: 1   si solo queda la pendiente, dice que espera precio
+- BIEN: 1 con cantoneras: suma = geometría + un solo sobrante
+- BIEN: 1   la cantonera lleva lo que sobra de su barra
+- BIEN: 1 sin material: ni falta ni sobrante
+- BIEN: 1 cambio la medida con el mismo precio: recuerda lo sumado y el precio de partida
+- BIEN: 1 lo marcado se guarda con el presupuesto y el PDF sale sin preguntas
+- BIEN: 1 al reabrirlo sigue igual
+- BIEN: 1 el cliente no ve nada de esto
+- BIEN: 1 antes del PDF avisa solo de los 18,74 €
+- BIEN: 2 fallan las fotos y se vuelve atrás: la ventana sigue pudiendo guardar
+- BIEN: 2 se cierra tras las fotos y antes de limpiar: al abrir no reaparece lo viejo
+- BIEN: 2 pendiente: lo dice y no afirma que siguen los datos de antes
+- BIEN: 2   y al recargar la termina
+- BIEN: 3 borrador ajeno solo con nombre: pregunta y no lo pisa
+- BIEN: 3 borrador que no se puede leer: pregunta y no lo pisa
+- BIEN: 3   tampoco si ya estaba al abrir
+- BIEN: 3 borrador vacío: limpia el mío y no el de otra ventana
+- BIEN: 3   al descartar no reaparece una versión anterior
+- BIEN: 3 medidor sin nada empezado: toma unidad y tramos de la otra y lo dice
+- BIEN: 3 medidor con algo tecleado: se queda lo mío y avisa de lo de allí
+- BIEN: 3   al guardar encima, avisa antes
+- BIEN: 3 quitar firma sin poder guardar: sigue firmado y no se cambia el parte
+- BIEN: 3   y con espacio se quita del todo
+- BIEN: 3 datos dañados: primero se apartan y después se quita el original
+- BIEN: 3 si no caben, van al otro almacén y se puede seguir
+- BIEN: 3 si no se pueden apartar: siguen en su sitio y no se escribe encima

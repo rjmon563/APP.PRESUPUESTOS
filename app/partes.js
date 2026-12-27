@@ -35,7 +35,7 @@ const medios = {
         const d = await this.abrir();
         return new Promise((res, rej) => {
             const out = {}; const q = d.transaction('kv').objectStore('kv').openCursor();
-            q.onsuccess = e => { const c = e.target.result; if (c) { if (c.key !== CLAVE_IMPORTACION) out[c.key] = c.value; c.continue(); } else res(out); };
+            q.onsuccess = e => { const c = e.target.result; if (c) { if (/^(foto|firma)/.test(c.key)) out[c.key] = c.value; c.continue(); } else res(out); };
             q.onerror = () => rej(q.error); // a medias no vale: quien lo pide tiene que saberlo
         });
     },
@@ -106,7 +106,7 @@ function registrarContador(numero) {
 function puedeCambiarParte() {
     if (!parteActual.firma) return true;
     if (!confirm('Este parte está firmado por el cliente. Si lo cambias, la firma se quita y tendrá que firmarlo otra vez.\n\n¿Cambiarlo?')) return false;
-    quitarFirmaParte(); return true;
+    return quitarFirmaParte(); // si no se ha podido quitar, tampoco se cambia nada
 }
 
 // Cada firma tiene su propia imagen: un intento que falla no puede pisar ni borrar la de otra ventana
@@ -349,11 +349,21 @@ function guardarFirma() {
 }
 
 const soltarFirmaParte = (p) => { if (p.firma) borrarAlGuardar(claveFirmaParte(p)); p.firma = false; delete p.firmaK; delete p.firmaDoc; };
+// Devuelve false si no se ha podido guardar: entonces la firma sigue puesta, igual que en el móvil
 function quitarFirmaParte() {
-    const p = parteActual; lienzoParte.limpiar(); firmaCerrada = false; if (!p) return;
-    estadoParte('');
-    soltarFirmaParte(p); guardarParte();
+    const p = parteActual; if (!p) { lienzoParte.limpiar(); firmaCerrada = false; return true; }
+    const habia = p.firma, clave = claveFirmaParte(p), antes = { firmaK: p.firmaK, firmaDoc: p.firmaDoc }, sin = parteSinGuardar;
+    estadoParte(''); soltarFirmaParte(p);
+    if (!guardarParte() && habia) {
+        if (parteActual !== p) return false; // se ha cambiado en otra ventana: ya se ve lo de allí
+        p.firma = true; Object.keys(antes).forEach(k => { if (antes[k] !== undefined) p[k] = antes[k]; });
+        porBorrar = porBorrar.filter(k => k !== clave); parteSinGuardar = sin;
+        estadoParte('LA FIRMA NO SE HA QUITADO: no se ha podido guardar. El parte sigue firmado y sin cambios. Libera espacio en el móvil y repítelo.', true);
+        return false;
+    }
+    lienzoParte.limpiar(); firmaCerrada = false;
     parteCarga = parteCarga.then(() => { if (!p.firma) return; soltarFirmaParte(p); if (parteActual === p) guardarParte(); else asegurarGuardado(); }); // por si aún se estaba guardando
+    return true;
 }
 window.limpiarFirma = () => { if (!firmaCerrada || confirm('¿Borrar la firma del cliente? No se puede recuperar.')) quitarFirmaParte(); };
 
@@ -453,7 +463,7 @@ window.generarPartePDF = async () => {
         if (!guardarParte()) return;
         const porque = estadoFirmaParte(parteActual, clienteActual);
         if (porque === 'cambiada') {
-            if (confirm(`El parte nº ${parteActual.numero} ha cambiado después de firmarlo ${parteActual.firmante || 'el cliente'}. No saco el PDF con esa firma.\n\n¿Quitar la firma para que lo firme otra vez?`)) quitarFirmaParte();
+            if (confirm(`El parte nº ${parteActual.numero} ha cambiado después de firmarlo ${parteActual.firmante || 'el cliente'}. No saco el PDF con esa firma.\n\n¿Quitar la firma para que lo firme otra vez?`) && !quitarFirmaParte()) return;
             return estadoParte('');
         }
         if (porque === 'vieja' && !confirm(`El parte nº ${parteActual.numero} se firmó antes de la versión 45 y no puedo comprobar que siga igual que cuando se firmó.\n\n¿Sacar el PDF con la firma?`)) return estadoParte('');
