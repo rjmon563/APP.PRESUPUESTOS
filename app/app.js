@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '44';
+const VERSION = '45';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -233,31 +233,82 @@ const textoGuardado = () => { try { return localStorage.getItem('presupro_v3'); 
 // Guarda y dice si ha podido. Nada se da por hecho (PDF, firma, estado, «Guardado») si devuelve false
 let porBorrar = []; // fotos y firmas que se quitan del móvil solo cuando el guardado ha ido bien
 const borrarAlGuardar = (k) => porBorrar.push(k);
-function asegurarGuardado(callado) {
+
+// Lo que no se ha podido guardar sigue en memoria: se ve arriba, en todas las pantallas, y se puede reintentar o copiar
+const sinGuardar = { obra: false, medidor: false, datos: false };
+const hayAlgoSinGuardar = () => Object.values(sinGuardar).some(Boolean);
+const QUE_FALTA = { obra: 'la medición de la obra', medidor: 'las medidas del medidor', datos: 'los últimos cambios (notas, precios o ajustes)' };
+const listaSinGuardar = () => Object.keys(sinGuardar).filter(k => sinGuardar[k]).map(k => QUE_FALTA[k]).join(' ni ');
+let pendienteTxt = null; // los datos con esos cambios, para no perderlos si después falla otra cosa
+function marcarGuardado(k, bien, callado) {
+    const primera = !bien && !hayAlgoSinGuardar();
+    if (sinGuardar[k] === !bien) return bien;
+    sinGuardar[k] = !bien; pintarSinGuardar();
+    if (primera && !callado) alert(`NO SE HA GUARDADO ${QUE_FALTA[k]}: puede que no quede espacio en el móvil.\n\nSigue en pantalla. No cierres la aplicación: en el aviso de arriba puedes reintentarlo o copiarlo.`);
+    return bien;
+}
+function pintarSinGuardar() {
+    const el = document.getElementById('sin-guardar'); if (!el) return;
+    el.classList.toggle('hidden', !hayAlgoSinGuardar() && !ventanaVieja);
+    el.innerHTML = `<span>${ventanaVieja ? '<b>⚠ AQUÍ YA NO SE GUARDA NADA.</b> En otra ventana se ha importado una copia y esta es de antes.' : `<b>⚠ NO SE HA GUARDADO</b> ${listaSinGuardar()}. No cierres la aplicación.`}</span>
+        <span class="sg-b">${ventanaVieja ? '<button onclick="recargarVentana()">Recargar</button>' : '<button onclick="reintentarGuardado()">Reintentar</button>'}<button onclick="copiarSinGuardar()">Copiar</button></span>`;
+}
+window.reintentarGuardado = () => {
+    if (sinGuardar.datos) { if (seVe('pantalla-expediente') && clienteActual) guardarNotas(clienteActual.id, document.getElementById('notas-cli').value); else if (seVe('pantalla-calendario') && diaSel) guardarEventoDia(); else asegurarGuardado(true); }
+    if (sinGuardar.obra) { borradorParado = null; guardarBorrador(); }
+    if (sinGuardar.medidor) guardarMedidor();
+    pintarSinGuardar(); renderAvisoBorrador();
+    if (hayAlgoSinGuardar()) alert(`Sigue sin guardarse: ${listaSinGuardar()}.\n\nLibera espacio en el móvil o pulsa «Copiar» para llevártelo a otro sitio.`);
+};
+function textoObra() {
+    return ['*' + (obraEnCurso.nombre || 'Medición') + '*'].concat(obraEnCurso.lineas.map(l => `- ${tituloLinea(l)}${l.zona ? ' (' + l.zona + ')' : ''}: ${detalleMedida(l) ? detalleMedida(l) + ' = ' : ''}${fNum(l.cantidad)} ${l.unidad || unidadDe(l.tipo)}${l.faltaMO ? ', precio pendiente' : ` × ${fNum(l.precio)} € = ${fNum(l.subtotal)} €`}`)).join('\n');
+}
+const copiarTexto = async (t) => {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
+    const x = document.createElement('textarea'); x.value = t; x.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(x); x.select();
+    let bien = false; try { bien = document.execCommand('copy'); } catch (e) { } x.remove(); return bien;
+};
+window.copiarSinGuardar = async () => {
+    const nota = document.getElementById('nota-dia'), notas = document.getElementById('notas-cli'), t = [];
+    if ((sinGuardar.obra || ventanaVieja) && obraEnCurso.lineas.length) t.push(textoObra());
+    if ((sinGuardar.medidor || ventanaVieja) && medidor.filas.length) t.push(textoMedicion());
+    if (notas && seVe('pantalla-expediente') && notas.value.trim()) t.push('*Notas de ' + (clienteActual ? clienteActual.nombre : 'la obra') + '*\n' + notas.value);
+    if (diaSel && seVe('pantalla-calendario') && nota.value.trim()) t.push('*Tajos del ' + diaSel.split('-').reverse().join('/') + '*\n' + nota.value);
+    if (!t.length) return alert('No hay textos ni medidas que copiar en esta pantalla. Lo pendiente son precios o ajustes: libera espacio y pulsa «Reintentar».');
+    alert(await copiarTexto(t.join('\n\n')) ? 'Copiado. Pégalo en un mensaje o en una nota. Aquí sigue sin guardarse.' : 'No se ha podido copiar. No cierres la aplicación y haz una captura de pantalla.');
+};
+window.addEventListener('beforeunload', (e) => { if (hayAlgoSinGuardar() || (parteActual && parteSinGuardar)) { e.preventDefault(); e.returnValue = ''; } });
+
+// aviso: true = lo cuenta quien llama · un texto = se dice eso · nada = queda pendiente, con el aviso de arriba
+function asegurarGuardado(aviso) {
+    if (anticuada()) { if (ventanaVieja && aviso === undefined) marcarGuardado('datos', false, true); else avisarVentanaVieja(); return false; }
     const hay = textoGuardado();
-    if (hay && ultimoTexto !== null && hay !== ultimoTexto) { // otra ventana ha guardado y aquí aún no se había recogido
+    if (hay && hay !== ultimoTexto) { // otra ventana ha guardado y aquí aún no se había recogido
         alert('PresuPro está abierto en otra ventana y allí se ha guardado algo. Para no pisarlo, este último cambio no se ha guardado aquí. Revísalo y repítelo.');
         recoger(hay); return false;
     }
+    const txt = JSON.stringify(db);
     try {
-        const txt = JSON.stringify(db); localStorage.setItem('presupro_v3', txt); ultimoTexto = txt;
+        localStorage.setItem('presupro_v3', txt); ultimoTexto = txt; pendienteTxt = null; marcarGuardado('datos', true);
         if (porBorrar.length) { const citados = new Set(mediosCitados(db)); porBorrar.splice(0).forEach(k => { if (!citados.has(k)) medios.del(k); }); }
         return true;
     } catch (e) {
-        if (callado !== true) alert('NO SE HA GUARDADO: puede que no quede espacio en el móvil. Lo que has escrito sigue en pantalla: libera espacio y vuelve a intentarlo.');
+        if (aviso === undefined) { pendienteTxt = txt; marcarGuardado('datos', false); }
+        else if (aviso !== true) alert('NO SE HA GUARDADO: puede que no quede espacio en el móvil. ' + aviso);
         return false;
     }
 }
 // Para lo que se guarda de una vez: si falla, los datos vuelven a como estaban (también el número de presupuesto)
-function guardarTodo() {
-    if (asegurarGuardado()) return true;
-    if (textoGuardado() === ultimoTexto) cargarDatos(ultimoTexto, true);
+function guardarTodo(aviso) {
+    if (asegurarGuardado(aviso || 'Lo que has escrito sigue en pantalla: libera espacio y vuelve a intentarlo.')) return true;
+    if (!anticuada() && textoGuardado() === ultimoTexto) cargarDatos(pendienteTxt || ultimoTexto, true, true);
     return false;
 }
 // Carga unos datos y vuelve a enganchar lo que está abierto. parteMia: se conserva el parte tal como está escrito aquí
-function cargarDatos(txt, parteMia) {
+function cargarDatos(txt, parteMia, deMemoria) {
     const d = leerDatos(txt); if (!d) return false;
-    ultimoTexto = txt; db = d; porBorrar = []; prepararSistemas();
+    if (!deMemoria) ultimoTexto = txt;
+    db = d; porBorrar = []; prepararSistemas();
     if (!clienteActual) return true;
     const c = clienteActual = db.clientes.find(x => x.id === clienteActual.id) || null, de = (p) => p && c && (c.presupuestos || []).find(x => x.id === p.id) || null;
     presuVer = de(presuVer); firmandoP = de(firmandoP);
@@ -276,16 +327,34 @@ const seVe = (id) => { const el = document.getElementById(id); return !!el && !e
 const trabajando = () => PANTALLAS_CON_TRABAJO.some(seVe);
 const CLAVE_IMPORTADO = 'presupro_importado', leerImportado = () => { try { return localStorage.getItem(CLAVE_IMPORTADO); } catch (e) { return null; } }, importadoAlAbrir = leerImportado();
 let recargaOtra = 0;
+// Hay texto tecleado o una hoja abierta encima: aquí no se recarga la página
+function escribiendo() {
+    const a = document.activeElement, nota = document.getElementById('nota-dia');
+    return hayAlgoSinGuardar() || encima().length > 0 || (!!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/checkbox|radio|file|button/.test(a.type))) && !!a.value) ||
+        (!!diaSel && seVe('pantalla-calendario') && nota.value !== (db.agenda[diaSel] || ''));
+}
+// En otra ventana se ha importado una copia: todo lo de aquí es de antes y no puede volver a guardarse
+let ventanaVieja = false;
+const anticuada = () => ventanaVieja || leerImportado() !== importadoAlAbrir;
+window.recargarVentana = () => { Object.keys(sinGuardar).forEach(k => { sinGuardar[k] = false; }); parteSinGuardar = false; location.reload(); };
+function avisarVentanaVieja() {
+    if (!trabajando() && !escribiendo()) return recargarVentana();
+    if (confirm('En otra ventana se ha importado una copia de seguridad. Lo que hay en esta es de antes de importar y ya no se puede guardar.\n\nAceptar: se recarga y se pierde lo que tengas escrito aquí.\nCancelar: te quedas para copiarlo; no se guardará.')) return recargarVentana();
+    ventanaVieja = true; pintarSinGuardar();
+}
 function recogerOtraVentana() {
-    if (leerImportado() !== importadoAlAbrir) return location.reload(); // en la otra se ha importado una copia: todo lo de aquí es de antes
+    if (anticuada()) { if (!ventanaVieja) avisarVentanaVieja(); return; }
     const txt = textoGuardado();
     if (!txt || txt === ultimoTexto) return;
-    if (trabajando()) return recoger(txt);
-    if (!document.hidden) { clearTimeout(recargaOtra); recargaOtra = setTimeout(() => { if (!trabajando()) location.reload(); }, 600); }
+    if (trabajando() || escribiendo()) return recoger(txt);
+    if (!document.hidden) { clearTimeout(recargaOtra); recargaOtra = setTimeout(() => { if (!trabajando() && !escribiendo()) location.reload(); else recogerOtraVentana(); }, 600); }
 }
 function recoger(txt) {
-    const antes = ultimoTexto || '', cli = clienteActual, parte = parteActual, parteTxt = parte && JSON.stringify(parte), firmaba = !!firmandoP;
+    const perdido = sinGuardar.datos, antes = ultimoTexto || '', cli = clienteActual, parte = parteActual, parteTxt = parte && JSON.stringify(parte), firmaba = !!firmandoP;
     if (!cargarDatos(txt, false)) return;
+    pendienteTxt = null; marcarGuardado('datos', true);
+    if (perdido) alert('En otra ventana se ha guardado algo mientras aquí quedaban cambios sin guardar. Vale lo de allí: revisa tus últimos precios o ajustes y repítelos. Lo que se ve escrito en pantalla sigue ahí.');
+    refrescarNotas();
     if (cli && !clienteActual) {
         if (firmaba) cerrarFirmaPresu();
         if (seVe('pantalla-trabajo') || seVe('pantalla-medidor') && obraEnCurso.lineas.length) { obraEnCurso.presuId = null; guardarBorrador(); alert(`En otra ventana se ha borrado el cliente «${cli.nombre}». Tu medición sigue aquí, sin cliente: elige uno al sacar el PDF.`); }
@@ -295,7 +364,7 @@ function recoger(txt) {
     if (parte) {
         const otro = parteActual;
         if (!otro && !antes.includes('"id":' + parte.id + ',')) { // recién creado aquí: la otra aún no lo conoce
-            if (numeroParteUsado(parte.numero, parte)) { parte.numero = numeroParteSiguiente(); document.getElementById('parte-num').value = numeroAlAbrir = parte.numero; } // la otra ventana ha usado el mismo número
+            if (numeroParteUsado(parte.numero, parte)) { if (parte.firma) perderFirmas([parte], 'cambia el número'); parte.numero = numeroParteSiguiente(); document.getElementById('parte-num').value = numeroAlAbrir = parte.numero; } // la otra ventana ha usado el mismo número
             clienteActual.partes.push(parte); parteActual = parte;
         }
         else if (!otro) { abrirExpediente(clienteActual.id); alert(`En otra ventana se ha borrado el parte nº ${parte.numero}. Aquí se ha cerrado.`); }
@@ -304,42 +373,68 @@ function recoger(txt) {
     }
     if (firmaba) revisarFirmaAbierta();
 }
-window.addEventListener('storage', (e) => { if (e.key === 'presupro_v3' || e.key === CLAVE_IMPORTADO) recogerOtraVentana(); });
+window.addEventListener('storage', (e) => {
+    if (e.key === 'presupro_v3' || e.key === CLAVE_IMPORTADO) recogerOtraVentana();
+    if (anticuada()) return;
+    if (e.key === CLAVE_BORRADOR && seVe('pantalla-inicio')) renderAvisoBorrador();
+    if (e.key === CLAVE_MEDIDOR) recogerMedidor();
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) recogerOtraVentana(); });
 
 // ---- Borrador de la medición en curso: sobrevive a que el móvil cierre o recargue la app ----
 const CLAVE_BORRADOR = 'presupro_borrador';
 
+// Medición y medidor son textos sueltos del móvil. «visto» es lo último que esta ventana leyó o guardó de cada uno:
+// si lo que hay es otra cosa, lo ha puesto otra ventana y no se pisa sin preguntar
+const visto = {};
+const leerSuelto = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+let borradorParado = null; // medición de otra ventana que el usuario no ha querido sustituir: no se pregunta en cada tecla
 function guardarBorrador() {
-    try {
-        if (!obraEnCurso || (!obraEnCurso.lineas.length && !obraEnCurso.nombre)) return;
-        localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ clienteId: clienteActual ? clienteActual.id : null, obra: obraEnCurso, ts: Date.now() }));
-    } catch (e) { }
+    if (!obraEnCurso || (!obraEnCurso.lineas.length && !obraEnCurso.nombre)) return true;
+    if (anticuada()) return marcarGuardado('obra', false, true);
+    const hay = leerSuelto(CLAVE_BORRADOR);
+    if (hay && hay !== visto[CLAVE_BORRADOR]) {
+        let o = null; try { o = JSON.parse(hay).obra; } catch (e) { }
+        if (o && o.lineas && o.lineas.length) {
+            if (borradorParado === hay) return marcarGuardado('obra', false, true);
+            if (!confirm(`En otra ventana hay otra medición sin terminar: «${o.nombre}», ${o.lineas.length === 1 ? '1 línea' : o.lineas.length + ' líneas'}. Solo se puede guardar una.\n\n¿Sustituirla por la de aquí, «${obraEnCurso.nombre}»?\n\nCancelar: la de la otra se queda guardada y la de aquí sigue en pantalla, sin guardar.`)) { borradorParado = hay; return marcarGuardado('obra', false, true); }
+        }
+    }
+    const txt = JSON.stringify({ clienteId: clienteActual ? clienteActual.id : null, obra: obraEnCurso, ts: Date.now() });
+    try { localStorage.setItem(CLAVE_BORRADOR, txt); visto[CLAVE_BORRADOR] = txt; borradorParado = null; return marcarGuardado('obra', true); }
+    catch (e) { return marcarGuardado('obra', false); }
 }
 
 function leerBorrador() {
     try {
-        const b = JSON.parse(localStorage.getItem(CLAVE_BORRADOR));
+        const b = JSON.parse(visto[CLAVE_BORRADOR] = leerSuelto(CLAVE_BORRADOR));
         if (!b || !b.obra || !Array.isArray(b.obra.lineas)) return null;
         if (b.clienteId && !db.clientes.some(c => c.id === b.clienteId)) return null; // sin cliente: se pone al sacar el PDF
         return b;
     } catch (e) { return null; }
 }
 
-function borrarBorrador() { try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) { } }
+// Quita la medición guardada, salvo que sea de otra ventana
+function borrarBorrador() {
+    const hay = leerSuelto(CLAVE_BORRADOR);
+    if (hay && hay === visto[CLAVE_BORRADOR]) try { localStorage.removeItem(CLAVE_BORRADOR); } catch (e) { }
+    borradorParado = null; marcarGuardado('obra', true);
+}
 
 function renderAvisoBorrador() {
     const aviso = document.getElementById('aviso-borrador');
     if (!aviso) return;
-    const b = leerBorrador();
+    // Sin guardar: se ofrece la que está en memoria, no la que hubiera en el móvil
+    const b = sinGuardar.obra ? { clienteId: clienteActual && clienteActual.id, obra: obraEnCurso } : leerBorrador();
     if (!b || (!b.obra.lineas.length && !b.obra.presuId)) { aviso.innerHTML = ''; return; }
     const cli = db.clientes.find(c => c.id === b.clienteId);
     const n = b.obra.lineas.length;
-    aviso.innerHTML = `<div class="notice"><span>Medición sin terminar: <b>${esc(b.obra.nombre)}</b> (${cli ? esc(cli.nombre) : 'sin cliente'}, ${n === 1 ? '1 línea' : n + ' líneas'}).</span>
+    aviso.innerHTML = `<div class="notice"><span>Medición sin terminar${sinGuardar.obra ? ' y SIN GUARDAR' : ''}: <b>${esc(b.obra.nombre)}</b> (${cli ? esc(cli.nombre) : 'sin cliente'}, ${n === 1 ? '1 línea' : n + ' líneas'}).</span>
         <span style="display:flex;gap:8px"><button onclick="continuarBorrador()">Seguir</button><button onclick="descartarBorrador()" style="background:#fff;color:var(--ink);border:1px solid #c9b25a">Borrar</button></span></div>`;
 }
 
 window.continuarBorrador = () => {
+    if (sinGuardar.obra) return abrirPantallaTrabajo();
     const b = leerBorrador();
     if (!b) return renderAvisoBorrador();
     clienteActual = db.clientes.find(c => c.id === b.clienteId) || null;
@@ -349,7 +444,8 @@ window.continuarBorrador = () => {
 
 window.descartarBorrador = () => {
     if (!confirm('¿Borrar la medición sin terminar? No se puede recuperar.')) return;
-    borrarBorrador(); renderAvisoBorrador();
+    if (sinGuardar.obra) { obraEnCurso = nuevaObra(''); borradorParado = null; marcarGuardado('obra', true); } else borrarBorrador();
+    renderAvisoBorrador();
 };
 
 window.cambiarFechaObra = (v) => { obraEnCurso.fecha = v || hoyISO(); guardarBorrador(); };
@@ -698,6 +794,8 @@ function htmlAvisoCopia() {
         const r = localStorage.getItem(CLAVE_RESUMEN_IMPORT);
         if (r) html += `<div class="notice"><span>✓ Copia recuperada: ${esc(r)}.</span><button onclick="cerrarResumenImport()">Entendido</button></div>`;
     } catch (e) { }
+    const inc = db.ajustes.copiaIncompleta;
+    if (inc) html += `<div class="notice aviso-inc"><span><b>⚠ La copia que importaste el ${esc(fechaES(inc.f))} venía incompleta.</b> ${esc(inc.t)} Si tienes otra copia con todo, impórtala.</span><button onclick="cerrarCopiaIncompleta()">Entendido</button></div>`;
     const hayDatos = db.clientes.length > 0;
     const dias = db.ajustes.ultimaCopia ? (Date.now() - db.ajustes.ultimaCopia) / 86400000 : Infinity;
     if (hayDatos && dias > 7) {
@@ -707,6 +805,7 @@ function htmlAvisoCopia() {
     return html;
 }
 
+window.cerrarCopiaIncompleta = () => { delete db.ajustes.copiaIncompleta; guardarTodo('El aviso seguirá saliendo.'); renderAvisoCopia(); };
 window.cerrarResumenImport = () => { try { localStorage.removeItem(CLAVE_RESUMEN_IMPORT); } catch (e) { } renderAvisoCopia(); };
 
 function renderAvisoCopia() {
@@ -748,7 +847,7 @@ window.guardarDatosCliente = () => {
     if (idEditado && !existente) return alert('Este cliente se ha borrado en otra ventana. No se ha guardado nada.');
     if (existente) {
         Object.keys(datos).forEach(k => { if (v(k) === String(clienteLeido[k]).trim()) delete datos[k]; }); // lo que no se ha tocado aquí se queda como esté
-        const firmados = Object.keys(datos).some(k => datos[k] !== (existente[k] || '')) ? (existente.presupuestos || []).filter(p => p.firma) : [];
+        const firmados = Object.keys(datos).some(k => datos[k] !== (existente[k] || '')) ? firmadosDe(existente) : [];
         if (firmados.length && !confirm(avisoFirmas(firmados, 'los datos del cliente'))) return;
         Object.assign(existente, datos); // se modifica el mismo objeto: sus presupuestos y partes no se tocan
         perderFirmas(firmados, 'cambian los datos del cliente');
@@ -763,6 +862,7 @@ window.abrirExpediente = (id) => {
     if (!clienteActual) return;
     const historial = (clienteActual.presupuestos || []).slice().sort((a, b) => a.id - b.id);
     if (clienteActual.notas === undefined) clienteActual.notas = "";
+    notaBase.cli = clienteActual.notas;
 
     document.getElementById('ficha-cliente-detalle').innerHTML = `
         <div class="client-head">
@@ -773,7 +873,7 @@ window.abrirExpediente = (id) => {
         <button class="btn btn-light" style="margin-bottom:14px" onclick="editarCliente(${clienteActual.id})">Editar datos del cliente</button>
         <div class="note">
             <b>Notas de la obra</b>
-            <textarea oninput="guardarNotas(${clienteActual.id}, this.value)">${esc(clienteActual.notas)}</textarea>
+            <textarea id="notas-cli" oninput="guardarNotas(${clienteActual.id}, this.value)">${esc(clienteActual.notas)}</textarea>
         </div>
         <p class="sub">Presupuestos</p>
         ${historial.reverse().map(p => tarjetaPresu(clienteActual, p, false)).join('') || '<div class="empty" style="padding:18px 0">Todavía no hay presupuestos para este cliente.</div>'}
@@ -782,13 +882,31 @@ window.abrirExpediente = (id) => {
     irAPantalla('expediente');
 };
 
-window.guardarNotas = (id, t) => { const c = db.clientes.find(x => x.id === id); if (c) { c.notas = t; asegurarGuardado(); } };
+// Notas del cliente y del calendario: se guardan al teclear. notaBase es lo que había al abrirlas
+const notaBase = { cli: '', dia: '' };
+function mezclarNota(hay, base, mio, el) {
+    if (hay === base || hay === mio) return mio;
+    if (confirm(`Esta nota se ha cambiado en otra ventana. Allí pone:\n\n«${hay.slice(0, 300)}${hay.length > 300 ? '…' : ''}»\n\nAceptar: se queda solo lo que tienes escrito aquí.\nCancelar: se guardan las dos, una debajo de otra.`)) return mio;
+    return el.value = [hay, mio].filter(x => x.trim()).join('\n');
+}
+window.guardarNotas = (id, t) => {
+    const cli = () => db.clientes.find(x => x.id === id); if (!cli()) return;
+    const n = mezclarNota(cli().notas || '', notaBase.cli, t, document.getElementById('notas-cli'));
+    cli().notas = n; asegurarGuardado(); if (cli() && cli().notas === n) notaBase.cli = n;
+};
+// Tras recoger lo de otra ventana: lo que no se ha tocado aquí se pone al día y lo tecleado se queda como está
+function refrescarNotas() {
+    const a = document.getElementById('notas-cli'), b = document.getElementById('nota-dia');
+    if (a && clienteActual && seVe('pantalla-expediente')) { const n = clienteActual.notas || ''; if (a.value === notaBase.cli) { a.value = notaBase.cli = n; } else if (a.value !== n) marcarGuardado('datos', false, true); }
+    if (diaSel && seVe('pantalla-calendario')) { const n = db.agenda[diaSel] || ''; if (b.value === notaBase.dia) { b.value = notaBase.dia = n; } else if (b.value !== n) marcarGuardado('datos', false, true); renderCalendario(); }
+}
 
 // ==========================================
 // 5. INICIAR MEDICIÓN
 // ==========================================
 // Si ya hay una medición sin terminar con líneas, empezar otra la sustituiría: se avisa antes
 function confirmarPerderBorrador() {
+    if (sinGuardar.obra && obraEnCurso.lineas.length && !confirm(`La medición «${obraEnCurso.nombre}» NO está guardada. Si sigues, se perderá.\n\nPuedes copiarla antes con el botón «Copiar» de arriba. ¿Continuar?`)) return false;
     const b = leerBorrador();
     if (!b || !b.obra.lineas.length) return true;
     return confirm(`Tienes una medición sin terminar (${b.obra.nombre}). Si sigues, se perderá. ¿Continuar?`);
@@ -1042,6 +1160,7 @@ function cargarScript(src) {
 
 async function generarPDF(presu, cli) {
     if (typeof manoObraLista === 'function' && !manoObraLista(presu, 'el PDF')) return 'cancelado';
+    if (!firmaVale(presu, cli)) return 'cancelado';
     const nombreArchivo = `Presupuesto_${presu.numero}_${(cli.nombre || '').replace(/[^A-Za-z0-9]+/g, '_').slice(0, 30)}.pdf`;
     const firmaUrl = await imagenFirma(presu);
     if (presu.firma && !firmaUrl && !confirm('No encuentro la imagen de la firma en este móvil. ¿Sacar el PDF sin ella?')) return 'cancelado';
@@ -1112,13 +1231,15 @@ window.selDia = (id) => {
     diaSel = id;
     document.getElementById('detalle-dia').classList.remove('hidden');
     document.getElementById('fecha-seleccionada').innerText = "Tajos del " + id.split('-').reverse().join('/');
-    document.getElementById('nota-dia').value = db.agenda[id] || "";
+    document.getElementById('nota-dia').value = notaBase.dia = db.agenda[id] || "";
 };
 
 window.guardarEventoDia = () => {
-    let t = document.getElementById('nota-dia').value;
+    const el = document.getElementById('nota-dia'), t = mezclarNota(db.agenda[diaSel] || '', notaBase.dia, el.value, el);
     if (t.trim() === "") delete db.agenda[diaSel]; else db.agenda[diaSel] = t;
-    if (guardarTodo()) renderCalendario(); // si falla, la nota sigue escrita
+    asegurarGuardado(); // si falla, la nota sigue escrita y queda el aviso arriba
+    if ((db.agenda[diaSel] || '') === (t.trim() ? t : '')) notaBase.dia = t;
+    renderCalendario();
 };
 
 window.cambiarMes = (n) => { fechaCal.setDate(1); fechaCal.setMonth(fechaCal.getMonth() + n); renderCalendario(); };
@@ -1154,7 +1275,8 @@ function cargarAjustesEnFormulario() {
 }
 
 const CAMPOS_EN_PDF = ['nombre', 'cif', 'tel', 'email', 'dir', 'cp', 'ciudad']; // los que el cliente ve en el presupuesto
-const todosFirmados = () => db.clientes.flatMap(c => (c.presupuestos || []).filter(p => p.firma));
+const firmadosDe = (c) => (c.presupuestos || []).concat(c.partes || []).filter(p => p.firma); // presupuestos y partes
+const todosFirmados = () => db.clientes.flatMap(firmadosDe);
 window.guardarAjustes = () => {
     const cambios = {};
     CAMPOS_AJUSTES.forEach(c => {
@@ -1279,13 +1401,13 @@ window.subirLogo = (event) => {
         r.getContext('2d').drawImage(c, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
         const firmados = todosFirmados(); if (firmados.length && !confirm(avisoFirmas(firmados, 'el logo'))) return;
         db.ajustes.logo = { url: r.toDataURL('image/jpeg', .92), w: r.width, h: r.height };
-        perderFirmas(firmados, 'cambia el logo'); guardarTodo(); renderLogo();
+        perderFirmas(firmados, 'cambia el logo'); guardarTodo('El logo no se ha cambiado: sigue el de antes. Libera espacio y súbelo otra vez.'); renderLogo();
     };
     img.src = url;
 };
 window.quitarLogo = () => {
     const firmados = todosFirmados(); if (!confirm(firmados.length ? avisoFirmas(firmados, 'el logo') : '¿Quitar el logo de tus PDF?')) return;
-    delete db.ajustes.logo; perderFirmas(firmados, 'se quita el logo'); guardarTodo(); renderLogo();
+    delete db.ajustes.logo; perderFirmas(firmados, 'se quita el logo'); guardarTodo('El logo no se ha quitado.'); renderLogo();
 };
 
 // Todas las fotos y firmas, o null si no se pueden leer. Se intenta dos veces, la segunda abriendo de nuevo el almacén
@@ -1297,8 +1419,8 @@ async function leerMedios() {
 const blobCopia = (m) => new Blob([JSON.stringify(Object.assign({}, db, m ? { _medios: m } : {}))], { type: 'application/json' });
 
 // Fotos y firmas que citan los partes y los presupuestos
-const mediosCitados = (d) => d.clientes.flatMap(c => (c.partes || []).flatMap(p => (p.fotos || []).map(f => 'foto:' + f.id).concat(p.firma ? ['firma:' + p.id] : []))
-    .concat((c.presupuestos || []).filter(p => p.firma).map(p => 'firma-presu:' + p.id)));
+const mediosCitados = (d) => d.clientes.flatMap(c => (c.partes || []).flatMap(p => (p.fotos || []).map(f => 'foto:' + f.id).concat(p.firma ? [claveFirmaParte(p)] : []))
+    .concat((c.presupuestos || []).filter(p => p.firma).map(claveFirma)));
 
 window.exportarDatos = async () => {
     const datosMedios = await leerMedios(), citados = mediosCitados(db), faltan = datosMedios ? citados.filter(k => !datosMedios[k]).length : 0;
@@ -1317,8 +1439,8 @@ window.exportarDatos = async () => {
     } catch (e) { if (e && e.name === 'AbortError') return; }
     if (!hecho) descargarBlob(blob, nombre);
     if (!completa) return; // el aviso de copia pendiente sigue saliendo
-    db.ajustes.ultimaCopia = Date.now();
-    guardarTodo();
+    db.ajustes.ultimaCopia = Date.now(); delete db.ajustes.copiaIncompleta;
+    guardarTodo('El archivo de la copia sí se ha creado, pero no la fecha: el recordatorio seguirá saliendo.');
     renderAvisoCopia();
     if (!document.getElementById('pantalla-ajustes').classList.contains('hidden')) cargarAjustesEnFormulario();
 };
@@ -1341,7 +1463,7 @@ function limpiarCopia(x) {
     });
     (x.clientes || []).forEach(c => (c.partes || []).forEach(p => { if (!p.lineas) p.lineas = []; if (!p.fotos) p.fotos = []; }));
 }
-const soloImagenes = (m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => /^(foto|firma|firma-presu):[\w-]+$/.test(k) && /^data:image\/(png|jpeg|webp);base64,[\w+/=]+$/.test(v)));
+const soloImagenes = (m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => /^(foto|firma|firma-presu):[\w-]+$/.test(k) && typeof v === 'string' && v.length < 20e6 && /^data:image\/(png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|webp;base64,UklGR)[\w+/=]*$/.test(v)));
 function contarDatos(d, nM) {
     const pl = (n, u, p) => n + ' ' + (n === 1 ? u : p), suma = (k) => d.clientes.reduce((s, c) => s + (c[k] || []).length, 0);
     return [pl(d.clientes.length, 'cliente', 'clientes'), pl(suma('presupuestos'), 'presupuesto', 'presupuestos'), pl(suma('partes'), 'parte', 'partes'), pl(nM, 'foto o firma', 'fotos y firmas')].join(', ');
@@ -1365,6 +1487,7 @@ function revisarCopia(j, imagenes, descartadas) {
     });
     (j.materiales || []).forEach(m => { nuevoId('materiales', m); if (![m.pvp, m.dto].every(num)) graves.push(`El material «${m.nombre}» lleva un precio que no es un número.`); if (m.unidad && !UNIDADES_OK.has(m.unidad)) raras.add(m.unidad); });
     (j.sistemas || []).forEach(s => { nuevoId('sistemas', s); if (![s.manoObra, s.margen].concat((s.lineas || []).map(l => l.cantidad)).every(num)) graves.push(`El sistema «${s.nombre}» lleva cantidades que no son números.`); });
+    revisarDetalle(j, graves, avisos);
     const faltan = mediosCitados(j).filter(k => !imagenes[k]).length;
     const repetidos = (v) => [...new Set(v.filter((x, i) => x && v.indexOf(x) !== i))], rp = repetidos(j.clientes.flatMap(c => (c.presupuestos || []).map(numeroDe))), rt = repetidos(j.clientes.flatMap(c => (c.partes || []).map(p => String(p.numero || '').trim())));
     if (rp.length) avisos.push(`Números de presupuesto repetidos en la copia: ${rp.slice(0, 5).join(', ')}.`);
@@ -1373,7 +1496,79 @@ function revisarCopia(j, imagenes, descartadas) {
     if (raras.size) avisos.push('Unidades desconocidas: ' + [...raras].slice(0, 5).join(', ') + '.');
     if (descartadas) avisos.push(`${descartadas === 1 ? '1 imagen dañada no se importa' : descartadas + ' imágenes dañadas no se importan'}.`);
     if (faltan) avisos.push(`A esta copia le ${faltan === 1 ? 'falta 1 foto o firma' : `faltan ${faltan} fotos o firmas`}: esos documentos quedarán sin ${faltan === 1 ? 'ella' : 'ellas'}. No se usan las de este móvil, porque podrían ser de otro.`);
-    return { graves, avisos };
+    return { graves, avisos, faltan };
+}
+// Tipos, rangos, fechas, firmas e identificadores. Lo que rompería la aplicación o los importes es grave; lo demás se avisa,
+// y si se arregla (ajustes fuera de rango, identificadores repetidos) también se dice
+function revisarDetalle(j, graves, avisos) {
+    const en = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b, op = (x, a, b) => x == null || en(x, a, b), cad = (x) => x == null || typeof x === 'string', idN2 = (x) => typeof x === 'number' && Number.isFinite(x);
+    const fecha = (t, iso) => { if (t == null || t === '') return true; if (typeof t !== 'string') return false; const m = (iso ? /^(\d{4})-(\d{2})-(\d{2})/ : /^(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})\/(\d{1,2})\/(\d{4}))/).exec(t); if (!m) return false; const [y, mes, d] = m[1] ? [+m[1], +m[2], +m[3]] : [+m[6], +m[5], +m[4]], x = new Date(y, mes - 1, d); return y >= 2000 && y <= 2100 && x.getMonth() === mes - 1 && x.getDate() === d; };
+    const MAX_M = 100000, MAX_E = 1e8, futuro = Date.now() + 86400000;
+    const fechasMal = [], estadosMal = [], ivaRaro = [], firmaCambiada = [], firmaVieja = [], firmaSinAceptar = [], sinNombre = [], tiposMal = [], fotosRep = [], ajustesMal = [], uds = new Set();
+    let lineasRep = 0; const fotosVistas = new Set();
+    const pon = (v, x) => { if (!v.includes(x)) v.push(x); }, mal = (x) => { if (!graves.includes(x)) graves.push(x); };
+    const firmaBien = (f) => esObj(f) && typeof f.nombre === 'string' && !!f.nombre.trim() && fecha(f.f, true) && !!f.f && !isNaN(Date.parse(f.f)) && op(f.ratio, 0.05, 50) && cad(f.cond) && cad(f.doc) && (f.k == null || /^[\w-]{1,80}$/.test(f.k));
+    const a = j.ajustes = esObj(j.ajustes) ? j.ajustes : {};
+    CAMPOS_AJUSTES.forEach(k => { if (!cad(a[k]) || String(a[k] || '').length > 5000) { ajustesMal.push(k); delete a[k]; } });
+    [['dtoMateriales', 0, 99.99], ['margenSistemas', 0, 1000], ['extraLista', 0, 100], ['huecoMont', 0, 10], ['huecoVuelta', 0, 1], ['nPresu', 1, 1e7], ['usadoPresu', 0, 1e7], ['ultimaCopia', 0, futuro]].forEach(([k, x, y]) => { if (!op(a[k], x, y)) { ajustesMal.push(k); delete a[k]; } });
+    [['contParte', (x) => esObj(x) && en(x.y, 2000, 2100) && en(x.n, 0, 1e6)], ['ultimosPrecios', (x) => esObj(x) && Object.values(x).every(v => op(v, 0, MAX_E))], ['moVista', (x) => esObj(x) && Object.values(x).every(v => op(v, 0, MAX_E))], ['sistemasUsados', (x) => esObj(x) && Object.values(x).every(v => Array.isArray(v) && v.every(cad))], ['copiaIncompleta', (x) => esObj(x) && cad(x.f) && cad(x.t)],
+        ['logo', (x) => esObj(x) && /^data:image\/(jpeg|png);base64,(\/9j\/|iVBORw0KGgo)[A-Za-z0-9+/=]*$/.test(x.url || '') && en(x.w, 1, 5000) && en(x.h, 1, 5000)]].forEach(([k, ok]) => { if (a[k] != null && !ok(a[k])) { ajustesMal.push(k); delete a[k]; } });
+    Object.keys(j.agenda || {}).forEach(k => { if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(k) || typeof j.agenda[k] !== 'string') { pon(ajustesMal, 'notas del calendario'); delete j.agenda[k]; } });
+    j.clientes.forEach(c => {
+        if (!idN2(c.id)) mal(`El cliente «${c.nombre}» lleva un identificador que no vale.`);
+        ['cif', 'tel', 'dir', 'cp', 'notas'].forEach(k => { if (typeof c[k] === 'number') c[k] = String(c[k]); if (!cad(c[k])) mal(`Los datos del cliente «${c.nombre}» no son textos.`); });
+        (c.presupuestos || []).forEach(p => {
+            const nº = `nº ${p.numero} (${c.nombre})`, ids = new Set();
+            if (!idN2(p.id)) mal(`El presupuesto ${nº} lleva un identificador que no vale.`);
+            if (![p.subtotal, p.base, p.cuotaIva, p.total].every(x => op(x, 0, MAX_E)) || !op(p.ajuste, -MAX_E, MAX_E)) mal(`El presupuesto ${nº} lleva importes negativos o imposibles.`);
+            if (!cad(p.nombreObra)) mal(`El nombre de obra del presupuesto ${nº} no es un texto.`);
+            if (p.iva != null && ![0, 10, 21].includes(p.iva)) ivaRaro.push(nº);
+            if (!fecha(p.fechaISO, true) || !fecha(p.fecha) || !fecha(p.estadoF, true)) fechasMal.push(nº);
+            if (p.estado != null && !ESTADOS[p.estado]) { estadosMal.push(nº); delete p.estado; }
+            if (p.hist != null && !(Array.isArray(p.hist) && p.hist.every(h => esObj(h) && cad(h.t) && cad(h.f)))) { pon(fechasMal, nº); delete p.hist; }
+            p.lineas.forEach(l => {
+                if (![l.cantidad, l.m1, l.m2, l.alto, l.fondo, l.huecos].every(x => op(x, 0, MAX_M)) || ![l.precio, l.subtotal, l.difAplicada].every(x => op(x, 0, MAX_E)) || ![l.tramos, l.huecosLista].every(v => v == null || (Array.isArray(v) && v.every(x => en(x, 0, MAX_M)))) || !(l.huecosMed == null || (Array.isArray(l.huecosMed) && l.huecosMed.every(h => esObj(h) && op(h.a, 0, 100)))))
+                    mal(`El presupuesto ${nº} lleva medidas o precios negativos o imposibles.`);
+                if (![l.tarea, l.zona, l.tipo, l.unidad, l.acabado].every(cad) || (l.sistema != null && !(esObj(l.sistema) && Array.isArray(l.sistema.mats) && l.sistema.mats.every(m => esObj(m) && typeof m.n === 'string' && op(m.c, 0, MAX_M))))) mal(`El presupuesto ${nº} lleva partidas mal formadas.`);
+                if (l.tipo && !CONFIG_MEDIDAS[l.tipo]) pon(tiposMal, nº);
+                if (l.id != null && !idN2(l.id)) mal(`El presupuesto ${nº} lleva partidas con un identificador que no vale.`);
+                if (l.id == null || ids.has(l.id)) { if (l.id != null) lineasRep++; let n = Math.max(0, ...p.lineas.map(x => Number(x.id) || 0)) + 1; l.id = n; }
+                ids.add(l.id);
+            });
+            if (p.firma == null) return;
+            if (!firmaBien(p.firma)) return mal(`La firma del presupuesto ${nº} no vale: le falta el nombre, la fecha o está mal formada.`);
+            if (Date.parse(p.firma.f) > futuro) pon(fechasMal, nº);
+            if (estadoDe(p) !== 'aceptado') firmaSinAceptar.push(nº);
+            if (graves.length) return; const que = estadoFirma(p, c, a); if (que === 'cambiada') firmaCambiada.push('presupuesto ' + nº); else if (que === 'vieja') firmaVieja.push('presupuesto ' + nº);
+        });
+        (c.partes || []).forEach(p => {
+            const nº = `${p.numero} (${c.nombre})`;
+            if (!idN2(p.id)) mal(`El parte ${nº} lleva un identificador que no vale.`);
+            if (!fecha(p.fecha, true)) fechasMal.push('parte ' + nº);
+            if (![p.obra, p.obs, p.firmante, p.firmaDoc].every(cad) || !(p.firma == null || typeof p.firma === 'boolean') || !op(p.firmaRatio, 0.05, 50) || !(p.firmaK == null || /^[\w-]{1,80}$/.test(p.firmaK))) mal(`El parte ${nº} está mal formado.`);
+            ['obra', 'obs', 'firmante'].forEach(k => { if (p[k] == null) p[k] = ''; });
+            (p.lineas || []).forEach(l => { if (typeof l.q === 'number') l.q = String(l.q).replace('.', ','); if (![l.d, l.q, l.u].every(cad)) mal(`El parte ${nº} lleva trabajos mal formados.`); if (/^\s*-/.test(l.q || '')) mal(`El parte ${nº} lleva cantidades negativas.`); if (l.u && !UNIDADES_PARTE.includes(l.u)) uds.add(l.u); ['d', 'q', 'u'].forEach(k => { if (l[k] == null) l[k] = ''; }); });
+            (p.fotos || []).forEach(f => {
+                if (!/^[\w-]{1,60}$/.test(String(f.id == null ? '' : f.id)) || !cad(f.cap) || !op(f.w, 1, 20000) || !op(f.h, 1, 20000)) return mal(`El parte ${nº} lleva fotos con medidas o identificador que no valen.`);
+                if (fotosVistas.has(String(f.id))) pon(fotosRep, nº); fotosVistas.add(String(f.id));
+            });
+            if (!p.firma) return;
+            if (!(p.firmante || '').trim()) sinNombre.push(nº);
+            if (graves.length) return; const que = estadoFirmaParte(p, c, a); if (que === 'cambiada') firmaCambiada.push('parte ' + nº); else if (que === 'vieja') firmaVieja.push('parte ' + nº);
+        });
+    });
+    (j.materiales || []).forEach(m => { if (!idN2(m.id) || !op(m.pvp, 0, MAX_E) || !op(m.dto, 0, 100) || !cad(m.unidad)) mal(`El material «${m.nombre}» lleva un precio, un descuento o un identificador que no vale.`); });
+    (j.sistemas || []).forEach(s => {
+        if (!idN2(s.id) || !op(s.manoObra, 0, MAX_E) || !op(s.margen, 0, 1000) || !cad(s.tipo) || !(s.lineas == null || (Array.isArray(s.lineas) && s.lineas.every(l => esObj(l) && op(l.cantidad, 0, MAX_M)))) || !(s.extras == null || (Array.isArray(s.extras) && s.extras.every(e => esObj(e) && cad(e.nombre) && op(e.importe, 0, MAX_E)))) || !op(s.paso, 0, 10) || !(s.alt == null || (Array.isArray(s.alt) && s.alt.every(x => op(x, 0, 100))))) mal(`El sistema «${s.nombre}» lleva cantidades, precios o medidas que no valen.`);
+        if (s.lineas == null) s.lineas = []; if (s.extras == null) s.extras = [];
+        if (s.tipo && !CONFIG_MEDIDAS[s.tipo]) pon(tiposMal, `sistema «${s.nombre}»`);
+    });
+    const di = (v, t) => { if (v.length) avisos.push(`${t}: ${v.slice(0, 5).join(', ')}${v.length > 5 ? ` y ${v.length - 5} más` : ''}.`); };
+    di(firmaCambiada, 'Firmas que ya no coinciden con lo firmado. Se importan, pero no saldrán en PDF sin quitarlas');
+    di(firmaVieja, 'Firmas antiguas que no se pueden comprobar'); di(firmaSinAceptar, 'Firmados que no constan como aceptados'); di(sinNombre, 'Partes firmados sin el nombre de quien firma');
+    di(fechasMal, 'Fechas que no valen o son del futuro'); di(estadosMal, 'Estados desconocidos, que se quitan'); di(ivaRaro, 'IVA distinto de 0, 10 o 21'); di(tiposMal, 'Trabajos de un tipo desconocido'); di([...uds], 'Unidades desconocidas en partes');
+    di(fotosRep, 'Fotos con el identificador repetido, en los partes'); di(ajustesMal, 'Ajustes que no valen y no se importan');
+    if (lineasRep) avisos.push(`${lineasRep === 1 ? '1 partida tenía' : lineasRep + ' partidas tenían'} el identificador repetido: se le pone otro.`);
 }
 // La numeración sigue por el más alto: ni se repite lo que trae la copia ni lo que ya se usó en este móvil
 function seguirNumeracion(j, aqui) {
@@ -1391,7 +1586,7 @@ window.importarDatos = async (event) => {
     event.target.value = '';
     if (!copiaValida(json)) return alert('Ese archivo no es una copia de PresuPro o está dañado. No se ha cambiado nada.');
     const traidas = json._medios || {}, nuevos = soloImagenes(traidas), nN = Object.keys(nuevos).length; delete json._medios; limpiarCopia(json);
-    const { graves, avisos } = revisarCopia(json, nuevos, Object.keys(traidas).length - nN);
+    const { graves, avisos, faltan } = revisarCopia(json, nuevos, Object.keys(traidas).length - nN);
     if (graves.length) return alert('Esta copia tiene fallos y no se puede importar. No se ha cambiado nada.\n\n• ' + graves.slice(0, 5).join('\n• '));
     const actuales = await leerMedios();
     if (!actuales) return alert('No se han podido leer las fotos y firmas de este móvil, y sin ellas no puedo guardarte antes una copia. No se ha cambiado nada.\n\nCierra la aplicación del todo, ábrela y prueba otra vez.');
@@ -1409,23 +1604,65 @@ window.importarDatos = async (event) => {
     if (antes !== ultimoTexto) { recogerOtraVentana(); return alert('Mientras tanto se ha guardado algo en otra ventana. No se ha cambiado nada: vuelve a importar.'); }
     json.ajustes = Object.assign({}, AJUSTES_DEFECTO, json.ajustes || {}); if (!json.agenda) json.agenda = {}; if (!json.materiales) json.materiales = []; if (!json.sistemas) json.sistemas = [];
     seguirNumeracion(json, db);
-    try {
-        await medios.reemplazar(nuevos); // 1) solo las fotos y firmas de la copia, en una operación: o todas o ninguna
-        localStorage.setItem('presupro_v3', JSON.stringify(json)); // 2) datos
-    } catch (e) {
-        try { await medios.reemplazar(actuales); } catch (e2) { } // los datos de antes siguen en su sitio
-        return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
+    const descartadas = Object.keys(traidas).length - nN;
+    if (faltan || descartadas) { // la copia no trae todo: queda avisado en la aplicación y no cuenta como copia hecha
+        json.ajustes.ultimaCopia = null;
+        json.ajustes.copiaIncompleta = { f: hoyISO(), t: [faltan && `${faltan === 1 ? 'Falta 1 foto o firma' : `Faltan ${faltan} fotos o firmas`}.`, descartadas && `${descartadas === 1 ? '1 imagen estaba dañada' : descartadas + ' imágenes estaban dañadas'}.`].filter(Boolean).join(' ') };
     }
-    // 3) nada de lo que estaba a medias pasa a los datos nuevos
-    try { ['presupro_borrador', 'presupro_medidor'].forEach(k => localStorage.removeItem(k)); localStorage.setItem(CLAVE_IMPORTADO, String(Date.now())); } catch (e) { }
-    try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, contarDatos(json, nN)); } catch (e) { }
-    location.reload();
+    const id = 'i' + Date.now() + Math.floor(Math.random() * 1000); json.ajustes.importId = id;
+    const bien = await empezarImportacion({ id, viejo: antes, datos: JSON.stringify(json), medios: nuevos, viejas: Object.keys(actuales), resumen: contarDatos(json, nN) });
+    if (!bien) return alert('No se ha podido importar: puede que no quede espacio en el móvil. Sigues con los datos que tenías.');
+    recargarVentana();
+};
+
+// Datos y fotos están en dos almacenes del móvil y no se pueden cambiar de un solo golpe. Por eso primero se apunta la importación
+// entera en un sitio aparte y luego se aplica. Si la aplicación se cierra a mitad, al abrirla se termina antes de enseñar nada
+const CLAVE_IMPORTANDO = 'presupro_importando';
+async function empezarImportacion(rec) {
+    try { localStorage.setItem(CLAVE_IMPORTANDO, String(Date.now())); await medios.set(CLAVE_IMPORTACION, rec); }
+    catch (e) { await medios.del(CLAVE_IMPORTACION); quitarSuelto(CLAVE_IMPORTANDO); return false; }
+    return await aplicarImportacion(rec) === 'hecha';
+}
+const quitarSuelto = (k) => { try { localStorage.removeItem(k); } catch (e) { } };
+const olvidarImportacion = async () => { quitarSuelto(CLAVE_IMPORTANDO); await medios.del(CLAVE_IMPORTACION); };
+async function aplicarImportacion(rec) {
+    const hay = textoGuardado(); let puesta = false;
+    try { puesta = JSON.parse(hay).ajustes.importId === rec.id; } catch (e) { }
+    if (!puesta) {
+        if (hay !== rec.viejo) { await olvidarImportacion(); return 'anulada'; } // se ha guardado otra cosa después: manda lo guardado
+        const marca = leerImportado();
+        try { localStorage.setItem(CLAVE_IMPORTADO, rec.id); localStorage.setItem('presupro_v3', rec.datos); }
+        catch (e) { try { if (marca) localStorage.setItem(CLAVE_IMPORTADO, marca); else localStorage.removeItem(CLAVE_IMPORTADO); } catch (e2) { } await olvidarImportacion(); return 'anulada'; }
+    }
+    try { await medios.cambiar(rec.viejas, rec.medios); } // fuera las de antes, dentro las de la copia y borrado el apunte: todo o nada
+    catch (e) {
+        if (textoGuardado() !== rec.datos) return 'pendiente';
+        try { if (rec.viejo) localStorage.setItem('presupro_v3', rec.viejo); else localStorage.removeItem('presupro_v3'); } catch (e2) { return 'pendiente'; }
+        await olvidarImportacion(); return 'anulada'; // se vuelve a lo de antes, que sigue entero
+    }
+    // Nada de lo que estaba a medias pasa a los datos nuevos
+    [CLAVE_BORRADOR, CLAVE_MEDIDOR, CLAVE_IMPORTANDO].forEach(quitarSuelto);
+    try { localStorage.setItem(CLAVE_RESUMEN_IMPORT, rec.resumen); } catch (e) { }
+    return 'hecha';
+}
+// Al abrir: si había una importación a medias, se termina. Devuelve true si hay que esperar (se recarga o se queda el aviso)
+window.terminarImportacion = async () => {
+    if (!leerSuelto(CLAVE_IMPORTANDO)) return false;
+    let tapa = document.getElementById('tapa-import');
+    if (!tapa) { tapa = document.createElement('div'); tapa.id = 'tapa-import'; tapa.className = 'tapa-import'; document.body.appendChild(tapa); }
+    tapa.innerHTML = '<p><b>Terminando de importar tu copia…</b></p>';
+    const tope = (p) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('tarda')), 60000))]);
+    let r = 'pendiente';
+    try { const rec = await tope(medios.leer(CLAVE_IMPORTACION)); if (rec) r = await tope(aplicarImportacion(rec)); else { if (Date.now() - Number(leerSuelto(CLAVE_IMPORTANDO)) > 600000) quitarSuelto(CLAVE_IMPORTANDO); tapa.remove(); return false; } } catch (e) { medios._db = null; }
+    if (r === 'pendiente') { tapa.innerHTML = '<p><b>No se ha podido terminar de importar la copia.</b></p><p>No se ha perdido nada: está apuntada en el móvil. Libera espacio, cierra la aplicación y ábrela otra vez.</p><button class="btn btn-primary" onclick="terminarImportacion()">Reintentar</button>'; return true; }
+    recargarVentana(); return true;
 };
 
 // ==========================================
 // 12. ARRANQUE
 // ==========================================
-window.onload = () => {
+window.onload = async () => {
+    if (await terminarImportacion()) return;
     renderInicio();
     if (datosDanados) setTimeout(() => alert('Los datos guardados en este móvil están dañados y no se han podido abrir.\n\nNo se han borrado: están apartados. Para recuperar tu trabajo, importa tu última copia en Mi empresa > Importar.'), 300);
     try { registrarAbrir(); } catch (e) { }
@@ -1436,7 +1673,7 @@ window.onload = () => {
         // Si se publica una versión nueva, la app se recarga sola una vez para usarla
         let recargando = !navigator.serviceWorker.controller; // primera visita: no hace falta recargar
         // Nunca se recarga en mitad de una medición, un parte o la calculadora: se espera a la próxima vez que se abra
-        navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargando && !trabajando()) { recargando = true; location.reload(); } });
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargando && !trabajando() && !escribiendo()) { recargando = true; location.reload(); } });
         navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { });
     }
 };

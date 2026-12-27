@@ -122,17 +122,12 @@ window.corregirEstadoPresu = (e) => { if (!sueltaFirma(e)) return; ponerEstado(p
 
 // Si se comparte desde el menú del móvil, un borrador pasa a enviado. Si solo se descarga o se cancela, no.
 window.trasCompartirPresu = (p, r) => {
-    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p))) { ponerEstado(p, 'enviado', 'PDF compartido'); guardarTodo(); }
+    if (r === 'compartido' && ['borrador', 'sin'].includes(estadoDe(p))) { ponerEstado(p, 'enviado', 'PDF compartido'); guardarTodo('El PDF sí se ha compartido, pero el presupuesto no ha quedado marcado como enviado.'); }
 };
 let enviandoPresu = false;
 window.enviarPresu = async () => {
     if (enviandoPresu) return; enviandoPresu = true;
     let p = presuVer;
-    if (p.firma && p.firma.doc && p.firma.doc !== huella(contenidoFirmado(p, clienteActual))) { // red de seguridad
-        enviandoPresu = false;
-        if (confirm(`El presupuesto nº ${p.numero} ha cambiado después de firmarlo ${p.firma.nombre}. No saco el PDF con esa firma.\n\n¿Quitar la firma para poder enviarlo?`)) { perderFirmas([p], 'el documento ha cambiado'); guardarYPintar(); }
-        return;
-    }
     try { trasCompartirPresu(p, await generarPDF(p, clienteActual)); } finally { enviandoPresu = false; }
     if (presuVer && presuVer.id === p.id) renderPresupuesto();
 };
@@ -140,7 +135,7 @@ window.recordarPresu = () => {
     const p = presuVer, a = db.ajustes;
     const txt = `Hola, te escribo por el presupuesto nº ${p.numero} de ${p.nombreObra} (${fNum(p.total)} €). ¿Has podido mirarlo? Si tienes alguna duda, dime y lo vemos.${a.nombre ? '\n\n' + a.nombre : ''}`;
     window.open('https://wa.me/' + telWhatsApp(clienteActual.tel) + '?text=' + encodeURIComponent(txt), '_blank', 'noopener');
-    apuntarHist(p, 'Recordatorio abierto en WhatsApp'); guardarTodo(); if (presuVer) renderPresupuesto();
+    apuntarHist(p, 'Recordatorio abierto en WhatsApp'); guardarTodo('El recordatorio no ha quedado apuntado en el historial.'); if (presuVer) renderPresupuesto();
 };
 window.materialesPresu = () => {
     const p = presuVer;

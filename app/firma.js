@@ -2,7 +2,8 @@
 // La imagen va a IndexedDB (medios), como las firmas de los partes, y entra en la copia de seguridad
 'use strict';
 
-const claveFirma = (id) => 'firma-presu:' + id;
+// Cada firma tiene su propia imagen (firma.k): un intento que falla no puede pisar ni borrar la que ya vale
+const claveFirma = (p) => 'firma-presu:' + (p.firma && p.firma.k || p.id);
 let lienzoPresu = null, firmandoP = null, cerrandoFirma = false, docMostrado = ''; // docMostrado: huella de lo que está leyendo el cliente
 const elF = (k) => document.getElementById('hfirma-' + k);
 const fechaHora = (iso) => { const d = new Date(iso), z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
@@ -69,20 +70,28 @@ window.guardarFirmaPresu = async () => {
     if (docFirma(p, clienteActual) !== docMostrado) return revisarFirmaAbierta();
     cerrandoFirma = true;
     try {
-        await medios.set(claveFirma(p.id), c.toDataURL('image/png')); // primero la imagen: sin ella no se da por firmado
-        if (!firmandoP) { medios.del(claveFirma(p.id)); return; } // se ha cerrado mientras tanto por un cambio en otra ventana
+        const k = p.id + '-' + Date.now().toString(36), clave = 'firma-presu:' + k;
+        await medios.set(clave, c.toDataURL('image/png')); // primero la imagen: sin ella no se da por firmado
+        if (!firmandoP) { medios.del(clave); return; } // se ha cerrado mientras tanto por un cambio en otra ventana
         p = firmandoP;
-        p.firma = { nombre, f: new Date().toISOString(), ratio: c.width / c.height, cond: db.ajustes.condiciones || '', doc: huella(contenidoFirmado(p, clienteActual)) };
+        if (p.firma) borrarAlGuardar(claveFirma(p));
+        p.firma = { nombre, f: new Date().toISOString(), ratio: c.width / c.height, cond: db.ajustes.condiciones || '', k, v: 2 };
+        p.firma.doc = docDeFirma(p, clienteActual);
         if (estadoDe(p) === 'aceptado') apuntarHist(p, 'Firmado por ' + nombre); else ponerEstado(p, 'aceptado', 'Firmado por ' + nombre);
-        if (!guardarTodo()) { medios.del(claveFirma(p.id)); if (firmandoP) elF('aviso').textContent = 'NO SE HA GUARDADO la firma. Libera espacio en el móvil y vuelve a pulsar «Aceptar y firmar».'; return; }
+        if (!guardarTodo('La firma no se ha guardado: el presupuesto sigue sin firmar.')) { medios.del(clave); if (firmandoP) elF('aviso').textContent = 'NO SE HA GUARDADO la firma. Vuelve a pulsar «Aceptar y firmar»; si falla otra vez, libera espacio en el móvil.'; return; }
         cerrarFirmaPresu(); renderPresupuesto(); window.scrollTo(0, 0);
     } catch (e) { elF('aviso').textContent = 'No se ha podido guardar la firma: puede que no quede espacio en el móvil.'; }
     finally { cerrandoFirma = false; }
 };
 // Quita la firma y su imagen. Lo usan el botón, los cambios del presupuesto y el borrado
-window.retirarFirma = (p) => { if (!p.firma) return; delete p.firma; borrarAlGuardar(claveFirma(p.id)); };
-window.avisoFirmas = (lista, que) => `${lista.length === 1 ? `El presupuesto nº ${lista[0].numero} está firmado por ${lista[0].firma.nombre}` : `Hay ${lista.length} presupuestos firmados (nº ${lista.slice(0, 6).map(p => p.numero).join(', ')}${lista.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${lista.length === 1 ? 'la firma se quita, vuelve a borrador y tendrá' : 'esas firmas se quitan, vuelven a borrador y tendrán'} que firmarse otra vez.\n\n¿Cambiarlo?`;
-window.perderFirmas = (lista, motivo) => lista.forEach(p => { retirarFirma(p); ponerEstado(p, 'borrador', 'Se quita la firma: ' + motivo); });
+window.retirarFirma = (p) => { if (!p.firma) return; borrarAlGuardar(claveFirma(p)); delete p.firma; };
+// La lista puede llevar presupuestos y partes de trabajo
+const esParte = (p) => p.nombreObra === undefined && Array.isArray(p.fotos);
+window.avisoFirmas = (lista, que) => {
+    const uno = lista.length === 1 ? lista[0] : null, nom = (p) => (esParte(p) ? 'parte ' : 'presupuesto ') + p.numero;
+    return `${uno ? `El ${esParte(uno) ? 'parte' : 'presupuesto'} nº ${uno.numero} está firmado por ${(esParte(uno) ? uno.firmante : uno.firma.nombre) || 'el cliente'}` : `Hay ${lista.length} documentos firmados (${lista.slice(0, 6).map(nom).join(', ')}${lista.length > 6 ? '…' : ''})`}. Si cambias ${que}, ${uno ? 'la firma se quita y tendrá' : 'esas firmas se quitan y tendrán'} que firmarse otra vez.\n\n¿Cambiarlo?`;
+};
+window.perderFirmas = (lista, motivo) => lista.forEach(p => { if (esParte(p)) return soltarFirmaParte(p); retirarFirma(p); ponerEstado(p, 'borrador', 'Se quita la firma: ' + motivo); });
 // Lo que lee el cliente ha cambiado (en otra ventana) mientras firmaba
 window.revisarFirmaAbierta = () => {
     if (firmandoP && clienteActual && docFirma(firmandoP, clienteActual) === docMostrado) return;
@@ -96,7 +105,21 @@ window.quitarFirmaPresu = () => {
 };
 // Lo que el cliente ha firmado: si cambia algo de esto, la firma ya no vale
 // Cubre todo lo que sale en el papel: número, cliente, empresa y logo, además de la obra, las líneas y los importes
-const datosFirma = (p, c) => { const a = db.ajustes, l = a.logo; return [p.numero, ['nombre', 'cif', 'dir', 'cp', 'tel'].map(k => c && c[k] || ''), CAMPOS_EN_PDF.map(k => a[k] || ''), l && l.url ? huella(l.url) : '']; };
+const datosFirma = (p, c, a) => { a = a || db.ajustes; const l = a.logo; return [p.numero, ['nombre', 'cif', 'dir', 'cp', 'tel'].map(k => c && c[k] || ''), CAMPOS_EN_PDF.map(k => a[k] || ''), l && l.url ? huella(l.url) : '']; };
 const docFirma = (p, c) => huella([contenidoFirmado(p, c), db.ajustes.condiciones || '', p.firma ? p.firma.f : '']);
-window.contenidoFirmado = (p, c) => JSON.stringify([datosFirma(p, c), p.nombreObra, p.fecha, p.iva, p.total, p.lineas.map(l => [l.tarea, l.zona, l.tipo, l.acabado, l.cantidad, l.precio, l.subtotal, detalleMedida(l), notasLinea(l)])]);
-window.imagenFirma = (p) => p.firma ? medios.get(claveFirma(p.id)) : Promise.resolve(null);
+// v 1: firmas de las versiones 43 y 44. Desde la 45 (v 2) entran también la unidad de cada línea y el desglose de base, ajuste e IVA
+window.contenidoFirmado = (p, c, a, v) => {
+    const t = totalesDePresupuesto(p), n = (x) => redondear(x);
+    return JSON.stringify([datosFirma(p, c, a), p.nombreObra, p.fecha, p.iva, p.total, p.lineas.map(l => [l.tarea, l.zona, l.tipo, l.acabado, l.cantidad, l.precio, l.subtotal, detalleMedida(l), notasLinea(l)].concat(v === 1 ? [] : [l.unidad || unidadDe(l.tipo)]))]
+        .concat(v === 1 ? [] : [[n(t.subtotal), n(t.ajuste), n(t.base), n(t.cuotaIva), n(t.total)]]));
+};
+const docDeFirma = (p, c, a) => p.firma.v === 2 ? huella([contenidoFirmado(p, c, a), p.firma.nombre, p.firma.f, p.firma.cond || '']) : huella(contenidoFirmado(p, c, a, 1));
+const estadoFirma = (p, c, a) => !p.firma ? '' : !p.firma.doc ? 'vieja' : p.firma.doc === docDeFirma(p, c, a) ? '' : 'cambiada';
+// Puerta de cualquier PDF: una firma que ya no corresponde a lo que se va a imprimir no sale
+window.firmaVale = (p, c) => {
+    const e = estadoFirma(p, c); if (!e) return true;
+    if (e === 'vieja') return confirm(`El presupuesto nº ${p.numero} se firmó antes de la versión 43 y no puedo comprobar que siga igual que cuando se firmó.\n\n¿Sacar el PDF con la firma?`);
+    if (confirm(`El presupuesto nº ${p.numero} ha cambiado después de firmarlo ${p.firma.nombre}. No saco el PDF con esa firma.\n\n¿Quitar la firma para poder enviarlo?`)) { perderFirmas([p], 'el documento ha cambiado'); guardarTodo('La firma no se ha quitado.'); }
+    return false;
+};
+window.imagenFirma = (p) => p.firma ? medios.get(claveFirma(p)) : Promise.resolve(null);

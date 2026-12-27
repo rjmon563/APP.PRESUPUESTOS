@@ -5,11 +5,36 @@
 const CLAVE_MEDIDOR = 'presupro_medidor';
 // fila: {id, k, est, a, b, ts} · k: 'm2' paredes, 'techo' o 'ml' · ts: tramos seguidos que suman a · hueco: {…, de: id de la pared}
 let medidor = { uni: 'm', modo: 'm2', filas: [], tramos: [] };
-try { const g = JSON.parse(localStorage.getItem(CLAVE_MEDIDOR)); if (g && Array.isArray(g.filas)) medidor = g; } catch (e) { }
+visto[CLAVE_MEDIDOR] = leerSuelto(CLAVE_MEDIDOR);
+try { const g = JSON.parse(visto[CLAVE_MEDIDOR]); if (g && Array.isArray(g.filas)) medidor = g; } catch (e) { }
 if (!Array.isArray(medidor.tramos)) medidor.tramos = [];
 medidor.filas.forEach(f => { if (!f.k) f.k = medidor.modo; });
 let medidorDesde = 'inicio', colaMedidor = null;
-const guardarMedidor = () => { try { localStorage.setItem(CLAVE_MEDIDOR, JSON.stringify(medidor)); } catch (e) { } };
+function guardarMedidor() {
+    if (anticuada()) return marcarGuardado('medidor', false, true);
+    const hay = leerSuelto(CLAVE_MEDIDOR);
+    if (hay && hay !== visto[CLAVE_MEDIDOR]) { const t = juntarMedidor(hay); if (t) alert(t); }
+    const txt = JSON.stringify(medidor);
+    try { localStorage.setItem(CLAVE_MEDIDOR, txt); visto[CLAVE_MEDIDOR] = txt; return marcarGuardado('medidor', true); }
+    catch (e) { return marcarGuardado('medidor', false); }
+}
+// Dos ventanas midiendo a la vez: entran las medidas nuevas de la otra y salen las que allí se han borrado o pasado al presupuesto.
+// Las apuntadas aquí se quedan. Devuelve qué ha cambiado, para decirlo
+function juntarMedidor(txt) {
+    const filasDe = (t) => { try { const g = JSON.parse(t); return g && Array.isArray(g.filas) ? g.filas : []; } catch (e) { return []; } };
+    const base = new Set(filasDe(visto[CLAVE_MEDIDOR]).map(f => f.id)), otras = filasDe(txt), alli = new Set(otras.map(f => f.id)), aqui = new Set(medidor.filas.map(f => f.id));
+    const nuevas = otras.filter(f => !aqui.has(f.id) && !base.has(f.id)), fuera = medidor.filas.filter(f => base.has(f.id) && !alli.has(f.id));
+    visto[CLAVE_MEDIDOR] = txt;
+    if (!nuevas.length && !fuera.length) return '';
+    medidor.filas = medidor.filas.filter(f => !fuera.includes(f)).concat(nuevas.map(f => Object.assign({ k: 'm2' }, f)));
+    medidor.filas = medidor.filas.filter(f => !f.de || medidor.filas.some(x => x.id === f.de));
+    const n = (v, a, b) => v.length === 1 ? a : v.length + ' ' + b;
+    return `Se está midiendo también en otra ventana. ${[nuevas.length && `De allí ${n(nuevas, 'entra 1 medida', 'medidas entran')}`, fuera.length && `${n(fuera, 'sale 1 medida', 'medidas salen')} porque allí se ${fuera.length === 1 ? 'ha' : 'han'} borrado o pasado al presupuesto`].filter(Boolean).join(' y ')}. Las de aquí siguen todas: revísalas.`;
+}
+window.recogerMedidor = () => {
+    const txt = leerSuelto(CLAVE_MEDIDOR); if (!txt || txt === visto[CLAVE_MEDIDOR]) return;
+    const t = juntarMedidor(txt); if (t && seVe('pantalla-medidor')) { renderMedidor(); avisoMedidor(t); }
+};
 const elM = (k) => document.getElementById('med-' + k);
 
 // Vale 3,45 · 3.456 · «3.456 m»: el láser y el teclado del móvil no escriben igual. Se redondea al centímetro.
