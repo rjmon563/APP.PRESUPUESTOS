@@ -1,22 +1,22 @@
-# Resultados de las pruebas, versión 53
+# Resultados de las pruebas, versión 54
 
-- Fecha: 27/12/2026 19:14
-- Casos: **568 bien, 0 mal**
+- Fecha: 29/12/2026 22:58
+- Casos: **585 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` ce4464c203adb67067dbd034e2ef857841b9168669f526c1cb42a5a6427ecdc3
+- `app/app.js` 991869621f4e8cb0fccd821412697fb871a5e937305c0a52a626a81fa07f05ff
 - `app/cifra.js` 0243d4d65e0985cd1da86ec4a1480dc631c3642c508eb1b8cc0d71164b028efa
 - `app/enlace.js` 06c1f596c6f1830ea0967426cd225b85d5ddcde39808caf522fa7fdfc72fe60c
 - `app/firma.js` 75b6f69decdb89028d4eb950401bf20541462c5b4435e0a8572d041fb0a09327
-- `app/index.html` 8b13a3d93e378438e9c495b008d774130dc764e2e574b263a22e3dddecad6485
-- `app/inicio.js` 25d1a44b0efdf20f6e16d6afab91d91841bbc23c94593e3df04e926ff07c61fc
+- `app/index.html` f2518b87465670d98927eabb30006742eef411142961d9c27cddc206da6f96c5
+- `app/inicio.js` ca1680ac38f510d71e805f4e2479f5dfb78ac47337a389b45ec9e8e3217d0b07
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` b0e6afad8f4df396e5c86ccc35a7fdd8d804b91b86f1bb90c9e8d41d7341ae42
+- `app/service-worker.js` 6ee7d8bba220907a7833b6b12cd25749da0cf0e91548f45df92613db073692c6
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
 - `app/styles.css` cdef9dac96a1be1c188f78792f61e4a5f81683e22df219e070ed726e008e99da
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
@@ -448,7 +448,7 @@
 - BIEN: A aparcada: en Mi empresa no se ve nada de la firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#Bv2tKTPISxhDj_T9xB3B0OFKyKCFlfbMWaqwdXMNrpk
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#zGYuI02KZFcF8JhN1Tpr6Mp5x952HwAQPjeuj6WAUoE
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -487,7 +487,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 01/02/2027 19:27 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 03/02/2027 23:11 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -658,3 +658,25 @@
 - BIEN: 8 la firma por enlace no se ve en ningún sitio
 - BIEN: 8   ni en el presupuesto
 - BIEN: 9 la copia conserva el aviso de reenviar y descarta valores raros
+
+## v54_whatsapp.py
+
+17 casos. Errores de consola: []
+
+- BIEN: borrador: sale el boton y abre WhatsApp sin numero, una vez
+- BIEN: borrador: el mensaje pide la frase con numero y total https://wa.me/?text=Hola, te escribo por el presupuesto nº 1 de PISO.
+- BIEN: borrador: no cambia el estado ni guarda nada
+- BIEN: borrador: cabe a lo ancho
+- BIEN: enviado: sale el boton y abre WhatsApp sin numero, una vez
+- BIEN: enviado: el mensaje pide la frase con numero y total https://wa.me/?text=Hola, te escribo por el presupuesto nº 1 de PISO.
+- BIEN: enviado: no cambia el estado ni guarda nada
+- BIEN: enviado: cabe a lo ancho
+- BIEN: sin: sale el boton y abre WhatsApp sin numero, una vez
+- BIEN: sin: el mensaje pide la frase con numero y total https://wa.me/?text=Hola, te escribo por el presupuesto nº 1 de PISO.
+- BIEN: sin: no cambia el estado ni guarda nada
+- BIEN: sin: cabe a lo ancho
+- BIEN: aceptado: no sale el boton
+- BIEN: rechazado: no sale el boton
+- BIEN: falta mano de obra: avisa y no abre WhatsApp
+- BIEN: nombres con signos llegan enteros https://wa.me/?text=Hola%2C%20te%20escribo%20por%20el%20presupuesto%20n%C2%BA%201%20de%20BA%C3%91O%20%26%20COCINA%20
+- BIEN: el PDF sale como antes 1

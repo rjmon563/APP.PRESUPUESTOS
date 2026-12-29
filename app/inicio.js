@@ -87,14 +87,23 @@ window.volverDePresupuesto = () => { if (presuDesde === 'expediente' && clienteA
 const telWhatsApp = (t) => { let n = String(t || '').replace(/\D/g, '').replace(/^00/, ''); return /^[6-9]\d{8}$/.test(n) ? '34' + n : n.length > 9 ? n : ''; };
 const btn = (clase, accion, texto) => `<button class="btn ${clase}" onclick="${accion}">${texto}</button>`;
 
+// Mensaje escrito para que el cliente conteste que lo acepta. Se abre WhatsApp sin número: el contacto y el envío los pone quien la usa.
+// Solo texto: el PDF va aparte, como siempre. No cambia el estado ni guarda nada
+const botonWhatsApp = (p) => !pideAceptar(p) ? '' : btn('btn-dark', 'pedirPorWhatsApp()', 'Enviar por WhatsApp') + '<p class="small nota-wa">Abre WhatsApp con el mensaje escrito para que te conteste. El PDF se manda aparte.</p>';
+const textoWhatsApp = (p) => { const f = fraseAceptar(p), a = db.ajustes; return `Hola, te escribo por el presupuesto nº ${p.numero} de ${p.nombreObra}.\n\n${f[1]}\n\n${f[0]}\n\n${f[2]}${a.nombre ? '\n\n' + a.nombre : ''}`; };
+window.pedirPorWhatsApp = () => {
+    const p = presuVer; if (!p || !pideAceptar(p) || !manoObraLista(p, 'el mensaje')) return;
+    window.open('https://wa.me/?text=' + encodeURIComponent(textoWhatsApp(p)), '_blank', 'noopener');
+};
+
 function renderPresupuesto() {
     const p = presuVer, c = clienteActual, e = estadoDe(p), t = totalesDePresupuesto(p), tel = String(c.tel || '').trim();
     const pasos = {
-        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + botonEnlace(p) + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado') + btn('btn-light', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje'),
-        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + botonEnlace(p) + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
+        borrador: btn('btn-primary', 'enviarPresu()', 'PDF y enviar') + botonWhatsApp(p) + botonEnlace(p) + btn('btn-dark', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-light', "cambiarEstadoPresu('enviado')", 'Ya lo he enviado') + btn('btn-light', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje'),
+        enviado: btn('btn-primary', 'abrirFirmaPresu()', 'Que lo firme aquí') + btn('btn-dark', 'enviarPresu()', 'Enviar el PDF') + botonWhatsApp(p) + botonEnlace(p) + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-dark', 'recordarPresu()', 'Recordárselo por WhatsApp') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo ha rechazado'),
         aceptado: (p.firma ? btn('btn-primary', 'enviarPresu()', 'Enviar el PDF firmado') : '') + btn(p.firma ? 'btn-dark' : 'btn-primary', 'materialesPresu()', 'Lista de materiales') + btn('btn-dark', 'partePresu()', 'Crear el parte de trabajo') + (p.firma ? '' : btn('btn-light', 'abrirFirmaPresu()', 'Que lo firme aquí')),
         rechazado: btn('btn-primary', 'duplicarPresu()', 'Duplicar'),
-        sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
+        sin: btn('btn-primary', "cambiarEstadoPresu('enviado')", 'Está enviado') + btn('btn-dark', "cambiarEstadoPresu('aceptado')", 'Está aceptado') + botonWhatsApp(p) + btn('btn-dark', 'aceptarPorMensaje()', 'Lo ha confirmado por mensaje') + btn('btn-light', "cambiarEstadoPresu('rechazado')", 'Lo rechazaron')
     }[e];
     const hist = (p.hist || []).slice().reverse().map(h => `<li><b>${esc(h.t)}</b><small>${esc(fechaES(h.f))} · ${hace(h.f)}</small></li>`).join('');
     document.getElementById('presu-cont').innerHTML = `
