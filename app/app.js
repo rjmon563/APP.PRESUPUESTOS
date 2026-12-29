@@ -1,7 +1,7 @@
 // ==========================================
 // 1. ESTADO INICIAL Y BASE DE DATOS
 // ==========================================
-const VERSION = '54';
+const VERSION = '55';
 // Aviso de uso anónimo: nunca puede romper la app
 const uso = (e) => { try { registrarUso(e); } catch (x) { } };
 
@@ -109,6 +109,7 @@ const CONFIG_MEDIDAS = {
 // Un cajón con sistema en L o en U se mide con largo, fondo y alto; el resto, como dice CONFIG_MEDIDAS
 const confCalc = () => {
     const c = CONFIG_MEDIDAS[calcEstado.tipo];
+    if (calcEstado.tipo === 'extras' && calcEstado.editandoId) { const v = obraEnCurso.lineas.find(x => x.id === calcEstado.editandoId); if (v && v.unidad) return Object.assign({}, c, { u: v.unidad }); } // un extra guardado conserva su unidad al corregirlo
     if (calcEstado.tipo === 'tabicas' && calcEstado.mod && calcEstado.mod.porMl) return Object.assign({}, c, { u: 'ml' });
     if (calcEstado.mod && calcEstado.mod.porMl) return Object.assign({}, c, { pasos: 1, m1: 'Largo (suma de tramos)', u: 'ml' });
     return calcEstado.sistema && calcEstado.sistema.forma ? Object.assign({}, c, { pasos: 3, m1: 'Largo (suma de tramos)', m2: 'Ancho o fondo', m3: 'Alto o bajada' }) : c;
@@ -1523,6 +1524,11 @@ function revisarCopia(j, imagenes, descartadas) {
     });
     (j.materiales || []).forEach(m => { nuevoId('materiales', m); if (![m.pvp, m.dto].every(num)) graves.push(`El material «${m.nombre}» lleva un precio que no es un número.`); if (m.unidad && !UNIDADES_OK.has(m.unidad)) raras.add(m.unidad); });
     (j.sistemas || []).forEach(s => { nuevoId('sistemas', s); if (![s.manoObra, s.margen].concat((s.lineas || []).map(l => l.cantidad)).every(num)) graves.push(`El sistema «${s.nombre}» lleva cantidades que no son números.`); });
+    if (j.partidas != null) { // partidas propias: la que no valga se queda fuera, sin parar la importación
+        const v = Array.isArray(j.partidas) ? j.partidas : [], vistos = new Set();
+        j.partidas = v.filter(p => esObj(p) && Number.isSafeInteger(p.id) && p.id > 0 && !vistos.has(p.id) && typeof p.nombre === 'string' && p.nombre.trim() && ['ud', 'ml', 'm²', 'h'].includes(p.unidad) && typeof p.precio === 'number' && p.precio > 0 && p.precio < 1e6 && vistos.add(p.id)).map(p => ({ id: p.id, nombre: p.nombre, unidad: p.unidad, precio: p.precio }));
+        if (v.length !== j.partidas.length) avisos.push(`Partidas propias que no valen y no se importan: ${v.length - j.partidas.length}.`);
+    }
     revisarDetalle(j, graves, avisos);
     const faltan = mediosCitados(j).filter(k => !imagenes[k]).length;
     const repetidos = (v) => [...new Set(v.filter((x, i) => x && v.indexOf(x) !== i))], rp = repetidos(j.clientes.flatMap(c => (c.presupuestos || []).map(numeroDe))), rt = repetidos(j.clientes.flatMap(c => (c.partes || []).map(p => String(p.numero || '').trim())));

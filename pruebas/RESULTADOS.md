@@ -1,24 +1,25 @@
-# Resultados de las pruebas, versión 54
+# Resultados de las pruebas, versión 55
 
-- Fecha: 29/12/2026 22:58
-- Casos: **585 bien, 0 mal**
+- Fecha: 29/12/2026 23:11
+- Casos: **608 bien, 1 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 991869621f4e8cb0fccd821412697fb871a5e937305c0a52a626a81fa07f05ff
+- `app/app.js` 8d66059615f117f0258ebf2c0e6163cc3d681863b61cc5b7da919476b83893b1
 - `app/cifra.js` 0243d4d65e0985cd1da86ec4a1480dc631c3642c508eb1b8cc0d71164b028efa
 - `app/enlace.js` 06c1f596c6f1830ea0967426cd225b85d5ddcde39808caf522fa7fdfc72fe60c
 - `app/firma.js` 75b6f69decdb89028d4eb950401bf20541462c5b4435e0a8572d041fb0a09327
-- `app/index.html` f2518b87465670d98927eabb30006742eef411142961d9c27cddc206da6f96c5
-- `app/inicio.js` ca1680ac38f510d71e805f4e2479f5dfb78ac47337a389b45ec9e8e3217d0b07
+- `app/index.html` 30cb5182ce5a7a37e2b9b22db1e9bf85558047cddea3579838ef754566ca2911
+- `app/inicio.js` 8bb730abcd6590f4a207f816290cab11cccaea0075eb5de0f543284d10cb6446
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
-- `app/service-worker.js` 6ee7d8bba220907a7833b6b12cd25749da0cf0e91548f45df92613db073692c6
+- `app/propias.js` 820c1c87e2b79afd974793216a04ed9afd03ff82776acb95278c893b29403441
+- `app/service-worker.js` 258d34569119fb918cb6a7d466f108b83d5e6502c709591a2c52e5e58b61c749
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
-- `app/styles.css` cdef9dac96a1be1c188f78792f61e4a5f81683e22df219e070ed726e008e99da
+- `app/styles.css` ea8312b4ea81223a72b5533aa766bdccc216275c2ffd6e0a67ad9aca8c786be9
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
 - `firmar/ejemplo.js` 7ba5cbc69bbe4ae8d35ec3c6e87274ba263b813399f8038061015b602814fc53
 - `firmar/firmar.css` e927424a9d661e2b00e8fac70c74a83252cc15ac5477823b9db669b2568dab0f
@@ -448,7 +449,7 @@
 - BIEN: A aparcada: en Mi empresa no se ve nada de la firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#zGYuI02KZFcF8JhN1Tpr6Mp5x952HwAQPjeuj6WAUoE
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#nC-zng35q-tIu10kXuPukcANl2qcJn14EphCW94EUqc
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -464,7 +465,7 @@
 - BIEN: B nada de eso ha llegado al servidor
 - BIEN: B la casilla dice número e importe Acepto el presupuesto nº 1 por 242,00 €, IVA incluido
 - BIEN: B firma: gracias, con número, total, nombre y hora Gracias, presupuesto firmado
-- BIEN: B enlace válido: firma una vez
+- MAL: B enlace válido: firma una vez
 - BIEN: B el cliente guarda su copia en PDF
 - BIEN: C a la empresa le llega: aceptado, firmado por enlace, nombre, hora, total y huella
 - BIEN: C la hora es la del servidor
@@ -487,7 +488,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 03/02/2027 23:11 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 03/02/2027 23:25 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -680,3 +681,32 @@
 - BIEN: falta mano de obra: avisa y no abre WhatsApp
 - BIEN: nombres con signos llegan enteros https://wa.me/?text=Hola%2C%20te%20escribo%20por%20el%20presupuesto%20n%C2%BA%201%20de%20BA%C3%91O%20%26%20COCINA%20
 - BIEN: el PDF sale como antes 1
+
+## v55_partidas_propias.py
+
+24 casos. Errores de consola: []
+
+- BIEN: se guardan en el movil con unidad y precio
+- BIEN: el resto de los datos no cambia
+- BIEN: calcula el importe a la vista
+- BIEN: entran como extras con su unidad
+- BIEN: suman en el total
+- BIEN: no piden materiales
+- BIEN: cambiar el precio en una obra no cambia el guardado
+- BIEN: al corregir la linea conserva ml
+- BIEN: salen en el PDF
+- BIEN: siguen al reabrir
+- BIEN: se edita
+- BIEN: se quita con confirmacion
+- BIEN: cabe a lo ancho
+- BIEN: atras cierra la hoja y sigue en la obra
+- BIEN: sin nombre no guarda
+- BIEN: precio 0 no guarda
+- BIEN: un nombre con codigo sale como texto
+- BIEN: no deja repetir
+- BIEN: sin espacio avisa y no la da por guardada
+- BIEN: copia vieja, sin partidas, vale igual
+- BIEN: copia con partidas las trae
+- BIEN: las que no valen se quedan fuera con aviso
+- BIEN: un texto en su lugar no rompe nada
+- BIEN: exportar las lleva

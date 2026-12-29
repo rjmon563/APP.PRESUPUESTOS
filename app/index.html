@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PresuPro</title>
-    <meta name="presupro-version" content="54">
+    <meta name="presupro-version" content="55">
     <meta name="robots" content="noindex">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b3a6e">
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="styles.css?v=54">
+    <link rel="stylesheet" href="styles.css?v=55">
 </head>
 <body class="con-tabbar">
     <div id="sin-guardar" class="sin-guardar hidden" role="alert"></div>
@@ -277,6 +277,7 @@
         <div id="modo-trabajo"></div>
         <button class="btn btn-dark btn-ico btn-medir" onclick="abrirMedidor('trabajo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M8 16l-1.5-1.5M11 13l-1.5-1.5M14 10l-1.5-1.5"/></svg>Medir con metro o láser</button>
         <div id="botones-trabajo" class="tiles"></div>
+        <div id="mis-partidas" class="mis-partidas"></div>
     </div>
 
     <!-- Nuevo presupuesto, o poner el cliente al final -->
@@ -369,6 +370,25 @@
         </div>
     </div>
 
+    <!-- Partidas propias: usar una o editarla -->
+    <div id="hoja-propia" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hpropia-titulo">
+        <div class="sheet tall">
+            <h3 id="hpropia-titulo"></h3>
+            <div id="hpropia-caja-usar">
+                <div class="row2b"><label class="field"><span id="hpropia-lab-cantidad">Cantidad</span><input id="hpropia-cantidad" type="text" inputmode="decimal" autocomplete="off" oninput="sumaPropia()"></label><label class="field"><span>Precio (€)</span><input id="hpropia-precio-usar" type="text" inputmode="decimal" autocomplete="off" oninput="sumaPropia()"></label></div>
+                <p id="hpropia-total" class="propia-total" aria-live="polite"></p>
+            </div>
+            <div id="hpropia-caja-editar">
+                <label class="field"><span>Nombre</span><input id="hpropia-nombre" type="text" autocomplete="off" placeholder="CANTONERA"></label>
+                <div class="row2b"><label class="field"><span>Se cobra por</span><select id="hpropia-unidad" class="input"><option value="ud">Unidad (ud)</option><option value="ml">Metro lineal (ml)</option><option value="m²">Metro cuadrado (m²)</option><option value="h">Hora (h)</option></select></label><label class="field"><span>Tu precio (€)</span><input id="hpropia-precio" type="text" inputmode="decimal" autocomplete="off"></label></div>
+            </div>
+            <p id="hpropia-aviso" class="med-aviso" role="alert"></p>
+            <button id="hpropia-ok" class="btn btn-primary" onclick="aceptarPropia()">Guardar</button>
+            <button class="btn btn-light" onclick="cerrarPropia()">Cancelar</button>
+            <button id="hpropia-borrar" class="btn-link-danger" onclick="borrarPropia()">Quitar de mis partidas</button>
+        </div>
+    </div>
+
     <!-- Medir: elegir sistema -->
     <div id="hoja-elegir-sistema" class="hidden sheet-bg" role="dialog" aria-modal="true">
         <div class="sheet tall">
@@ -414,14 +434,15 @@
         <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
     </nav>
 
-    <script src="app.js?v=54"></script>
-    <script src="partes.js?v=54"></script>
-    <script src="sistemas.js?v=54"></script>
-    <script src="uso.js?v=54"></script>
-    <script src="medidor.js?v=54"></script>
-    <script src="inicio.js?v=54"></script>
-    <script src="firma.js?v=54"></script>
-    <script src="cifra.js?v=54"></script>
-    <script src="enlace.js?v=54"></script>
+    <script src="app.js?v=55"></script>
+    <script src="partes.js?v=55"></script>
+    <script src="sistemas.js?v=55"></script>
+    <script src="uso.js?v=55"></script>
+    <script src="medidor.js?v=55"></script>
+    <script src="inicio.js?v=55"></script>
+    <script src="firma.js?v=55"></script>
+    <script src="propias.js?v=55"></script>
+    <script src="cifra.js?v=55"></script>
+    <script src="enlace.js?v=55"></script>
 </body>
 </html>
