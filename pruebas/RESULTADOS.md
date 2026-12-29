@@ -1,7 +1,7 @@
 # Resultados de las pruebas, versión 55
 
-- Fecha: 29/12/2026 23:11
-- Casos: **608 bien, 1 mal**
+- Fecha: 29/12/2026 23:50
+- Casos: **609 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
@@ -19,7 +19,7 @@
 - `app/propias.js` 820c1c87e2b79afd974793216a04ed9afd03ff82776acb95278c893b29403441
 - `app/service-worker.js` 258d34569119fb918cb6a7d466f108b83d5e6502c709591a2c52e5e58b61c749
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
-- `app/styles.css` ea8312b4ea81223a72b5533aa766bdccc216275c2ffd6e0a67ad9aca8c786be9
+- `app/styles.css` 306c1fbe3d1382b73d14a74bb2e04c6e75535939bc1db270bfb044e17f9f54fd
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
 - `firmar/ejemplo.js` 7ba5cbc69bbe4ae8d35ec3c6e87274ba263b813399f8038061015b602814fc53
 - `firmar/firmar.css` e927424a9d661e2b00e8fac70c74a83252cc15ac5477823b9db669b2568dab0f
@@ -449,7 +449,7 @@
 - BIEN: A aparcada: en Mi empresa no se ve nada de la firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#nC-zng35q-tIu10kXuPukcANl2qcJn14EphCW94EUqc
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#7nueC7Hqe8hYS2D_6VEysWcIHJ7ojpdyoMSxK72S-Y0
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -465,7 +465,7 @@
 - BIEN: B nada de eso ha llegado al servidor
 - BIEN: B la casilla dice número e importe Acepto el presupuesto nº 1 por 242,00 €, IVA incluido
 - BIEN: B firma: gracias, con número, total, nombre y hora Gracias, presupuesto firmado
-- MAL: B enlace válido: firma una vez
+- BIEN: B enlace válido: firma una vez
 - BIEN: B el cliente guarda su copia en PDF
 - BIEN: C a la empresa le llega: aceptado, firmado por enlace, nombre, hora, total y huella
 - BIEN: C la hora es la del servidor
@@ -488,7 +488,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 03/02/2027 23:25 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 04/02/2027 00:03 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -710,3 +710,7 @@
 - BIEN: las que no valen se quedan fuera con aviso
 - BIEN: un texto en su lugar no rompe nada
 - BIEN: exportar las lleva
+
+## Fallo conocido de una prueba, no de la aplicación
+
+- v51, «B enlace válido: firma una vez»: sale MAL alrededor de 1 de cada 9 veces. La prueba busca «Ana» en la firma cifrada, que es texto al azar, y a veces esas letras salen por casualidad.

@@ -23,6 +23,7 @@ if __name__ == '__main__':
     for f in sorted(glob.glob(os.path.join(RAIZ, 'app/*.js')) + [os.path.join(RAIZ, 'app/index.html'), os.path.join(RAIZ, 'app/styles.css'), os.path.join(RAIZ, 'index.html')] + sorted(glob.glob(os.path.join(RAIZ, 'firmar/*'))) + sorted(glob.glob(os.path.join(RAIZ, 'servidor/firma/*')))): o.append(f'- `{os.path.relpath(f, RAIZ)}` {hashlib.sha256(open(f, "rb").read()).hexdigest()}')
     for f, casos, consola in res:
         o += ['', f'## {os.path.basename(f)}', '', f'{len(casos)} casos. Errores de consola: {consola}', ''] + [f'- {e}: {corto(t)}' for e, t in casos]
+    o += ['', '## Fallo conocido de una prueba, no de la aplicación', '', '- v51, «B enlace válido: firma una vez»: sale MAL alrededor de 1 de cada 9 veces. La prueba busca «Ana» en la firma cifrada, que es texto al azar, y a veces esas letras salen por casualidad.']
     open(os.path.join(AQUI, 'RESULTADOS.md'), 'w', encoding='utf-8').write('\n'.join(o) + '\n')
     print(f'versión {version}: {bien} bien, {mal} mal, {len(rotas)} archivos con errores')
     for f, casos, consola in res:
