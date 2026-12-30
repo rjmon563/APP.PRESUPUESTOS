@@ -1,25 +1,26 @@
-# Resultados de las pruebas, versión 55
+# Resultados de las pruebas, versión 56
 
-- Fecha: 29/12/2026 23:50
-- Casos: **609 bien, 0 mal**
+- Fecha: 30/12/2026 06:27
+- Casos: **672 bien, 0 mal**
 - Archivos con errores de consola o sin terminar: 0
 - Navegador: Chromium con tamaño de móvil. **No se ha probado en un iPhone real.**
 - Se repite con `python3 pruebas/correr.py`
 
 ## Archivos probados (SHA-256)
 
-- `app/app.js` 8d66059615f117f0258ebf2c0e6163cc3d681863b61cc5b7da919476b83893b1
+- `app/app.js` e6b8e5f52478164efaa940e506f89e660cf1f50ad1e600fbc435f0f00218ad90
 - `app/cifra.js` 0243d4d65e0985cd1da86ec4a1480dc631c3642c508eb1b8cc0d71164b028efa
+- `app/dictado.js` 27f1f4369ddef98eae5e5dae4a99f5d9a388c99e1e2c1ce5cc2f1c1fdf0cecca
 - `app/enlace.js` 06c1f596c6f1830ea0967426cd225b85d5ddcde39808caf522fa7fdfc72fe60c
 - `app/firma.js` 75b6f69decdb89028d4eb950401bf20541462c5b4435e0a8572d041fb0a09327
-- `app/index.html` 30cb5182ce5a7a37e2b9b22db1e9bf85558047cddea3579838ef754566ca2911
-- `app/inicio.js` 8bb730abcd6590f4a207f816290cab11cccaea0075eb5de0f543284d10cb6446
+- `app/index.html` e4caf77f06703cbedcec5a85f92e5c902d154bd7ca2408bbdac5cfb91f281309
+- `app/inicio.js` 037c85775465424d555df23119b1afa87de80bf6371d87fd12d076e9e54befbb
 - `app/medidor.js` 3aa5af1eebc08154848dec53e50bd69298004d3ce94063cdd93ff4e634617c3a
 - `app/partes.js` 4dc69d6fc59da395eaa76f24646a87b19025a74b26485c64cf86c0d38e004317
 - `app/propias.js` 820c1c87e2b79afd974793216a04ed9afd03ff82776acb95278c893b29403441
-- `app/service-worker.js` 258d34569119fb918cb6a7d466f108b83d5e6502c709591a2c52e5e58b61c749
+- `app/service-worker.js` 6047223179036b443a642a48f0d86c9dd67f627207825dd76c8ba8486f29a8a0
 - `app/sistemas.js` e8b8bcb9554f9d1337e63758eb664d7598dd520269955f845c50226dcf133a95
-- `app/styles.css` 306c1fbe3d1382b73d14a74bb2e04c6e75535939bc1db270bfb044e17f9f54fd
+- `app/styles.css` 14c833a1a700a94fa806569b56b111355c3271b0a5953ccf110405f16214fd22
 - `app/uso.js` 1e0abb7677d6ff4bd694fa57cbb5544d3a09c7e67187881a99fd3d60cdbd8764
 - `firmar/ejemplo.js` 7ba5cbc69bbe4ae8d35ec3c6e87274ba263b813399f8038061015b602814fc53
 - `firmar/firmar.css` e927424a9d661e2b00e8fac70c74a83252cc15ac5477823b9db669b2568dab0f
@@ -449,7 +450,7 @@
 - BIEN: A aparcada: en Mi empresa no se ve nada de la firma por enlace
 - BIEN: A ejemplo: se firma entero, sin mandar nada fuera
 - BIEN: A un enlace real con el servicio apagado: mensaje claro
-- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#7nueC7Hqe8hYS2D_6VEysWcIHJ7ojpdyoMSxK72S-Y0
+- BIEN: B crea el enlace: código largo detrás de # y sin número ni nombre http://localhost:8951/firmar/#w37isG5UUXG2fcj40SX5egpjCqzzhsFaBoPvfGZRSVQ
 - BIEN: B el servidor no guarda el código ni nada legible
 - BIEN: B caduca en 14 días
 - BIEN: B mensaje escrito: empresa, número, total y sin registrarse BCN PRUEBA: presupuesto nº 1, total 242,00 €. Ábrelo para verlo y firmarlo; no necesitas r
@@ -488,7 +489,7 @@
 - BIEN: E el nuevo es distinto
 - BIEN: F modificar con el enlace abierto: avisa antes de guardar
 - BIEN: F el enlace viejo no firma el papel nuevo Este enlace ya no vale
-- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 04/02/2027 00:03 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
+- BIEN: F queda en el historial Enlace para firmar creado, vale hasta el 04/02/2027 06:41 | Modificado después de enviarlo: hay que reenviarlo y pedir la conf
 - BIEN: F firmó justo antes de cambiarlo: no queda aceptado y se dice
 - BIEN: F si cambia el cliente, el enlace se anula
 - BIEN: F si cambia la empresa, el enlace se anula
@@ -710,6 +711,74 @@
 - BIEN: las que no valen se quedan fuera con aviso
 - BIEN: un texto en su lugar no rompe nada
 - BIEN: exportar las lleva
+
+## v56_dictado.py
+
+63 casos. Errores de consola: []
+
+- BIEN: entiende: tabique diez por dos cincuenta, puerta cero setenta por dos veinte
+- BIEN: entiende: Tabique 10 por 2,50 puerta 0,70 por 2,20.
+- BIEN: entiende: tabique 10 × 2.50 puerta 0.70 × 2.20
+- BIEN: entiende: Tabique 10x2,50, puerta 070 por 2:20
+- BIEN: entiende: tabique 10 por 2 50 puerta 0 70 por 2'20
+- BIEN: entiende: tabique de diez metros por dos metros cincuenta con una puerta de setenta centímetros por dos metros veinte centímetros
+- BIEN: entiende: tabique de 10 de largo por 2,50 de alto
+- BIEN: entiende: tabique 2,50 de alto por 10 de largo
+- BIEN: entiende: tabique 2,50 de alto por 10
+- BIEN: entiende: tabique alto 2,50 por largo 10
+- BIEN: entiende: tabique 10 por 2,50 con 2 puertas de 0,70 por 2,20 y una ventana de uno veinte por uno
+- BIEN: entiende: tabique diez por dos cincuenta dos puertas de cero ochenta por dos
+- BIEN: entiende: dos tabiques de cuatro por dos sesenta
+- BIEN: entiende: salón trasdosado tres más dos más uno cincuenta por dos y medio
+- BIEN: entiende: habitación 2 tabique treinta y dos cincuenta por dos treinta y cinco
+- BIEN: entiende: pared dos cero cinco por dos coma cinco
+- BIEN: entiende: techo cinco por cuatro veinte
+- BIEN: entiende: cantonera doce cincuenta
+- BIEN: entiende: tabique 10 por 2,50, 4 por 2,50
+- BIEN: entiende: baño tabique 3 por 2,50 cocina tabique 4 por 2,50 puerta 0,80 por 2,10
+- BIEN: no adivina: puerta 0,70 por 2,20 no
+- BIEN: entiende: tabique doscientos cincuenta centímetros por ciento veinte centímetros
+- BIEN: no adivina: tabique diez por dos cinco
+- BIEN: no adivina: tabique cero siete por dos
+- BIEN: no adivina: tabique diez
+- BIEN: no adivina: diez por dos cincuenta
+- BIEN: no adivina: tabique 10 por 250
+- BIEN: no adivina: tabique 1050 por 2,50
+- BIEN: no adivina: tabique 10 por 2,50 puerta 70 por 220
+- BIEN: no adivina: puerta 0,70 por 2,20
+- BIEN: no adivina: tabique 2 por 2 puerta 0,70 por 2,20
+- BIEN: no adivina: tabique 1 por 2,50 puerta 0,80 por 2,20 puerta 0,80 por 2,20
+- BIEN: no adivina: tabique 10 por 2,50 doble
+- BIEN: no adivina: tabique 10 por 0
+- BIEN: no adivina: tabique 10 por 2,50 por 3
+- BIEN: no adivina: techo 5 por 4 puerta 0,70 por 2
+- BIEN: no adivina: tabique 4 por 2 trasdosado 3 por 2
+- BIEN: no adivina: cantonera 4 por 2
+- BIEN: no adivina: hola qué tal
+- BIEN: no adivina: tabique
+- BIEN: no adivina: tabique 10 por 2, 50
+- BIEN: no adivina: tabique 1.200 por 2
+- BIEN: no adivina: tabique menos diez por
+- BIEN: no adivina: 10 25 tabiques
+- BIEN: no adivina: por por por
+- BIEN: no adivina: más
+- BIEN: no adivina: , , .
+- BIEN: 30.000 frases al azar: ni se cuelga ni saca medidas imposibles
+- BIEN: sin texto no deja apuntar
+- BIEN: ensena la propuesta He entendido
+- BIEN: no guarda nada hasta confirmar
+- BIEN: cancelar no apunta
+- BIEN: lo dudoso avisa y no deja
+- BIEN: si el texto cambia al tocar, lo ensena otra vez antes
+- BIEN: al confirmar se apunta con su hueco
+- BIEN: los presupuestos y clientes no cambian
+- BIEN: cabe a lo ancho
+- BIEN: techo y cantonera van a su pestana y lo dice
+- BIEN: sigue al reabrir
+- BIEN: dictada o escrita da la misma medicion para calcular
+- BIEN: con tramos a medias no se abre
+- BIEN: codigo en la estancia sale como texto
+- BIEN: atras cierra la hoja y sigue en el medidor
 
 ## Fallo conocido de una prueba, no de la aplicación
 

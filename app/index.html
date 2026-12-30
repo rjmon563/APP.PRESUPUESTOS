@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PresuPro</title>
-    <meta name="presupro-version" content="55">
+    <meta name="presupro-version" content="56">
     <meta name="robots" content="noindex">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b3a6e">
@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="styles.css?v=55">
+    <link rel="stylesheet" href="styles.css?v=56">
 </head>
 <body class="con-tabbar">
     <div id="sin-guardar" class="sin-guardar hidden" role="alert"></div>
@@ -127,6 +127,7 @@
         <button class="back" onclick="volverDeMedidor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>Volver</button>
         <h2 class="h-screen">Medir</h2>
         <div id="med-opciones"></div>
+        <button type="button" class="btn btn-light" onclick="abrirDictado()">Dictar la medida</button>
         <form onsubmit="event.preventDefault(); anadirMedida(false)" autocomplete="off">
             <label class="field"><span>Estancia (opcional)</span><input id="med-est" type="text" placeholder="Salón"></label>
             <div class="med-campos">
@@ -370,6 +371,18 @@
         </div>
     </div>
 
+    <!-- Dictado: propuesta en pantalla y confirmación -->
+    <div id="hoja-dictado" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="dic-titulo">
+        <div class="sheet tall">
+            <h3 id="dic-titulo">Dictar la medida</h3>
+            <label class="field"><span>Toca el micrófono del teclado y habla, en metros</span><textarea id="dic-texto" rows="3" autocomplete="off" placeholder="Tabique diez por dos cincuenta, puerta cero setenta por dos veinte" oninput="proponerDictado()"></textarea></label>
+            <div id="dic-propuesta" aria-live="polite"></div>
+            <p id="dic-aviso" class="med-aviso" role="alert"></p>
+            <button id="dic-ok" class="btn btn-primary" onclick="confirmarDictado()" disabled>Está bien, apuntar</button>
+            <button class="btn btn-light" onclick="cerrarDictado()">Cancelar</button>
+        </div>
+    </div>
+
     <!-- Partidas propias: usar una o editarla -->
     <div id="hoja-propia" class="hidden sheet-bg" role="dialog" aria-modal="true" aria-labelledby="hpropia-titulo">
         <div class="sheet tall">
@@ -434,15 +447,16 @@
         <button data-tab="ajustes" onclick="irAPantalla('ajustes')"><span class="tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></span>Mi empresa</button>
     </nav>
 
-    <script src="app.js?v=55"></script>
-    <script src="partes.js?v=55"></script>
-    <script src="sistemas.js?v=55"></script>
-    <script src="uso.js?v=55"></script>
-    <script src="medidor.js?v=55"></script>
-    <script src="inicio.js?v=55"></script>
-    <script src="firma.js?v=55"></script>
-    <script src="propias.js?v=55"></script>
-    <script src="cifra.js?v=55"></script>
-    <script src="enlace.js?v=55"></script>
+    <script src="app.js?v=56"></script>
+    <script src="partes.js?v=56"></script>
+    <script src="sistemas.js?v=56"></script>
+    <script src="uso.js?v=56"></script>
+    <script src="medidor.js?v=56"></script>
+    <script src="inicio.js?v=56"></script>
+    <script src="firma.js?v=56"></script>
+    <script src="propias.js?v=56"></script>
+    <script src="dictado.js?v=56"></script>
+    <script src="cifra.js?v=56"></script>
+    <script src="enlace.js?v=56"></script>
 </body>
 </html>
